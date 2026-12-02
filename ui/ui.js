@@ -22,6 +22,13 @@ function showSection(sectionId) {
             items[k].className += ' active';
         }
     }
+
+    if (sectionId === 'intro' && typeof ahk !== 'undefined') {
+        try {
+            var jsonStr = ahk.NeutronGetSettings();
+            if (jsonStr) updateSystemStatusUI(JSON.parse(jsonStr));
+        } catch (e) {}
+    }
 }
 
 //安全取得 AHK 同步欄位值，避免 literal "null" / "undefined" 造成 UI 顯示錯誤
@@ -72,6 +79,7 @@ function syncDataFromAHK() {
             mineDelay1: 'mineDelay1',
             smokeKey: 'smokeKey',
             mineDelay2: 'mineDelay2',
+            detonateKey: 'detonateKey',
 
             pageEnchant: 'pageEnchant',
             pageLegendary: 'pageLegendary',
@@ -174,8 +182,51 @@ function syncDataFromAHK() {
             elGemSwap.checked = (data['gemWeaponSwap'] === '1' || data['gemWeaponSwap'] === 1 || data['gemWeaponSwap'] === true || data['gemWeaponSwap'] === 'true');
         }
 
+        updateSystemStatusUI(data);
+
     } catch (err) {
         // Log error
+    }
+}
+
+function updateSystemStatusUI(data) {
+    var modeBadge = document.getElementById('statusModeBadge');
+    var adminBadge = document.getElementById('statusAdminBadge');
+    var btnAdmin = document.getElementById('btnRestartAdmin');
+    var summaryEl = document.getElementById('statusFeatureSummary');
+    if (modeBadge) {
+        if (data.toolMode === 'TEXT') {
+            modeBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle';
+            modeBadge.textContent = '🟠 文字模式';
+        } else {
+            modeBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+            modeBadge.textContent = '🟢 遊戲模式';
+        }
+    }
+    if (adminBadge && btnAdmin) {
+        if (data.poeElevatedWarning && !data.isAdmin) {
+            adminBadge.className = 'badge bg-danger text-white';
+            adminBadge.textContent = '⚠️ 遊戲為管理員權限，功能可能被阻擋';
+            btnAdmin.style.display = 'inline-block';
+        } else {
+            adminBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+            adminBadge.textContent = data.isAdmin ? '🛡️ 系統管理員權限' : '🛡️ 權限正常';
+            btnAdmin.style.display = 'none';
+        }
+    }
+    if (summaryEl) {
+        var comboTxt = (data.comboStatus === '開啟') ? ('連段: 開 (' + safeValue(data.comboKey1) + '→' + safeValue(data.comboKey2) + '→' + safeValue(data.comboKey3) + ')') : '連段: 關';
+        var loopTxt = data.loopRunning ? '循環: 運行中' : '循環: 待機';
+        var mineTxt = (data.mineMode === '開啟') ? ('地雷: 開 (引爆:' + (safeValue(data.detonateKey) || 'D') + ')') : '地雷: 關';
+        var flaskTxt = '喝水: ' + (safeValue(data.flaskMode) || '無');
+        var bagTxt = '清包: ' + (safeValue(data.clearBagMode) || '未設定');
+        summaryEl.textContent = [comboTxt, loopTxt, mineTxt, flaskTxt, bagTxt].join(' ｜ ');
+    }
+}
+
+function restartAsAdmin() {
+    if (typeof ahk !== 'undefined' && ahk.NeutronRestartAsAdmin) {
+        ahk.NeutronRestartAsAdmin();
     }
 }
 
@@ -522,6 +573,7 @@ function saveClickerConfig(silent) {
 //儲存地雷設置
 function saveMineConfig(silent) {
     if (typeof ahk === 'undefined') return;
+    var detEl = document.getElementById('detonateKey');
     ahk.NeutronSaveMineConfig(
         document.getElementById('mineMode').value,
         document.getElementById('mineStaffMode').value,
@@ -529,7 +581,8 @@ function saveMineConfig(silent) {
         document.getElementById('mineDelay1').value,
         document.getElementById('smokeKey').value,
         document.getElementById('mineDelay2').value,
-        silent ? 1 : 0
+        silent ? 1 : 0,
+        detEl ? detEl.value : 'D'
     );
 }
 
@@ -589,6 +642,36 @@ function bindAutoSavePanel(panelId, saveFn) {
     }
 }
 
+function flushPendingSaves() {
+    var map = {
+        flask: saveFlaskConfig,
+        combo: saveComboConfig,
+        loop: saveLoopConfig,
+        stash: saveWarehouseConfig,
+        clicker: saveClickerConfig,
+        mine: saveMineConfig
+    };
+    Object.keys(autoSaveTimers).forEach(function (panelId) {
+        if (autoSaveTimers[panelId]) {
+            clearTimeout(autoSaveTimers[panelId]);
+            autoSaveTimers[panelId] = null;
+            if (map[panelId]) map[panelId](true);
+        }
+    });
+    if (craftSaveTimer) {
+        clearTimeout(craftSaveTimer);
+        craftSaveTimer = null;
+        saveCraftConfig(true);
+    }
+}
+
+function closeWindowSafely() {
+    flushPendingSaves();
+    if (typeof neutron !== 'undefined' && neutron.Close) {
+        neutron.Close();
+    }
+}
+
 if (window.addEventListener) {
     window.addEventListener('DOMContentLoaded', function () {
         bindAutoSavePanel('flask', saveFlaskConfig);
@@ -598,6 +681,8 @@ if (window.addEventListener) {
         bindAutoSavePanel('clicker', saveClickerConfig);
         bindAutoSavePanel('mine', saveMineConfig);
     });
+    window.addEventListener('blur', flushPendingSaves);
+    window.addEventListener('beforeunload', flushPendingSaves);
 }
 
 //格式化 0xRRGGBB / 0xBBGGRR 色碼為 HTML #RRGGBB 供預覽色塊使用

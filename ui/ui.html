@@ -23,7 +23,7 @@
     </div>
     <div class="title-btn" onclick="neutron.Minimize()">0</div>
     <div class="title-btn" onclick="neutron.Maximize()">1</div>
-    <div class="title-btn title-btn-close" onclick="neutron.Close()">r</div>
+    <div class="title-btn title-btn-close" onclick="closeWindowSafely()">r</div>
   </header>
 
   <!-- App Container: Left Sidebar & Right Content -->
@@ -84,6 +84,22 @@
             <div class="panel-subtitle">本工具已完全開源免費，以下為各熱鍵與功能列表說明。</div>
           </div>
           <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 small">v1.0.0</span>
+        </div>
+
+        <!-- 系統與功能狀態總覽列 -->
+        <div id="systemStatusCard" class="card mb-3 shadow-sm border-secondary-subtle">
+          <div class="card-body py-2 px-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+              <div class="d-flex flex-wrap align-items-center gap-2 small">
+                <span class="text-secondary fw-bold">系統狀態：</span>
+                <span id="statusModeBadge" class="badge bg-success-subtle text-success border border-success-subtle">🟢 遊戲模式</span>
+                <span id="statusAdminBadge" class="badge bg-success-subtle text-success border border-success-subtle">🛡️ 權限正常</span>
+              </div>
+              <button type="button" id="btnRestartAdmin" class="btn btn-danger btn-sm py-0 px-2" style="display: none;"
+                onclick="restartAsAdmin()">🛡️ 以管理員重啟</button>
+            </div>
+            <div id="statusFeatureSummary" class="text-secondary small">載入功能狀態中...</div>
+          </div>
         </div>
 
         <!-- Custom Hotkey Configuration Panel -->
@@ -148,7 +164,7 @@
               </div>
             </div>
             <div class="panel-actions mt-3 pt-3">
-              <div class="text-secondary small">💡 提示：點選欄位後直接按下新按鍵，修改完成請點擊儲存生效</div>
+              <div class="text-secondary small">💡 提示：點選欄位後直接按下新按鍵；此區塊修改完成後請點擊「儲存自訂快捷鍵」進行衝突檢查並套用</div>
               <div class="d-flex flex-wrap gap-3">
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetDefaultHotkeys()">🔄
                   恢復預設快捷鍵</button>
@@ -486,7 +502,7 @@
             <h6 class="card-title text-light mb-2">補充傳送卷軸設置</h6>
             <label class="custom-check-row mb-2" for="clearBagRefillPortal">
               <input type="checkbox" id="clearBagRefillPortal" onchange="saveClearBagConfig(true)">
-              <span>清倉前自動補充傳送卷軸（請先手動切換至通貨頁，按 F3 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
+              <span>清倉前自動補充傳送卷軸（請先手動切換至通貨頁，建議於保留格預留捲軸疊或空位以免滿包無法放入；按 F3 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
             </label>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
               <div class="small">
@@ -1173,14 +1189,16 @@
             </div>
 
             <div class="row g-2 mb-2">
-              <div class="col-md-6"><label class="form-label">地雷 Key</label><input type="text" id="mineKey"
-                  class="form-control" placeholder="Q (限 Q, W, E, R, T)"></div>
-              <div class="col-md-6"><label class="form-label">引爆延遲 1 (ms)</label><input type="number" id="mineDelay1"
+              <div class="col-md-4"><label class="form-label">地雷 Key</label><input type="text" id="mineKey"
+                  class="form-control" placeholder="Q (支援任意技能鍵)"></div>
+              <div class="col-md-4"><label class="form-label">引爆延遲 1 (ms)</label><input type="number" id="mineDelay1"
                   class="form-control" placeholder="300"></div>
+              <div class="col-md-4"><label class="form-label">引爆技能 Key</label><input type="text" id="detonateKey"
+                  class="form-control" placeholder="D"></div>
             </div>
             <div class="row g-2">
               <div class="col-md-6"><label class="form-label">煙霧地雷 Key</label><input type="text" id="smokeKey"
-                  class="form-control" placeholder="W (限 Q, W, E, R, T)"></div>
+                  class="form-control" placeholder="W (支援任意技能鍵)"></div>
               <div class="col-md-6"><label class="form-label">引爆延遲 2 (ms)</label><input type="number" id="mineDelay2"
                   class="form-control" placeholder="300"></div>
             </div>
@@ -1354,7 +1372,7 @@
                       oninput="onCraftTextChange()" onchange="onCraftOptionChange()">
                   </div>
                 </div>
-                <div class="text-secondary small mt-1">💡 若裝備含有白洞 (W)，系統會自動計入可替補任何顏色需求。</div>
+                <div class="text-secondary small mt-1">💡 白色插槽 (W) 不計入補色，系統僅依現有紅 / 綠 / 藍洞數量統計是否達標。</div>
               </div>
             </div>
 

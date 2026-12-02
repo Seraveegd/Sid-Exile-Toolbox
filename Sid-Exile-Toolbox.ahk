@@ -97,7 +97,16 @@ comboPendingK3 := ""
 comboPendingD2 := 100
 comboExpectedEndTick := 0
 comboPauseTipTick := 0
-activeDynComboKey := ""
+activeDynSkillKeys := {}
+mineSeqId := 0
+minePendingSeq := 0
+minePendingDetKey := "D"
+smokeSeqId := 0
+smokePendingSeq := 0
+smokePendingDetKey := "D"
+heldDetonateKey := ""
+elevationWarningDismissed := false
+isPoEElevatedWarning := false
 Autodrinkbutton = 0
 偵測場景顏色 = 變化中
 Enter除錯提醒次數 = 0
@@ -241,6 +250,11 @@ if 引爆延遲2 = ERROR
 {
 	引爆延遲2 = 300
 }
+if (地雷引爆鍵 = "" || 地雷引爆鍵 = "ERROR")
+{
+	地雷引爆鍵 = D
+}
+gosub, 註冊動態連段熱鍵
 ;------------------------------------------------------------------------------------------------------
 
 Menu, Tray, NoStandard
@@ -321,6 +335,9 @@ OpenUISection(section) {
 		isComboRunning:= false
 		SetTimer, ComboStep2_Label, Off
 		SetTimer, ComboStep3_Label, Off
+		SetTimer, MineDetonate_Label, Off
+		SetTimer, SmokeDetonate_Label, Off
+		ReleaseHeldDetonateKey()
 		if (!autoCraftActive && WinActive("ahk_group PoEGames"))
 			ToolTip("(ESC)，關閉面板，返回遊戲模式")
 	return
@@ -333,16 +350,15 @@ OpenUISection(section) {
 
 	;[提示窗口基礎設定]------------------------------------------------------------------------------------------------------
 
-	ToolTip(label)
+	ToolTip(label, durationMs := 3000)
 	{
 		ToolTip, %label%, 0, 40
-		SetTimer, RemoveToolTip, 3000
+		SetTimer, RemoveToolTip, % "-" . ((durationMs > 0) ? durationMs : 3000)
 		if WinActive("ahk_group DualWins")
 			WinActivate
 		return
 
 		RemoveToolTip:
-		SetTimer, RemoveToolTip, Off
 		ToolTip
 		Return
 	}
@@ -389,6 +405,7 @@ OpenUISection(section) {
 		IniWrite,% 藥劑持續時間5, sidtooldata.ini, 藥劑觸發數據, 藥劑持續時間5
 		IniWrite,% 使用技能時觸發的藥劑, sidtooldata.ini, 藥劑觸發數據, 使用技能時觸發的藥劑
 		IniWrite,% 一鍵喝水時觸發的藥劑, sidtooldata.ini, 藥劑觸發數據, 一鍵喝水時觸發的藥劑
+		gosub, 註冊動態連段熱鍵
 	Return
 
 	讀取藥劑觸發紀錄:
@@ -419,8 +436,8 @@ OpenUISection(section) {
 
 	IsGameInputAllowed()
 	{
-		global Toolbutton
-		return (Toolbutton = 0 && WinActive("ahk_group PoEGames"))
+		global Toolbutton, autoCraftActive
+		return (Toolbutton = 0 && !autoCraftActive && WinActive("ahk_group PoEGames"))
 	}
 
 	UseFlaskSlot(slotIdx)
@@ -430,7 +447,8 @@ OpenUISection(section) {
 		if (!IsGameInputAllowed())
 			return
 		dur := 藥劑持續時間%slotIdx%
-		if (dur = "off")
+		SetKeyDelay, 0, 20
+		if (Format("{:U}", Trim(dur)) = "OFF" || dur = "" || dur = "ERROR")
 		{
 			Send, {%slotIdx%}
 		}
@@ -439,6 +457,34 @@ OpenUISection(section) {
 			Send, {%slotIdx%}
 			防呆藥水鎖%slotIdx% := "有"
 			SetTimer, 防呆藥水%slotIdx%計時器, %dur%
+		}
+	}
+
+	TriggerNonFlaskKeys(keyStr)
+	{
+		extra := RegExReplace(Trim(keyStr), "[1-5\s]", "")
+		if (extra = "" || !IsGameInputAllowed())
+			return
+		SetKeyDelay, 0, 20
+		if (InStr(extra, "{"))
+		{
+			Send, %extra%
+			return
+		}
+		Loop, Parse, extra
+		{
+			ch := A_LoopField
+			if (ch != "")
+				Send, {%ch%}
+		}
+	}
+
+	RunTimedFlaskSlot(slotIdx)
+	{
+		if (IsGameInputAllowed())
+		{
+			SetKeyDelay, 0, 20
+			Send, {%slotIdx%}
 		}
 	}
 
@@ -530,7 +576,8 @@ OpenUISection(section) {
 	{
 		global 藥劑觸發模式, 主要技能, 使用技能時觸發的藥劑
 		global 技能連段功能, 技1, Toolbutton, comboPauseTipTick
-		global 地雷模式, 地雷按鍵, 引爆延遲1, 地雷杖模式, 煙霧地雷, 引爆延遲2
+		global 地雷模式, 地雷按鍵, 引爆延遲1, 地雷杖模式, 煙霧地雷, 引爆延遲2, 地雷引爆鍵
+		global mineSeqId, minePendingSeq, minePendingDetKey, smokeSeqId, smokePendingSeq, smokePendingDetKey
 		if (!IsGameInputAllowed())
 		{
 			if (Toolbutton = 1 && WinActive("ahk_group PoEGames") && 技能連段功能 = "開啟")
@@ -547,7 +594,7 @@ OpenUISection(section) {
 			}
 			return
 		}
-		if (藥劑觸發模式 = "使用技能時喝水" && Format("{:U}", Trim(主要技能)) = Format("{:U}", keyName))
+		if (藥劑觸發模式 = "使用技能時喝水" && Format("{:U}", NormalizeSkillKeyName(主要技能)) = Format("{:U}", keyName))
 		{
 			Loop, 5
 			{
@@ -565,27 +612,57 @@ OpenUISection(section) {
 		}
 		if (地雷模式 = "開啟")
 		{
-			if (Format("{:U}", Trim(地雷按鍵)) = Format("{:U}", keyName))
+			cfgMineKey := NormalizeSkillKeyName(地雷按鍵)
+			cfgSmokeKey := NormalizeSkillKeyName(煙霧地雷)
+			cfgDetKey := NormalizeSkillKeyName(地雷引爆鍵)
+			if (!IsValidSkillKeyName(cfgDetKey))
+				cfgDetKey := "D"
+			if (cfgMineKey != "" && Format("{:U}", cfgMineKey) = Format("{:U}", keyName))
 			{
-				Sleep, %引爆延遲1%
-				if (!IsGameInputAllowed())
-					return
-				Send, {d}
-				if (地雷杖模式 = "開啟")
-					Send, {d down}
+				mineSeqId++
+				minePendingSeq := mineSeqId
+				minePendingDetKey := cfgDetKey
+				dMine := (引爆延遲1 > 0) ? Round(引爆延遲1) : 10
+				SetTimer, MineDetonate_Label, % "-" . dMine
 			}
-			if (Format("{:U}", Trim(煙霧地雷)) = Format("{:U}", keyName))
+			if (cfgSmokeKey != "" && Format("{:U}", cfgSmokeKey) = Format("{:U}", keyName))
 			{
-				if (!IsGameInputAllowed())
-					return
-				Send, {d up}
-				Sleep, %引爆延遲2%
-				if (!IsGameInputAllowed())
-					return
-				Send, {d}
+				ReleaseHeldDetonateKey(cfgDetKey)
+				smokeSeqId++
+				smokePendingSeq := smokeSeqId
+				smokePendingDetKey := cfgDetKey
+				dSmoke := (引爆延遲2 > 0) ? Round(引爆延遲2) : 10
+				SetTimer, SmokeDetonate_Label, % "-" . dSmoke
 			}
 		}
 	}
+
+	ReleaseHeldDetonateKey(explicitKey := "")
+	{
+		global heldDetonateKey
+		k := (explicitKey != "") ? explicitKey : heldDetonateKey
+		if (k != "")
+			Send, {%k% up}
+		if (explicitKey = "" || explicitKey = heldDetonateKey)
+			heldDetonateKey := ""
+	}
+
+	MineDetonate_Label:
+		if (minePendingSeq != mineSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
+			return
+		SendComboSkillKey(minePendingDetKey)
+		if (地雷杖模式 = "開啟" && IsGameInputAllowed())
+		{
+			Send, {%minePendingDetKey% down}
+			heldDetonateKey := minePendingDetKey
+		}
+	return
+
+	SmokeDetonate_Label:
+		if (smokePendingSeq != smokeSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
+			return
+		SendComboSkillKey(smokePendingDetKey)
+	return
 
 	~*Q::
 		HandleSkillKey("Q")
@@ -738,37 +815,67 @@ OpenUISection(section) {
 		isComboRunning := false
 	return
 
+	IsSkillTriggerConfigured(keyName)
+	{
+		global 技能連段功能, 技1, 地雷模式, 地雷按鍵, 煙霧地雷, 藥劑觸發模式, 主要技能
+		uKey := Format("{:U}", keyName)
+		if (技能連段功能 = "開啟" && Format("{:U}", NormalizeSkillKeyName(技1)) = uKey)
+			return true
+		if (地雷模式 = "開啟" && (Format("{:U}", NormalizeSkillKeyName(地雷按鍵)) = uKey || Format("{:U}", NormalizeSkillKeyName(煙霧地雷)) = uKey))
+			return true
+		if (藥劑觸發模式 = "使用技能時喝水" && Format("{:U}", NormalizeSkillKeyName(主要技能)) = uKey)
+			return true
+		return false
+	}
+
 	HK_DynamicComboSkill_Label:
-		if (activeDynComboKey != "")
-			HandleSkillKey(activeDynComboKey)
+		dynTrigger := RegExReplace(A_ThisHotkey, "^[~*$^!+#]+", "")
+		if (dynTrigger != "")
+			HandleSkillKey(dynTrigger)
 	return
 
 	解開動態連段熱鍵:
-		if (activeDynComboKey != "")
+		if (IsObject(activeDynSkillKeys))
 		{
 			Hotkey, IfWinActive, ahk_group PoEGames
-			try {
-				Hotkey, ~*%activeDynComboKey%, Off
+			for dynK, _ in activeDynSkillKeys
+			{
+				try {
+					Hotkey, ~*%dynK%, Off
+				}
 			}
 			Hotkey, IfWinActive
-			activeDynComboKey := ""
 		}
+		activeDynSkillKeys := {}
 	return
 
 	註冊動態連段熱鍵:
 		gosub, 解開動態連段熱鍵
-		if (技能連段功能 != "開啟")
-			return
-		dynKey := NormalizeSkillKeyName(技1)
-		if (!IsValidSkillKeyName(dynKey))
-			return
-		upperDyn := Format("{:U}", dynKey)
-		if upperDyn in Q,W,E,R,T,SPACE,MBUTTON,LBUTTON,1,2,3,4,5,F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12,INSERT,END,ESC,ESCAPE,ENTER
-			return
+		candidates := []
+		if (技能連段功能 = "開啟")
+			candidates.Push(NormalizeSkillKeyName(技1))
+		if (地雷模式 = "開啟")
+		{
+			candidates.Push(NormalizeSkillKeyName(地雷按鍵))
+			candidates.Push(NormalizeSkillKeyName(煙霧地雷))
+		}
+		if (藥劑觸發模式 = "使用技能時喝水")
+			candidates.Push(NormalizeSkillKeyName(主要技能))
+
 		Hotkey, IfWinActive, ahk_group PoEGames
-		try {
-			Hotkey, ~*%dynKey%, HK_DynamicComboSkill_Label, On
-			activeDynComboKey := dynKey
+		for _, dynKey in candidates
+		{
+			if (!IsValidSkillKeyName(dynKey))
+				continue
+			upperDyn := Format("{:U}", dynKey)
+			if upperDyn in Q,W,E,R,T,SPACE,MBUTTON,LBUTTON,1,2,3,4,5,F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12,INSERT,END,ESC,ESCAPE,ENTER
+				continue
+			if (activeDynSkillKeys.HasKey(upperDyn))
+				continue
+			try {
+				Hotkey, ~*%dynKey%, HK_DynamicComboSkill_Label, On
+				activeDynSkillKeys[upperDyn] := dynKey
+			}
 		}
 		Hotkey, IfWinActive
 	return
@@ -800,7 +907,11 @@ OpenUISection(section) {
 		IniWrite, % 引爆延遲1, sidtooldata.ini, 地雷設置, 引爆延遲1
 		IniWrite, % 煙霧地雷, sidtooldata.ini, 地雷設置, 煙霧地雷
 		IniWrite, % 引爆延遲2, sidtooldata.ini, 地雷設置, 引爆延遲2
+		IniWrite, % 地雷引爆鍵, sidtooldata.ini, 地雷設置, 地雷引爆鍵
 		gosub, 讀取地雷設置
+		if (地雷模式 != "開啟" || 地雷杖模式 != "開啟")
+			ReleaseHeldDetonateKey()
+		gosub, 註冊動態連段熱鍵
 	Return
 
 	讀取地雷設置:
@@ -810,6 +921,7 @@ OpenUISection(section) {
 		IniRead, 引爆延遲1,	sidtooldata.ini, 地雷設置, 引爆延遲1
 		IniRead, 煙霧地雷,	sidtooldata.ini, 地雷設置, 煙霧地雷
 		IniRead, 引爆延遲2,	sidtooldata.ini, 地雷設置, 引爆延遲2
+		IniRead, 地雷引爆鍵, sidtooldata.ini, 地雷設置, 地雷引爆鍵, D
 	Return
 
 	;[快搜倉庫頁區(熱鍵)]---------------------------------------------------------------------------------
@@ -1149,7 +1261,7 @@ OpenUISection(section) {
 				ToolTip("偵測到對話框(" . dialogState . ")，略過本次 Space 喝水（未鎖定文字模式）")
 				return
 			}
-			if (技能連段功能 = "開啟" && Format("{:U}", NormalizeSkillKeyName(技1)) = "SPACE")
+			if (IsSkillTriggerConfigured("Space"))
 				HandleSkillKey("Space")
 			ToolTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
 			if 一鍵喝水時觸發的藥劑 = error
@@ -1160,10 +1272,12 @@ OpenUISection(section) {
 			}
 			else if (藥劑觸發模式 = "無")
 			{
+				SetKeyDelay, 0, 20
 				send %一鍵喝水時觸發的藥劑%
 			}
 			if (藥劑觸發模式 = "讀秒循環喝水")
 			{
+				SetKeyDelay, 0, 20
 				if 一鍵喝水時觸發的藥劑 contains 1
 				{
 					send {1}
@@ -1194,6 +1308,7 @@ OpenUISection(section) {
 					SetTimer, 藥劑5, off
 					SetTimer, 藥劑5, %藥劑持續時間5%
 				}
+				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
 				return
 			}
 			if (藥劑觸發模式 = "純藥劑防呆")
@@ -1208,6 +1323,7 @@ OpenUISection(section) {
 					gosub,使用藥劑4
 				if 一鍵喝水時觸發的藥劑 contains 5
 					gosub,使用藥劑5
+				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
 			}
 			if (藥劑觸發模式 = "使用技能時喝水")
 			{
@@ -1226,6 +1342,7 @@ OpenUISection(section) {
 					gosub,使用藥劑4
 				if 一鍵喝水時觸發的藥劑 contains 5
 					gosub,使用藥劑5
+				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
 			}
 
 		}
@@ -1234,28 +1351,23 @@ OpenUISection(section) {
 	;[Space讀秒循環喝水計時器指令]-------------------------------------------------------------------------------------------------
 
 	藥劑1:
-		if (Toolbutton = 0 && WinActive("ahk_group PoEGames"))
-			send {1}
+		RunTimedFlaskSlot(1)
 	return
 
 	藥劑2:
-		if (Toolbutton = 0 && WinActive("ahk_group PoEGames"))
-			send {2}
+		RunTimedFlaskSlot(2)
 	return
 
 	藥劑3:
-		if (Toolbutton = 0 && WinActive("ahk_group PoEGames"))
-			send {3}
+		RunTimedFlaskSlot(3)
 	return
 
 	藥劑4:
-		if (Toolbutton = 0 && WinActive("ahk_group PoEGames"))
-			send {4}
+		RunTimedFlaskSlot(4)
 	return
 
 	藥劑5:
-		if (Toolbutton = 0 && WinActive("ahk_group PoEGames"))
-			send {5}
+		RunTimedFlaskSlot(5)
 	return
 
 	;[Enter偵測對話框區(熱鍵)]------------------------------------------------------------------------------------------
@@ -1372,7 +1484,7 @@ OpenUISection(section) {
 	return
 
 	~*MButton::
-		if (技能連段功能 = "開啟" && Format("{:U}", NormalizeSkillKeyName(技1)) = "MBUTTON")
+		if (IsSkillTriggerConfigured("MButton"))
 			HandleSkillKey("MButton")
 		if (連點模式 = "滑鼠滾輪按壓")
 		{
@@ -1419,12 +1531,21 @@ if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error
   Settimer,循環技能1,off
   Settimer,循環技能2,off
   Settimer,循環技能3,off
-  Gosub,循環技能1
-  Gosub,循環技能2
-  Gosub,循環技能3
-  Settimer,循環技能1,%循環技能時間1%,-1
-  Settimer,循環技能2,%循環技能時間2%,-1
-  Settimer,循環技能3,%循環技能時間3%,-1
+  if (Format("{:U}", Trim(循環技能時間1)) != "OFF" && 循環技能時間1 > 0)
+  {
+    Gosub,循環技能1
+    Settimer,循環技能1,%循環技能時間1%,-1
+  }
+  if (Format("{:U}", Trim(循環技能時間2)) != "OFF" && 循環技能時間2 > 0)
+  {
+    Gosub,循環技能2
+    Settimer,循環技能2,%循環技能時間2%,-1
+  }
+  if (Format("{:U}", Trim(循環技能時間3)) != "OFF" && 循環技能時間3 > 0)
+  {
+    Gosub,循環技能3
+    Settimer,循環技能3,%循環技能時間3%,-1
+  }
   return
   }
   if StopUser = 0
@@ -1434,58 +1555,49 @@ if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error
   }
 return
 
+RunLoopSkillSlot(skillRaw, timeRaw)
+{
+	if (!IsGameInputAllowed())
+		return
+	tUpper := Format("{:U}", Trim(timeRaw))
+	if (tUpper = "OFF" || tUpper = "" || tUpper = "ERROR")
+		return
+	k := NormalizeSkillKeyName(skillRaw)
+	if (!IsValidSkillKeyName(k))
+		return
+	if (!GetKeyState("Ctrl","P") && !GetKeyState("Shift","P"))
+		SendComboSkillKey(k)
+}
+
+ReleaseLoopSkillKey(skillRaw, timeRaw)
+{
+	tUpper := Format("{:U}", Trim(timeRaw))
+	if (tUpper = "OFF" || tUpper = "" || tUpper = "ERROR")
+		return
+	k := NormalizeSkillKeyName(skillRaw)
+	if (IsValidSkillKeyName(k))
+		Send, {%k% up}
+}
+
 循環技能1:
-if (IsGameInputAllowed())
-{
-if (循環技能時間1 = "OFF" || 循環技能時間1 = "Off")
-{
- Return
-}
-if (!GetKeyState("Ctrl","P") && !GetKeyState("Shift","P"))
-{
-send %循環技能1%
-send {BS}
-}
-}
+	RunLoopSkillSlot(循環技能1, 循環技能時間1)
 Return
 
 循環技能2:
-if (IsGameInputAllowed())
-{
-if (循環技能時間2 = "OFF" || 循環技能時間2 = "Off")
-{
- Return
-}
-if (!GetKeyState("Ctrl","P") && !GetKeyState("Shift","P"))
-{
-send %循環技能2%
-send {BS}
-}
-}
+	RunLoopSkillSlot(循環技能2, 循環技能時間2)
 Return
 
 循環技能3:
-if (IsGameInputAllowed())
-{
-if (循環技能時間3 = "OFF" || 循環技能時間3 = "Off")
-{
- Return
-}
-if (!GetKeyState("Ctrl","P") && !GetKeyState("Shift","P"))
-{
-send %循環技能3%
-send {BS}
-}
-}
+	RunLoopSkillSlot(循環技能3, 循環技能時間3)
 Return
 
 關閉循環技能_Label:
-Settimer,循環技能1,off
-Settimer,循環技能2,off
-Settimer,循環技能3,off
-send {%循環技能1% up}
-send {%循環技能2% up}
-send {%循環技能3% up}
+	Settimer,循環技能1,off
+	Settimer,循環技能2,off
+	Settimer,循環技能3,off
+	ReleaseLoopSkillKey(循環技能1, 循環技能時間1)
+	ReleaseLoopSkillKey(循環技能2, 循環技能時間2)
+	ReleaseLoopSkillKey(循環技能3, 循環技能時間3)
 Return
 
 	;[Ins循環技能數據儲存與讀取]------------------------------------------------------------------------------------------
@@ -1867,14 +1979,17 @@ RefillPortalScroll()
 		ToolTip("⚠️ 已啟用補充傳送卷軸，請先於「清包設置」抓取傳送卷軸座標！")
 		return false
 	}
+	; 加強移動與按壓停留時間，避免 SetMouseDelay, -1 造成 Ctrl+點擊漏接而變成先清倉
 	MouseMove, %傳送卷軸_X%, %傳送卷軸_Y%, 0
-	Sleep, 40
-	Send, {Ctrl down}
-	Sleep, 30
-	Click
 	Sleep, 60
-	Send, {Ctrl up}
+	Send, {Ctrl down}
 	Sleep, 50
+	Click, Down
+	Sleep, 35
+	Click, Up
+	Sleep, 50
+	Send, {Ctrl up}
+	Sleep, 80
 	return true
 }
 
@@ -1938,7 +2053,7 @@ PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
 	}
 	if (InStr(清包模式, "自動"))
 	{
-		if (GetKeyState("~","P"))
+		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
 		send {%cleanF3Key% up}
 		send {ctrl up}
@@ -1967,8 +2082,8 @@ MouseClick,, % PosX, % PosY,1,0
 	}
 	if (InStr(清包模式, "自動"))
 	{
-		ToolTip, % "長按[~]停止。", 0,22,3
-		if (GetKeyState("~","P"))
+		ToolTip, % "按[Esc]或[~]停止。", 0,22,3
+		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
 		send {%cleanF3Key% up}
 		send {ctrl up}
@@ -1993,7 +2108,7 @@ global 存倉掃描顏色Array:= []
  send {ctrl down}
  loop % 掃描水平數量
 	{
-	if (GetKeyState("~","P"))
+	if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 	{
 	send {ctrl up}
 	send {Shift up}
@@ -2008,7 +2123,7 @@ global 存倉掃描顏色Array:= []
 	loop % 掃描垂直數量
 		{
 		rowIdx:= A_Index
-		if (GetKeyState("~","P"))
+		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
 		send {ctrl up}
 		send {Shift up}
@@ -2019,14 +2134,14 @@ global 存倉掃描顏色Array:= []
 		Return
 		}
 		PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-		ToolTip, % "掃描: " PosX "/" PosY "，長按[~]停止。", 0,0,1
+		ToolTip, % "掃描: " PosX "/" PosY "，按[Esc]或[~]停止。", 0,0,1
 		PixelGetColor, pcol2, % PosX, % PosY, Fast RGB
 		存倉掃描顏色Array.Push(pcol2)
 		迴圈狀態:= 迴圈狀態 +1
-		ToolTip, % "掃描格子數: " 迴圈狀態 " /60 ，長按[~]停止。"  , 0,22,2
+		ToolTip, % "掃描格子數: " 迴圈狀態 " /60 ，按[Esc]或[~]停止。"  , 0,22,2
 			if (清包保留Array[迴圈狀態])
 				continue
-			If not pcol2 = 背包初始顏色%迴圈狀態%
+			if (!IsColorWithinTolerance(pcol2, 背包初始顏色%迴圈狀態%, 12))
 			{
 				if (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁")
 				{
@@ -2034,7 +2149,7 @@ global 存倉掃描顏色Array:= []
 				Mousemove, % PosX, % PosY,0
 				sleep 10
 				gosub,快搜倉庫頁
-				ToolTip, % "即時: "快搜配對 " / 頁數 " 計算值 "自動翻頁存倉擁多步驟因此較慢，長按[~]停止。", 0,42,3
+				ToolTip, % "即時: "快搜配對 " / 頁數 " 計算值 "自動翻頁存倉擁多步驟因此較慢，按[Esc]或[~]停止。", 0,42,3
 				sleep 10
 				if 快搜配對 = 需按Shift
 				send {Shift Down}
@@ -2297,7 +2412,7 @@ NeutronSaveLoopSkillConfig(neutron, s1, t1, s2, t2, s3, t3, silent:=0) {
 		ToolTip("循環技能設置已儲存！ ")
 }
 
-NeutronSaveMineConfig(neutron, mode, staffMode, key, delay1, smokeKey, delay2, silent:=0) {
+NeutronSaveMineConfig(neutron, mode, staffMode, key, delay1, smokeKey, delay2, silent:=0, detonateKey:="__NOT_PASSED__") {
 	global
 	地雷模式:= mode
 	地雷杖模式:= staffMode
@@ -2305,6 +2420,8 @@ NeutronSaveMineConfig(neutron, mode, staffMode, key, delay1, smokeKey, delay2, s
 	引爆延遲1:= delay1
 	煙霧地雷:= smokeKey
 	引爆延遲2:= delay2
+	if (detonateKey != "__NOT_PASSED__")
+		地雷引爆鍵:= detonateKey
 	gosub, 儲存並讀取地雷設置
 	if (!silent)
 		ToolTip("自動引爆地雷設置已儲存！ ")
@@ -2393,12 +2510,37 @@ UpdateStatusHudTimer:
 	UpdateStatusHud()
 return
 
+BuildHudOverviewText() {
+	global Toolbutton, autoCraftActive, 技能連段功能, 技1, 技2, 技3
+	global StopUser, 地雷模式, 地雷引爆鍵, 清包模式, 藥劑觸發模式, isPoEElevatedWarning
+	modeLabel := autoCraftActive ? "🔵 自動洗詞中" : (Toolbutton = 1 ? "🟠 文字模式" : "🟢 遊戲模式")
+	comboLabel := (技能連段功能 = "開啟") ? ("開啟 (" . 技1 . " → " . 技2 . " → " . 技3 . ")") : "關閉"
+	loopLabel := (StopUser = 1) ? "運行中 (Ins)" : "待機 (Ins)"
+	mineLabel := (地雷模式 = "開啟") ? ("開啟 (引爆: " . 地雷引爆鍵 . ")") : "關閉"
+	permLabel := (isPoEElevatedWarning && !A_IsAdmin) ? "⚠️ 權限不對等（遊戲為系統管理員）" : "正常"
+	txt := "=== Sid 流亡工具箱狀態總覽 ==="
+	txt .= "`n目前模式：" . modeLabel
+	txt .= "`n技能連段：" . comboLabel
+	txt .= "`n循環技能：" . loopLabel
+	txt .= "`n自動地雷：" . mineLabel
+	txt .= "`n喝水模式：" . 藥劑觸發模式
+	txt .= "`n清包模式：" . 清包模式
+	txt .= "`n執行權限：" . permLabel
+	return txt
+}
+
 UpdateStatusHud() {
 	global 啟用狀態HUD, Toolbutton, autoCraftActive, StatusHudHwnd
-	static lastState := ""
+	static lastState := "", hudHoverShown := false
 	enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
 	if (!enabled || !WinActive("ahk_group PoEGames"))
 	{
+		ReleaseHeldDetonateKey()
+		if (hudHoverShown)
+		{
+			ToolTip,,,, 4
+			hudHoverShown := false
+		}
 		if (lastState != "HIDE")
 		{
 			Gui, StatusHud:Hide
@@ -2406,40 +2548,77 @@ UpdateStatusHud() {
 		}
 		return
 	}
+	if (Toolbutton = 1 || autoCraftActive)
+		ReleaseHeldDetonateKey()
 	state := autoCraftActive ? "CRAFT" : (Toolbutton = 1 ? "TEXT" : "GAME")
-	if (state = lastState)
-		return
-	color := (state = "CRAFT") ? "3B82F6" : ((state = "TEXT") ? "F59E0B" : "22C55E")
-	Gui, StatusHud:Color, %color%
-	Gui, StatusHud:Show, x12 y12 w14 h14 NoActivate
-	lastState := state
+	if (state != lastState)
+	{
+		color := (state = "CRAFT") ? "3B82F6" : ((state = "TEXT") ? "F59E0B" : "22C55E")
+		Gui, StatusHud:Color, %color%
+		Gui, StatusHud:Show, x12 y12 w14 h14 NoActivate
+		lastState := state
+	}
+	MouseGetPos, mx, my
+	if (mx >= 4 && mx <= 34 && my >= 4 && my <= 34)
+	{
+		CoordMode, ToolTip, Screen
+		overview := BuildHudOverviewText()
+		ToolTip, %overview%, 12, 32, 4
+		CoordMode, ToolTip, Relative
+		hudHoverShown := true
+	}
+	else if (hudHoverShown)
+	{
+		ToolTip,,,, 4
+		hudHoverShown := false
+	}
+}
+
+RestartAsAdmin() {
+	try {
+		if A_IsCompiled
+			Run, *RunAs "%A_ScriptFullPath%"
+		else
+			Run, *RunAs "%A_AhkPath%" "%A_ScriptFullPath%"
+		ExitApp
+	}
+}
+
+NeutronRestartAsAdmin(neutron) {
+	RestartAsAdmin()
 }
 
 CheckPoEElevationTimer:
 	if (A_IsAdmin)
 	{
+		isPoEElevatedWarning := false
 		SetTimer, CheckPoEElevationTimer, Off
 		return
 	}
 	if !WinExist("ahk_group PoEGames")
+	{
+		isPoEElevatedWarning := false
 		return
+	}
 	WinGet, poePid, PID, ahk_group PoEGames
 	if (!poePid)
 		return
 	if (IsProcessElevated(poePid))
 	{
-		SetTimer, CheckPoEElevationTimer, Off
-		MsgBox, 52, 權限不對等提醒, 偵測到《流亡黯道》正以「系統管理員身分」執行，而 Sid-Exile-Toolbox 目前為一般使用者權限。`r`n`r`nWindows 安全機制會阻擋滑鼠連點、自動洗詞、清包與喝水功能！`r`n`r`n是否立即以「系統管理員身分」重新啟動工具箱？
-		IfMsgBox, Yes
+		isPoEElevatedWarning := true
+		if (!elevationWarningDismissed)
 		{
-			try {
-				if A_IsCompiled
-					Run, *RunAs "%A_ScriptFullPath%"
-				else
-					Run, *RunAs "%A_AhkPath%" "%A_ScriptFullPath%"
-				ExitApp
+			elevationWarningDismissed := true
+			MsgBox, 52, 權限不對等提醒, 偵測到《流亡黯道》正以「系統管理員身分」執行，而 Sid-Exile-Toolbox 目前為一般使用者權限。`r`n`r`nWindows 安全機制會阻擋滑鼠連點、自動洗詞、清包與喝水功能！`r`n`r`n是否立即以「系統管理員身分」重新啟動工具箱？
+			IfMsgBox, Yes
+			{
+				RestartAsAdmin()
 			}
 		}
+	}
+	else
+	{
+		isPoEElevatedWarning := false
 	}
 return
 
@@ -2518,6 +2697,7 @@ NeutronGetSettings(neutron) {
 	json .= """mineDelay1"":""" . 引爆延遲1 . ""","
 	json .= """smokeKey"":""" . 煙霧地雷 . ""","
 	json .= """mineDelay2"":""" . 引爆延遲2 . ""","
+	json .= """detonateKey"":""" . 地雷引爆鍵 . ""","
 	json .= """clickMode"":""" . 連點模式 . ""","
 	json .= """clickSpeed"":""" . 滑鼠連點速度 . ""","
 	json .= """clearBagMode"":""" . 清包模式 . ""","
@@ -2591,6 +2771,10 @@ NeutronGetSettings(neutron) {
 	json .= """craftColorR"":""" . 洗詞目標紅洞 . ""","
 	json .= """craftColorG"":""" . 洗詞目標綠洞 . ""","
 	json .= """craftColorB"":""" . 洗詞目標藍洞 . ""","
+	json .= """isAdmin"":" . (A_IsAdmin ? "true" : "false") . ","
+	json .= """poeElevatedWarning"":" . (isPoEElevatedWarning ? "true" : "false") . ","
+	json .= """toolMode"":""" . (Toolbutton = 1 ? "TEXT" : "GAME") . ""","
+	json .= """loopRunning"":" . (StopUser = 1 ? "true" : "false") . ","
 	json .= """craftPresets"":" . BuildCraftPresetsJson()
 	json .= "}"
 	return json
@@ -3319,7 +3503,7 @@ return
 			{
 				if (IsAutoCraftStopped())
 				{
-					ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats))
+					ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
 					stoppedEarly := true
 					break
 				}
@@ -3346,7 +3530,7 @@ return
 		if (!stoppedEarly && craftedCount > 0)
 			SoundBeep, 750, 200
 		if (!stoppedEarly)
-			ToolTip("🎉 批次洗圖完成！共洗好 " . craftedCount . " 張地圖，跳過 " . skippedCount . " 格。" . FormatCraftStats(craftStats))
+			ToolTip("🎉 批次洗圖完成！共洗好 " . craftedCount . " 張地圖，跳過 " . skippedCount . " 格。" . FormatCraftStats(craftStats), 8000)
 	}
 	else
 	{
@@ -3355,7 +3539,7 @@ return
 		if (res = "SUCCESS")
 		{
 			SoundBeep, 750, 200
-			ToolTip("🎉 自動洗詞達標完成！" . FormatCraftStats(craftStats))
+			ToolTip("🎉 自動洗詞達標完成！" . FormatCraftStats(craftStats), 8000)
 		}
 	}
 
@@ -3642,11 +3826,8 @@ IsAutoCraftStopped()
 
 IsChromaticTargetMet(colors, reqR, reqG, reqB)
 {
-	needR := (reqR > colors.R) ? (reqR - colors.R) : 0
-	needG := (reqG > colors.G) ? (reqG - colors.G) : 0
-	needB := (reqB > colors.B) ? (reqB - colors.B) : 0
-	; 白色插槽不再作為填充，僅計算已有的紅、綠、藍插槽
-	return ((needR + needG + needB) <= (colors.R + colors.G + colors.B))
+	; 白色插槽不再作為填充，僅依現有紅、綠、藍插槽各自達標計算
+	return (colors.R >= reqR && colors.G >= reqG && colors.B >= reqB)
 }
 
 CraftSingleTarget(tgtX, tgtY, mapOnly := false)
@@ -3671,14 +3852,14 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 	{
 		if (IsAutoCraftStopped())
 		{
-			ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats))
+			ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
 			return "STOP"
 		}
 
 		itemText := CopyPoEItemAt(tgtX, tgtY)
 		if (IsAutoCraftStopped())
 		{
-			ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats))
+			ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
 			return "STOP"
 		}
 		if (itemText = "")
@@ -3688,7 +3869,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			unchangedCount++
 			if (unchangedCount >= 2)
 			{
-				ToolTip("⚠️ 無法讀取目標物品資訊，已安全停止。" . FormatCraftStats(craftStats))
+				ToolTip("⚠️ 無法讀取目標物品資訊，已安全停止。" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			Sleep, 80
@@ -3703,7 +3884,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				return "SKIP"
 			if (!(isSocketMode && info.rarity = "Unique" && !info.isCorrupted && !info.isUnidentified))
 			{
-				ToolTip("⚠️ 目標為傳奇/未鑑定/已汙染/已腐化/無法洗詞物品，已安全停止。" . FormatCraftStats(craftStats))
+				ToolTip("⚠️ 目標為傳奇/未鑑定/已汙染/已腐化/無法洗詞物品，已安全停止。" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 		}
@@ -3722,7 +3903,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				unchangedCount++
 				if (unchangedCount >= 2)
 				{
-					ToolTip("⚠️ 物品連續未變化（通貨可能已用盡或已達上限），已安全停止。" . FormatCraftStats(craftStats))
+					ToolTip("⚠️ 物品連續未變化（通貨可能已用盡或已達上限），已安全停止。" . FormatCraftStats(craftStats), 8000)
 					return "STOP"
 				}
 			}
@@ -3735,7 +3916,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 
 		if (tries >= maxTries)
 		{
-			ToolTip("⚠️ 已達最大洗詞次數上限 (" . maxTries . ")，已安全停止。" . FormatCraftStats(craftStats))
+			ToolTip("⚠️ 已達最大洗詞次數上限 (" . maxTries . ")，已安全停止。" . FormatCraftStats(craftStats), 8000)
 			return "STOP"
 		}
 
@@ -3744,7 +3925,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			tgtS := (洗詞目標洞數 >= 1 && 洗詞目標洞數 <= 6) ? 洗詞目標洞數 : 6
 			if (info.socketCount <= 0)
 			{
-				ToolTip("⚠️ 目標物品沒有插槽，無法使用工匠石。" . FormatCraftStats(craftStats))
+				ToolTip("⚠️ 目標物品沒有插槽，無法使用工匠石。" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			if (info.socketCount >= tgtS)
@@ -3762,7 +3943,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			tgtL := (洗詞目標連線 >= 2 && 洗詞目標連線 <= 6) ? 洗詞目標連線 : 6
 			if (info.socketCount < tgtL)
 			{
-				ToolTip("⚠️ 目標物品目前僅 " . info.socketCount . " 洞，無法洗出 " . tgtL . " 連！" . FormatCraftStats(craftStats))
+				ToolTip("⚠️ 目標物品目前僅 " . info.socketCount . " 洞，無法洗出 " . tgtL . " 連！" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			if (info.maxLink >= tgtL)
@@ -3782,7 +3963,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			reqB := (洗詞目標藍洞 >= 0) ? 洗詞目標藍洞 : 0
 			if ((reqR + reqG + reqB) > info.socketCount)
 			{
-				ToolTip("⚠️ 目標色洞總數超過物品目前插槽數 (" . info.socketCount . ")！" . FormatCraftStats(craftStats))
+				ToolTip("⚠️ 目標色洞總數超過物品目前插槽數 (" . info.socketCount . ")！" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			if (IsChromaticTargetMet(info.colors, reqR, reqG, reqB))
