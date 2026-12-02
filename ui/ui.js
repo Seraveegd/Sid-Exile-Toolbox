@@ -1,6 +1,39 @@
 //讓AutoHotkey能夠讀取這個ui.js
+var currentUISection = 'intro';
+var startupAutoHideArmed = false;
+var saveToastTimer = null;
+
+function showSaveToast(msg) {
+    var toast = document.getElementById('saveToast');
+    if (!toast) return;
+    toast.textContent = msg || '✓ 已即時自動儲存';
+    toast.className = 'show';
+    if (saveToastTimer) clearTimeout(saveToastTimer);
+    saveToastTimer = setTimeout(function () {
+        toast.className = '';
+        saveToastTimer = null;
+    }, 1400);
+}
+
+function cancelStartupAutoHide() {
+    if (!startupAutoHideArmed) return;
+    startupAutoHideArmed = false;
+    try {
+        if (typeof ahk !== 'undefined' && ahk.NeutronCancelStartupAutoHide) {
+            ahk.NeutronCancelStartupAutoHide();
+        }
+    } catch (e) {}
+}
+
 //顯示選單內容
 function showSection(sectionId) {
+    currentUISection = sectionId || 'intro';
+    try {
+        if (typeof ahk !== 'undefined' && ahk.NeutronSetLastSection) {
+            ahk.NeutronSetLastSection(currentUISection);
+        }
+    } catch (e) {}
+
     var items = document.querySelectorAll('.menu-item');
     for (var i = 0; i < items.length; i++) {
         items[i].className = items[i].className.replace(/\bactive\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
@@ -194,6 +227,8 @@ function syncDataFromAHK() {
         }
 
         updateCraftUIHints();
+        updatePoe2UIHints();
+        setHotkeyDirty(false);
 
         var elGemSwap = document.getElementById('gemWeaponSwap');
         if (elGemSwap && data['gemWeaponSwap'] !== undefined) {
@@ -207,14 +242,25 @@ function syncDataFromAHK() {
     }
 }
 
+function toggleOtherProfileNav(id, isOther) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.className = el.className.replace(/\bis-other-profile\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (isOther) {
+        el.className += ' is-other-profile';
+    }
+}
+
 function updateSystemStatusUI(data) {
+    var isP2 = (data.activeProfile === 'PoE2');
     var btnP1 = document.getElementById('btnProfPoE1');
     var btnP2 = document.getElementById('btnProfPoE2');
     if (btnP1 && btnP2) {
-        var isP2 = (data.activeProfile === 'PoE2');
         btnP1.className = isP2 ? 'btn btn-outline-secondary' : 'btn btn-primary';
         btnP2.className = isP2 ? 'btn btn-primary' : 'btn btn-outline-secondary';
     }
+    toggleOtherProfileNav('navCraft', isP2);
+    toggleOtherProfileNav('navPoe2', !isP2);
     var modeBadge = document.getElementById('statusModeBadge');
     var adminBadge = document.getElementById('statusAdminBadge');
     var btnAdmin = document.getElementById('btnRestartAdmin');
@@ -262,12 +308,14 @@ function saveProfileSettings() {
     var el = document.getElementById('wasdMode');
     if (!el || typeof ahk === 'undefined' || !ahk.NeutronSaveProfileSettings) return;
     ahk.NeutronSaveProfileSettings(el.checked ? 1 : 0, 1);
+    showSaveToast();
 }
 
 function saveHideoutAutoPauseConfig() {
     var el = document.getElementById('hideoutAutoPause');
     if (!el || typeof ahk === 'undefined' || !ahk.NeutronSaveHideoutAutoPauseConfig) return;
     ahk.NeutronSaveHideoutAutoPauseConfig(el.checked ? 1 : 0);
+    showSaveToast();
 }
 
 function restartAsAdmin() {
@@ -359,9 +407,23 @@ function getRawKeyNameFromEvent(e) {
     return '';
 }
 
+function setHotkeyDirty(isDirty) {
+    var badge = document.getElementById('hotkeyDirtyBadge');
+    if (!badge) return;
+    badge.className = isDirty ? 'hotkey-dirty-badge visible' : 'hotkey-dirty-badge';
+}
+
 function initHotkeyRecorder() {
     var inputs = document.querySelectorAll('.hotkey-input');
     Array.prototype.forEach.call(inputs, function (input) {
+        input.addEventListener('focus', function () {
+            input.setAttribute('data-orig-val', input.value);
+            input.setAttribute('data-orig-ahk', input.getAttribute('data-ahk') || '');
+            input.setAttribute('placeholder', '請按下新按鍵 (Esc 取消)...');
+        });
+        input.addEventListener('blur', function () {
+            input.setAttribute('placeholder', '點擊按下新按鍵');
+        });
         input.addEventListener('keydown', function (e) {
             e = e || window.event;
             e.preventDefault();
@@ -370,10 +432,21 @@ function initHotkeyRecorder() {
             var key = e.key || '';
             var keyCode = e.keyCode || e.which || 0;
 
+            // 按 Esc 取消本次錄製，還原進入焦點前的值並移開焦點
+            if (key === 'Escape' || key === 'Esc' || keyCode === 27) {
+                var origVal = input.getAttribute('data-orig-val');
+                var origAhk = input.getAttribute('data-orig-ahk');
+                if (origVal !== null) input.value = origVal;
+                if (origAhk !== null) input.setAttribute('data-ahk', origAhk);
+                input.blur();
+                return;
+            }
+
             // 清除按鍵
             if (key === 'Backspace' || key === 'Delete' || keyCode === 8 || keyCode === 46) {
                 input.value = '';
                 input.setAttribute('data-ahk', '');
+                setHotkeyDirty(true);
                 return;
             }
 
@@ -394,6 +467,7 @@ function initHotkeyRecorder() {
             var ahkVal = modifiers.join('') + keyName;
             input.value = parseAHKHotkeyToDisplay(ahkVal);
             input.setAttribute('data-ahk', ahkVal);
+            setHotkeyDirty(true);
         });
     });
 }
@@ -455,6 +529,8 @@ function saveCustomHotkeys() {
         values.hk_Space, values.hk_Insert, values.hk_End, values.hk_F6, values.hk_OpenUI,
         values.hk_Inspect, values.hk_Poe2Craft
     );
+    setHotkeyDirty(false);
+    showSaveToast('✓ 自訂快捷鍵已套用並儲存');
 }
 
 function resetDefaultHotkeys() {
@@ -466,6 +542,7 @@ function resetDefaultHotkeys() {
             el.setAttribute('data-ahk', defVal);
         }
     });
+    setHotkeyDirty(true);
 }
 
 //儲存喝水設定
@@ -671,6 +748,7 @@ function saveHudConfig() {
     var el = document.getElementById('enableStatusHud');
     if (!el || typeof ahk === 'undefined') return;
     ahk.NeutronSaveHudConfig(el.checked ? 1 : 0);
+    showSaveToast();
 }
 
 var autoSaveTimers = {};
@@ -682,12 +760,12 @@ function bindAutoSavePanel(panelId, saveFn) {
         (function (el) {
             if (el.getAttribute('data-custom-autosave') === '1') return;
             if (el.tagName === 'SELECT' || el.type === 'checkbox') {
-                el.onchange = function () { saveFn(true); };
+                el.onchange = function () { saveFn(true); showSaveToast(); };
             } else {
-                el.onchange = function () { saveFn(true); };
+                el.onchange = function () { saveFn(true); showSaveToast(); };
                 el.onkeyup = function () {
                     if (autoSaveTimers[panelId]) clearTimeout(autoSaveTimers[panelId]);
-                    autoSaveTimers[panelId] = setTimeout(function () { saveFn(true); }, 300);
+                    autoSaveTimers[panelId] = setTimeout(function () { saveFn(true); showSaveToast(); }, 300);
                 };
             }
         })(els[i]);
@@ -737,6 +815,8 @@ if (window.addEventListener) {
         bindAutoSavePanel('stash', saveWarehouseConfig);
         bindAutoSavePanel('clicker', saveClickerConfig);
         bindAutoSavePanel('mine', saveMineConfig);
+        document.addEventListener('mousedown', cancelStartupAutoHide, true);
+        document.addEventListener('keydown', cancelStartupAutoHide, true);
     });
     window.addEventListener('blur', flushPendingSaves);
     window.addEventListener('beforeunload', flushPendingSaves);
@@ -779,6 +859,7 @@ function saveGemSwapConfig() {
     var el = document.getElementById('gemWeaponSwap');
     if (!el || typeof ahk === 'undefined') return;
     ahk.NeutronSaveGemSwapConfig(el.checked ? 1 : 0);
+    showSaveToast();
 }
 
 // 儲存自動洗詞設置
@@ -807,6 +888,7 @@ function saveCraftConfig(silent) {
         elG ? elG.value : 0,
         elB ? elB.value : 0
     );
+    if (silent) showSaveToast();
 }
 
 function updateCraftUIHints() {
@@ -962,6 +1044,7 @@ function deleteCraftPreset() {
 }
 
 function showStartupModal() {
+    startupAutoHideArmed = true;
     var el = document.getElementById('startupModal');
     if (el) {
         el.style.display = 'block';
@@ -971,6 +1054,7 @@ function showStartupModal() {
 }
 
 function hideStartupModal() {
+    cancelStartupAutoHide();
     var el = document.getElementById('startupModal');
     if (el) {
         el.classList.remove('show');
@@ -989,6 +1073,98 @@ function showExitModal() {
 
 var poe2SaveTimer = null;
 
+function setDisplay(id, visible, displayVal) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = visible ? (displayVal || '') : 'none';
+}
+
+function updatePoe2UIHints() {
+    var elMode = document.getElementById('poe2Mode');
+    if (!elMode) return;
+    var mode = elMode.value;
+    var elAlch = document.getElementById('poe2UseAlch');
+    var elRegal = document.getElementById('poe2AddRegalExalt');
+    var elVaal = document.getElementById('poe2UseVaal');
+    var useAlch = elAlch ? elAlch.checked : false;
+    var addRegal = elRegal ? elRegal.checked : false;
+    var useVaal = elVaal ? elVaal.checked : false;
+
+    var isSalvage = (mode === '智慧拆解台');
+    var isReforge = (mode === '3合1重鑄台');
+    var isWaystone = (mode === '換界石加工');
+    var isBaseFilter = (mode === '底材蛻變增幅篩選');
+
+    setDisplay('poe2MinTierWrap', isWaystone, 'inline-block');
+    setDisplay('poe2TargetModsWrap', isWaystone, 'inline-block');
+    setDisplay('poe2MatchLogicWrap', isWaystone || isBaseFilter, 'inline-block');
+    setDisplay('poe2MaxTriesWrap', isWaystone, 'inline-block');
+    setDisplay('poe2DelayWrap', true, 'inline-block');
+    setDisplay('poe2WaystoneOptsWrap', isWaystone, '');
+    setDisplay('poe2RulesCard', isWaystone || isBaseFilter, '');
+
+    var elHint = document.getElementById('poe2ModeHint');
+    if (elHint) {
+        if (isSalvage) elHint.textContent = '💡 智慧拆解台：依「清包設置」未勾選保留之背包格掃描，只拆解帶洞或帶品質的普通／魔法／稀有裝備（自動跳過傳奇／換界石／寶石）。';
+        else if (isReforge) elHint.textContent = '💡 3 合 1 重鑄台：自動統計背包未保留格中 3 個相同 Tier 換界石或相同稀有度＋底材的物品，依序放入並重鑄。';
+        else if (isWaystone) elHint.textContent = '💡 換界石加工：自動挑出達標 Tier 換界石上點金或蛻變＋增幅，依白／黑名單與目標詞數補富豪／崇高（及可選瓦爾）。';
+        else elHint.textContent = '💡 底材蛻變增幅篩選：對背包未保留格中的白／藍底材依序點蛻變＋增幅，命中白名單詞綴立即音效並將游標移至該格停止。';
+    }
+
+    var reqMap = {};
+    if (isSalvage) {
+        reqMap[1] = '★ 必填';
+    } else if (isReforge) {
+        reqMap[2] = '★ 必填';
+        reqMap[3] = '★ 必填';
+        reqMap[4] = '★ 必填';
+        reqMap[5] = '★ 必填';
+        reqMap[6] = '★ 必填';
+    } else if (isWaystone) {
+        if (useAlch) {
+            reqMap[9] = '★ 必填';
+        } else {
+            reqMap[7] = '★ 必填';
+            reqMap[8] = '★ 必填';
+        }
+        if (addRegal) {
+            reqMap[10] = '★ 必填';
+            reqMap[11] = '★ 必填';
+        }
+        if (useVaal) {
+            reqMap[12] = '★ 必填';
+        }
+    } else if (isBaseFilter) {
+        reqMap[7] = '★ 必填';
+        reqMap[8] = '★ 必填';
+    }
+
+    for (var i = 1; i <= 12; i++) {
+        var row = document.getElementById('poe2Row' + i);
+        var badge = document.getElementById('poe2Req' + i);
+        if (row) row.className = reqMap[i] ? 'craft-row-required' : '';
+        if (badge) badge.textContent = reqMap[i] || '';
+    }
+}
+
+function startBatchCapture(type) {
+    if (typeof ahk === 'undefined' || !ahk.StartBatchAnchorCapture) return;
+    var maxId = (type === 'craft') ? 11 : 12;
+    var prefix = (type === 'craft') ? 'craftReq' : 'poe2Req';
+    var ids = [];
+    for (var i = 1; i <= maxId; i++) {
+        var badge = document.getElementById(prefix + i);
+        if (badge && badge.textContent) {
+            ids.push(i);
+        }
+    }
+    if (ids.length === 0) {
+        alert('目前選擇的模式沒有需要連續抓取的必填座標項目！');
+        return;
+    }
+    ahk.StartBatchAnchorCapture(type, ids.join(','));
+}
+
 function savePoe2Config(silent) {
     if (typeof ahk === 'undefined' || !ahk.NeutronSavePoe2Config) return;
     ahk.NeutronSavePoe2Config(
@@ -1005,9 +1181,11 @@ function savePoe2Config(silent) {
         document.getElementById('poe2Blacklist').value,
         silent ? 1 : 0
     );
+    if (silent) showSaveToast();
 }
 
 function onPoe2OptionChange() {
+    updatePoe2UIHints();
     savePoe2Config(true);
 }
 

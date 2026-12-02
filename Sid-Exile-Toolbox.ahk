@@ -78,6 +78,9 @@ if (!A_IsAdmin)
 clickStop = false
 Toolbutton = 0
 lastTextModeSource =
+lastUISection := "intro"
+batchCaptureQueue := []
+batchCaptureTotal := 0
 isComboRunning := false
 comboSeqId := 0
 comboPendingSeq := 0
@@ -290,15 +293,30 @@ return
 ;[菜單設置區]------------------------------------------------------------------------------------------------------
 
 呼叫菜單:
-	OpenUISection("intro")
+	OpenUISection(lastUISection != "" ? lastUISection : "intro")
 return
 
 OpenUISection(section) {
+	global neutron, lastUISection
+	if (section != "")
+		lastUISection := section
+	SetTimer, 自動關閉起始視窗, Off
 	try {
+		neutron.wnd.hideStartupModal()
 		neutron.wnd.syncDataFromAHK()
-		neutron.wnd.showSection(section)
+		neutron.wnd.showSection(lastUISection)
 	}
 	neutron.Show("w960 h680 Center")
+}
+
+NeutronSetLastSection(neutron, section) {
+	global lastUISection
+	if (section != "")
+		lastUISection := section
+}
+
+NeutronCancelStartupAutoHide(neutron) {
+	SetTimer, 自動關閉起始視窗, Off
 }
 
 ;[熱鍵設置]------------------------------------------------------------------------------------------------------
@@ -336,8 +354,11 @@ OpenUISection(section) {
 		if (捕捉模式 = 1)
 		{
 			捕捉模式:= 0
+			batchCaptureQueue := []
+			batchCaptureTotal := 0
 			SetTimer, UpdateCaptureOverlay, Off
 			HideCaptureOverlay()
+			ToolTip("🛑 已取消座標抓取")
 		}
 		openI:= 0
 		Toolbutton:= 0
@@ -353,7 +374,19 @@ OpenUISection(section) {
 	return
 
 	HK_OpenUI_Label:
-		gosub,呼叫菜單
+		SetTimer, 自動關閉起始視窗, Off
+		if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
+		{
+			try {
+				neutron.wnd.flushPendingSaves()
+				neutron.wnd.hideStartupModal()
+			}
+			neutron.Hide()
+		}
+		else
+		{
+			OpenUISection(lastUISection != "" ? lastUISection : "intro")
+		}
 	return
 
 #ifwinactive, ahk_group PoEGames
@@ -1720,7 +1753,7 @@ Return
 HK_F1_Label:
 if Toolbutton = 1
 {
-ToolTip("您現在是文字模式，請嘗試點擊一小段路 或 Enter")
+ToolTip(GetTextModeExitHint())
 }
 else
 {
@@ -1784,7 +1817,7 @@ Return
 HK_F2_Label:
 if Toolbutton = 1
 {
-ToolTip("您現在是文字模式，請嘗試點擊一小段路 或 Enter")
+ToolTip(GetTextModeExitHint())
 }
 else
 {
@@ -1895,7 +1928,7 @@ Return
 HK_F3_Label:
 if Toolbutton = 1
 {
-ToolTip("您現在是文字模式，請嘗試點擊一小段路 或 Enter")
+ToolTip(GetTextModeExitHint())
 }
 else
 {
@@ -2379,6 +2412,20 @@ HK_F7_Label:
 			Sleep, 1000
 			HideCaptureOverlay()
 		}
+		if (IsObject(batchCaptureQueue) && batchCaptureQueue.Length() > 0)
+		{
+			savedLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
+			nextItem := batchCaptureQueue.RemoveAt(1)
+			捕捉類型 := nextItem.type
+			捕捉代號 := nextItem.id
+			捕捉模式 := 1
+			stepNum := batchCaptureTotal - batchCaptureQueue.Length()
+			nextLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
+			ToolTip("✅ 已儲存【" . savedLabel . "】`r⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 F7 (Esc 取消)", 8000)
+			return
+		}
+		batchCaptureQueue := []
+		batchCaptureTotal := 0
 		neutron.Show()
 		捕捉模式:= 0
 	}
@@ -2913,17 +2960,47 @@ IsProcessElevated(pid) {
 	return false
 }
 
-StartAnchorCapture(neutron, type, id) {
-	global
-	捕捉類型:= type
-	捕捉代號:= id
-	捕捉模式:= 1
+GetTextModeExitHint() {
+	global WASD模式
+	if (WASD模式 = 1 || WASD模式 = "1" || WASD模式 = "true")
+		return "您現在是文字模式，請長按左/右鍵移動，或按 Enter / Esc 返回遊戲模式"
+	return "您現在是文字模式，請長按左鍵移動一小段，或按 Enter / Esc 返回遊戲模式"
+}
+
+GetAnchorDisplayName(type, id) {
+	if (type = "craft")
+	{
+		craftNames := ["目標裝備/地圖格", "改造石", "增幅石", "蛻變石", "重鑄石", "混沌石", "點金石", "瓦爾寶珠", "工匠石", "連結石", "幻色石"]
+		name := craftNames[id]
+		return (name != "") ? name : ("洗詞定位 #" . id)
+	}
+	if (type = "poe2Bench")
+	{
+		p2Names := ["拆解槌按鈕", "重鑄格 1", "重鑄格 2", "重鑄格 3", "重鑄按鈕", "重鑄結果格", "蛻變石", "增幅石", "點金石", "富豪石", "崇高石", "瓦爾寶珠"]
+		name := p2Names[id]
+		return (name != "") ? name : ("PoE2 工作台 #" . id)
+	}
+	return type . " #" . id
+}
+
+ArmAnchorCaptureHotkey() {
+	global 快捷鍵_F7
 	hkF7Val:= (快捷鍵_F7 != "" && 快捷鍵_F7 != "ERROR") ? 快捷鍵_F7: "*F7"
 	Hotkey, IfWinActive, ahk_group PoEGames
 	try {
 		Hotkey, %hkF7Val%, HK_F7_Label, On
 	}
 	Hotkey, IfWinActive
+}
+
+StartAnchorCapture(neutron, type, id) {
+	global
+	batchCaptureQueue := []
+	batchCaptureTotal := 0
+	捕捉類型:= type
+	捕捉代號:= id
+	捕捉模式:= 1
+	ArmAnchorCaptureHotkey()
 	neutron.Hide()
 	if (type = "color" && (id = 5 || id = 6))
 	{
@@ -2934,6 +3011,28 @@ StartAnchorCapture(neutron, type, id) {
 	{
 		ToolTip("📍 請將滑鼠游標移至目標位置，按下 F7 完成抓取與儲存")
 	}
+}
+
+StartBatchAnchorCapture(neutron, type, idsStr) {
+	global
+	batchCaptureQueue := []
+	Loop, Parse, idsStr, % ","
+	{
+		idNum := Trim(A_LoopField) + 0
+		if (idNum > 0)
+			batchCaptureQueue.Push({type: type, id: idNum})
+	}
+	batchCaptureTotal := batchCaptureQueue.Length()
+	if (batchCaptureTotal <= 0)
+		return
+	firstItem := batchCaptureQueue.RemoveAt(1)
+	捕捉類型 := firstItem.type
+	捕捉代號 := firstItem.id
+	捕捉模式 := 1
+	ArmAnchorCaptureHotkey()
+	neutron.Hide()
+	firstLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
+	ToolTip("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 F7 完成抓取 (Esc 取消)", 8000)
 }
 
 NeutronGetSettings(neutron) {
