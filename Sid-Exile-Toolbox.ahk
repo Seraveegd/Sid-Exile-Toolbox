@@ -48,6 +48,7 @@ NeutronLoadLocal(neutronInstance, fileName) {
 ; === 腳本最上方（自動執行段） ===
 GroupAdd, PoEGames, Path of Exile
 GroupAdd, PoEGames, Path of Exile 2
+GroupAdd, PoEGames, ahk_class POEWindowClass
 GroupAdd, DualWins, ahk_group PoEGames
 GroupAdd, DualWins, % "ahk_id " . neutron.hWnd
 
@@ -87,6 +88,16 @@ if (!A_IsAdmin)
 聲明顯示 = 0
 clickStop = false
 Toolbutton = 0
+lastTextModeSource =
+isComboRunning := false
+comboSeqId := 0
+comboPendingSeq := 0
+comboPendingK2 := ""
+comboPendingK3 := ""
+comboPendingD2 := 100
+comboExpectedEndTick := 0
+comboPauseTipTick := 0
+activeDynComboKey := ""
 Autodrinkbutton = 0
 偵測場景顏色 = 變化中
 Enter除錯提醒次數 = 0
@@ -204,6 +215,7 @@ if 技能連段功能 = ERROR
 {
 	技能連段功能 = 關閉
 }
+gosub, 註冊動態連段熱鍵
 ;------------------------------------------------------------------------------------------------------
 if 地雷模式 = ERROR
 {
@@ -305,6 +317,10 @@ OpenUISection(section) {
 		}
 		openI:= 0
 		Toolbutton:= 0
+		lastTextModeSource:= ""
+		isComboRunning:= false
+		SetTimer, ComboStep2_Label, Off
+		SetTimer, ComboStep3_Label, Off
 		if (!autoCraftActive && WinActive("ahk_group PoEGames"))
 			ToolTip("(ESC)，關閉面板，返回遊戲模式")
 	return
@@ -513,11 +529,25 @@ OpenUISection(section) {
 	HandleSkillKey(keyName)
 	{
 		global 藥劑觸發模式, 主要技能, 使用技能時觸發的藥劑
-		global 技能連段功能, 技1
+		global 技能連段功能, 技1, Toolbutton, comboPauseTipTick
 		global 地雷模式, 地雷按鍵, 引爆延遲1, 地雷杖模式, 煙霧地雷, 引爆延遲2
 		if (!IsGameInputAllowed())
+		{
+			if (Toolbutton = 1 && WinActive("ahk_group PoEGames") && 技能連段功能 = "開啟")
+			{
+				cfgKey1 := NormalizeSkillKeyName(技1)
+				if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
+				{
+					if (A_TickCount - comboPauseTipTick >= 3000)
+					{
+						comboPauseTipTick := A_TickCount
+						ToolTip("⏸ 目前為文字模式，技能連段已暫停（長按左鍵或按 Esc 返回遊戲模式）")
+					}
+				}
+			}
 			return
-		if (藥劑觸發模式 = "使用技能時喝水" && 主要技能 = keyName)
+		}
+		if (藥劑觸發模式 = "使用技能時喝水" && Format("{:U}", Trim(主要技能)) = Format("{:U}", keyName))
 		{
 			Loop, 5
 			{
@@ -527,11 +557,15 @@ OpenUISection(section) {
 					UseFlaskSlot(A_Index)
 			}
 		}
-		if (技能連段功能 = "開啟" && 技1 = keyName)
-			gosub, 技能連段
+		if (技能連段功能 = "開啟")
+		{
+			cfgKey1 := NormalizeSkillKeyName(技1)
+			if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
+				gosub, 技能連段
+		}
 		if (地雷模式 = "開啟")
 		{
-			if (地雷按鍵 = keyName)
+			if (Format("{:U}", Trim(地雷按鍵)) = Format("{:U}", keyName))
 			{
 				Sleep, %引爆延遲1%
 				if (!IsGameInputAllowed())
@@ -540,7 +574,7 @@ OpenUISection(section) {
 				if (地雷杖模式 = "開啟")
 					Send, {d down}
 			}
-			if (煙霧地雷 = keyName)
+			if (Format("{:U}", Trim(煙霧地雷)) = Format("{:U}", keyName))
 			{
 				if (!IsGameInputAllowed())
 					return
@@ -575,43 +609,168 @@ OpenUISection(section) {
 
 	;[技能連段指令]-------------------------------------------------------------------------------------------------
 
-	技能連段:
-		if (isComboRunning || !IsGameInputAllowed())
+	NormalizeSkillKeyName(rawKey)
+	{
+		k := Trim(rawKey)
+		if (k = "")
+			return ""
+		upper := Format("{:U}", k)
+		if (upper = "OFF" || upper = "ERROR")
+			return ""
+		if (StrLen(k) = 1 && RegExMatch(upper, "^[A-Z0-9]$"))
+			return upper
+		if (upper = "SPACE")
+			return "Space"
+		if (upper = "TAB")
+			return "Tab"
+		if (upper = "CAPSLOCK")
+			return "CapsLock"
+		if (upper = "RBUTTON")
+			return "RButton"
+		if (upper = "MBUTTON")
+			return "MButton"
+		if (upper = "XBUTTON1")
+			return "XButton1"
+		if (upper = "XBUTTON2")
+			return "XButton2"
+		if (RegExMatch(upper, "^F([1-9]|1[0-2])$"))
+			return upper
+		if (RegExMatch(upper, "^NUMPAD[0-9]$"))
+			return "Numpad" . SubStr(upper, 7)
+		return k
+	}
+
+	IsValidSkillKeyName(keyName)
+	{
+		if (keyName = "")
+			return false
+		return (RegExMatch(keyName, "i)^([A-Z0-9]|Space|Tab|CapsLock|RButton|MButton|XButton1|XButton2|F([1-9]|1[0-2])|Numpad[0-9])$") > 0)
+	}
+
+	SendComboSkillKey(keyName)
+	{
+		if (keyName = "")
 			return
+		preserveShift := (GetKeyState("Shift", "P") && !GetKeyState("Ctrl", "P") && !GetKeyState("Alt", "P"))
+		prefix := preserveShift ? "{Blind}" : ""
+		if (RegExMatch(keyName, "i)^(RButton|MButton|XButton1|XButton2)$"))
+		{
+			Send, % prefix . "{" . keyName . " down}"
+			Sleep, 25
+			Send, % prefix . "{" . keyName . " up}"
+		}
+		else
+		{
+			SetKeyDelay, 0, 25
+			Send, % prefix . "{" . keyName . "}"
+		}
+	}
+
+	技能連段:
+		if (isComboRunning && A_TickCount <= comboExpectedEndTick)
+			return
+		if (!IsGameInputAllowed())
+			return
+
+		k1 := NormalizeSkillKeyName(技1)
+		k2 := NormalizeSkillKeyName(技2)
+		k3 := NormalizeSkillKeyName(技3)
+		if (!IsValidSkillKeyName(k1))
+			return
+		if (!IsValidSkillKeyName(k2))
+			k2 := ""
+		if (!IsValidSkillKeyName(k3))
+			k3 := ""
+		if (k2 = "" && k3 = "")
+			return
+
+		d1 := (技1延遲 > 0) ? Round(技1延遲) : 100
+		d2 := (技2延遲 > 0) ? Round(技2延遲) : 100
+
+		comboSeqId++
+		comboPendingSeq := comboSeqId
+		comboPendingK2 := k2
+		comboPendingK3 := k3
+		comboPendingD2 := d2
 		isComboRunning := true
 
-		k1 := Format("{:U}", Trim(技1))
-		k2 := Format("{:U}", Trim(技2))
-		k3 := Format("{:U}", Trim(技3))
-		d1 := (技1延遲 > 0) ? 技1延遲 : 100
-		d2 := (技2延遲 > 0) ? 技2延遲 : 100
+		SetTimer, ComboStep2_Label, Off
+		SetTimer, ComboStep3_Label, Off
 
-		if k1 in Q,W,E,R,T
+		if (k2 != "")
 		{
-			if k2 in Q,W,E,R,T
-			{
-				sleep %d1%
-				if (!IsGameInputAllowed())
-				{
-					isComboRunning := false
-					return
-				}
-				Send {%k2%}
-			}
-			if k3 in Q,W,E,R,T
-			{
-				sleep %d2%
-				if (!IsGameInputAllowed())
-				{
-					isComboRunning := false
-					return
-				}
-				Send {%k3%}
-			}
-			sleep 50
+			comboExpectedEndTick := A_TickCount + d1 + ((k3 != "") ? d2 : 0) + 500
+			SetTimer, ComboStep2_Label, % "-" . d1
 		}
+		else
+		{
+			comboExpectedEndTick := A_TickCount + d2 + 500
+			SetTimer, ComboStep3_Label, % "-" . d2
+		}
+	return
 
+	ComboStep2_Label:
+		if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
+		{
+			isComboRunning := false
+			return
+		}
+		if (comboPendingK2 != "")
+			SendComboSkillKey(comboPendingK2)
+		if (comboPendingK3 != "" && IsGameInputAllowed())
+		{
+			SetTimer, ComboStep3_Label, % "-" . comboPendingD2
+		}
+		else
+		{
+			isComboRunning := false
+		}
+	return
+
+	ComboStep3_Label:
+		if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
+		{
+			isComboRunning := false
+			return
+		}
+		if (comboPendingK3 != "")
+			SendComboSkillKey(comboPendingK3)
 		isComboRunning := false
+	return
+
+	HK_DynamicComboSkill_Label:
+		if (activeDynComboKey != "")
+			HandleSkillKey(activeDynComboKey)
+	return
+
+	解開動態連段熱鍵:
+		if (activeDynComboKey != "")
+		{
+			Hotkey, IfWinActive, ahk_group PoEGames
+			try {
+				Hotkey, ~*%activeDynComboKey%, Off
+			}
+			Hotkey, IfWinActive
+			activeDynComboKey := ""
+		}
+	return
+
+	註冊動態連段熱鍵:
+		gosub, 解開動態連段熱鍵
+		if (技能連段功能 != "開啟")
+			return
+		dynKey := NormalizeSkillKeyName(技1)
+		if (!IsValidSkillKeyName(dynKey))
+			return
+		upperDyn := Format("{:U}", dynKey)
+		if upperDyn in Q,W,E,R,T,SPACE,MBUTTON,LBUTTON,1,2,3,4,5,F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12,INSERT,END,ESC,ESCAPE,ENTER
+			return
+		Hotkey, IfWinActive, ahk_group PoEGames
+		try {
+			Hotkey, ~*%dynKey%, HK_DynamicComboSkill_Label, On
+			activeDynComboKey := dynKey
+		}
+		Hotkey, IfWinActive
 	return
 
 	儲存並讀取技能連段數據:
@@ -622,6 +781,7 @@ OpenUISection(section) {
 		IniWrite, % 技2延遲, sidtooldata.ini, 連段設置, 技2延遲
 		IniWrite, % 技能連段功能, sidtooldata.ini, 連段設置, 技能連段功能
 		gosub, 讀取技能連段數據
+		gosub, 註冊動態連段熱鍵
 	Return
 
 	讀取技能連段數據:
@@ -986,10 +1146,11 @@ OpenUISection(section) {
 			dialogState := IsPoEDialogActive(20)
 			if (dialogState > 0)
 			{
-				Toolbutton := 1
-				ToolTip("偵測到對話框(" . dialogState . ")，暫停 Space 喝水，切換為文字模式")
+				ToolTip("偵測到對話框(" . dialogState . ")，略過本次 Space 喝水（未鎖定文字模式）")
 				return
 			}
+			if (技能連段功能 = "開啟" && Format("{:U}", NormalizeSkillKeyName(技1)) = "SPACE")
+				HandleSkillKey("Space")
 			ToolTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
 			if 一鍵喝水時觸發的藥劑 = error
 			{
@@ -1112,7 +1273,16 @@ OpenUISection(section) {
 		}
 
 		; 短暫延遲等待遊戲 UI 渲染完成 (約 90ms)
+		wasEnterTextMode := (Toolbutton = 1 && lastTextModeSource = "ENTER")
 		Sleep, 90
+
+		if (wasEnterTextMode)
+		{
+			Toolbutton := 0
+			lastTextModeSource := ""
+			ToolTip("對話框已關閉，已切換為遊戲模式")
+			return
+		}
 
 		dialogState := IsPoEDialogActive(20)
 		if (dialogState > 0)
@@ -1124,12 +1294,14 @@ OpenUISection(section) {
 				CalibrateDialogOffsets(2, 顏色6_X, 顏色6_Y, 顏色6_C, 20)
 
 			Toolbutton := 1
+			lastTextModeSource := "ENTER"
 			ToolTip("偵測到對話框(" . dialogState . ")，已切換為文字模式")
 			gosub,暫停讀秒循環喝水_Label
 		}
 		else
 		{
 			Toolbutton := 0
+			lastTextModeSource := ""
 			ToolTip("對話框已關閉，已切換為遊戲模式")
 		}
 	return
@@ -1139,7 +1311,9 @@ OpenUISection(section) {
 	~*<^F::
 		if Toolbutton = 0
 		{
-			Toolbutton:= 1,ToolTip("偵測到使用Ctrl + F ,已切換為文字模式")
+			Toolbutton:= 1
+			lastTextModeSource:= "CTRLF"
+			ToolTip("偵測到使用Ctrl + F ,已切換為文字模式")
 			gosub,暫停讀秒循環喝水_Label
 		}
 	return
@@ -1147,19 +1321,25 @@ OpenUISection(section) {
 	;[滑鼠區(熱鍵)]---------------------------------------------------------------------------------------------------------
 
 	~*LButton::
+		If (開始時間 != "" && !GetKeyState("LButton", "P"))
+			開始時間:= ""
 		If 開始時間
 			return
 		開始時間:= A_TickCount
-		Hotkey, LButton up, 左鍵彈起標籤, On
+		Hotkey, *LButton up, 左鍵彈起標籤, On
 	return
 
 	左鍵彈起標籤:
-		Hotkey, LButton up, 左鍵彈起標籤, Off
+		Hotkey, *LButton up, 左鍵彈起標籤, Off
 		時間長度:= A_TickCount - 開始時間
 		if (時間長度 >= 100)
 		{
 			if Toolbutton = 1
-				Toolbutton:= 0,ToolTip("偵測左鍵有長時間的按壓彈起,因此切換為遊戲模式")
+			{
+				Toolbutton:= 0
+				lastTextModeSource:= ""
+				ToolTip("偵測左鍵有長時間的按壓彈起,因此切換為遊戲模式")
+			}
 		}
 		開始時間:= ""
 	return
@@ -1167,7 +1347,9 @@ OpenUISection(section) {
 	~<!<^LButton::
 		if Toolbutton = 0
 		{
-			Toolbutton:= 1,ToolTip("偵測到物品貼上,已切換為文字模式")
+			Toolbutton:= 1
+			lastTextModeSource:= "PASTE"
+			ToolTip("偵測到物品貼上,已切換為文字模式")
 			gosub,暫停讀秒循環喝水_Label
 		}
 	return
@@ -1190,6 +1372,8 @@ OpenUISection(section) {
 	return
 
 	~*MButton::
+		if (技能連段功能 = "開啟" && Format("{:U}", NormalizeSkillKeyName(技1)) = "MBUTTON")
+			HandleSkillKey("MButton")
 		if (連點模式 = "滑鼠滾輪按壓")
 		{
 			Loop
@@ -1217,11 +1401,11 @@ OpenUISection(section) {
 	;[Ins循環技能區(熱鍵)]------------------------------------------------------------------------------------------
 
 	HK_Insert_Label:
-	if (Toolbutton = 1)
-	{
-		ToolTip("您現在是文字模式，已忽略循環技能切換")
-		return
-	}
+		if (Toolbutton = 1)
+		{
+			ToolTip("您現在是文字模式，已忽略循環技能切換")
+			return
+		}
 (StopUser = 0 ? (StopUser:= 1,ToolTip("循環技能已開啟")) : (StopUser:= 0,ToolTip("循環技能已關閉")))
 if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error" or 循環技能時間1 = "error" or 循環技能時間2 = "error" or 循環技能時間3 = "error")
 {
@@ -2683,6 +2867,13 @@ CheckDialogColorMatch(targetX, targetY, savedColor, tolerance := 20, slot := 0)
 	if (targetX = "" || targetX = "error" || targetX = "ERROR" || targetY = "" || targetY = "error" || targetY = "ERROR" || savedColor = "" || savedColor = "error" || savedColor = "ERROR")
 		return false
 
+	; 若基準色為純黑或極暗色（如 0x000000），縮小容差以減少暗色遊戲場景誤判
+	rRef := (savedColor >> 16) & 0xFF
+	gRef := (savedColor >> 8) & 0xFF
+	bRef := savedColor & 0xFF
+	if (rRef <= 18 && gRef <= 18 && bRef <= 18 && tolerance > 8)
+		tolerance := 8
+
 	; 1. 若已有 Enter 校準後的框內有效採樣點快取，僅採樣框內點（100% 不超框）
 	if (slot > 0 && IsObject(DialogValidOffsets) && IsObject(DialogValidOffsets[slot]) && DialogValidOffsets[slot].Length() >= 3)
 	{
@@ -3454,7 +3645,8 @@ IsChromaticTargetMet(colors, reqR, reqG, reqB)
 	needR := (reqR > colors.R) ? (reqR - colors.R) : 0
 	needG := (reqG > colors.G) ? (reqG - colors.G) : 0
 	needB := (reqB > colors.B) ? (reqB - colors.B) : 0
-	return ((needR + needG + needB) <= colors.W)
+	; 白色插槽不再作為填充，僅計算已有的紅、綠、藍插槽
+	return ((needR + needG + needB) <= (colors.R + colors.G + colors.B))
 }
 
 CraftSingleTarget(tgtX, tgtY, mapOnly := false)
