@@ -80,6 +80,19 @@ function syncDataFromAHK() {
             smokeKey: 'smokeKey',
             mineDelay2: 'mineDelay2',
             detonateKey: 'detonateKey',
+            wasdMode: 'wasdMode',
+            hideoutAutoPause: 'hideoutAutoPause',
+            poe2Mode: 'poe2Mode',
+            poe2MinTier: 'poe2MinTier',
+            poe2UseAlch: 'poe2UseAlch',
+            poe2AddRegalExalt: 'poe2AddRegalExalt',
+            poe2TargetMods: 'poe2TargetMods',
+            poe2UseVaal: 'poe2UseVaal',
+            poe2MaxTries: 'poe2MaxTries',
+            poe2Delay: 'poe2Delay',
+            poe2MatchLogic: 'poe2MatchLogic',
+            poe2Whitelist: 'poe2Whitelist',
+            poe2Blacklist: 'poe2Blacklist',
 
             pageEnchant: 'pageEnchant',
             pageLegendary: 'pageLegendary',
@@ -137,7 +150,7 @@ function syncDataFromAHK() {
             loadClearBagIgnoreSlots(data.clearBagIgnoreSlots);
         }
 
-        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End'];
+        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft'];
         hkFields.forEach(function (id) {
             var el = document.getElementById(id);
             if (el && data[id]) {
@@ -167,6 +180,11 @@ function syncDataFromAHK() {
             updateAnchorPoint('craft', cr, data['craft' + cr + '_X'], data['craft' + cr + '_Y'], '');
         });
 
+        // 同步 PoE 2 工作台與通貨定位點 (1~12)
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].forEach(function (p2) {
+            updateAnchorPoint('poe2Bench', p2, data['poe2b' + p2 + '_X'], data['poe2b' + p2 + '_Y'], '');
+        });
+
         // 同步傳送卷軸定位點
         updateAnchorPoint('portalScroll', 1, data['portalScroll_X'], data['portalScroll_Y'], '');
 
@@ -190,17 +208,25 @@ function syncDataFromAHK() {
 }
 
 function updateSystemStatusUI(data) {
+    var btnP1 = document.getElementById('btnProfPoE1');
+    var btnP2 = document.getElementById('btnProfPoE2');
+    if (btnP1 && btnP2) {
+        var isP2 = (data.activeProfile === 'PoE2');
+        btnP1.className = isP2 ? 'btn btn-outline-secondary' : 'btn btn-primary';
+        btnP2.className = isP2 ? 'btn btn-primary' : 'btn btn-outline-secondary';
+    }
     var modeBadge = document.getElementById('statusModeBadge');
     var adminBadge = document.getElementById('statusAdminBadge');
     var btnAdmin = document.getElementById('btnRestartAdmin');
     var summaryEl = document.getElementById('statusFeatureSummary');
     if (modeBadge) {
+        var profTag = (data.activeProfile === 'PoE2') ? '[PoE 2] ' : '[PoE 1] ';
         if (data.toolMode === 'TEXT') {
             modeBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle';
-            modeBadge.textContent = '🟠 文字模式';
+            modeBadge.textContent = '🟠 ' + profTag + '文字模式';
         } else {
             modeBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
-            modeBadge.textContent = '🟢 遊戲模式';
+            modeBadge.textContent = '🟢 ' + profTag + '遊戲模式';
         }
     }
     if (adminBadge && btnAdmin) {
@@ -220,8 +246,28 @@ function updateSystemStatusUI(data) {
         var mineTxt = (data.mineMode === '開啟') ? ('地雷: 開 (引爆:' + (safeValue(data.detonateKey) || 'D') + ')') : '地雷: 關';
         var flaskTxt = '喝水: ' + (safeValue(data.flaskMode) || '無');
         var bagTxt = '清包: ' + (safeValue(data.clearBagMode) || '未設定');
-        summaryEl.textContent = [comboTxt, loopTxt, mineTxt, flaskTxt, bagTxt].join(' ｜ ');
+        var wasdTxt = (data.wasdMode === '1' || data.wasdMode === 1 || data.wasdMode === 'true') ? 'WASD保護: 開' : 'WASD保護: 關';
+        summaryEl.textContent = [comboTxt, loopTxt, mineTxt, flaskTxt, bagTxt, wasdTxt].join(' ｜ ');
     }
+}
+
+function switchGameProfile(prof) {
+    if (typeof ahk !== 'undefined' && ahk.NeutronSwitchProfile) {
+        flushPendingSaves();
+        ahk.NeutronSwitchProfile(prof);
+    }
+}
+
+function saveProfileSettings() {
+    var el = document.getElementById('wasdMode');
+    if (!el || typeof ahk === 'undefined' || !ahk.NeutronSaveProfileSettings) return;
+    ahk.NeutronSaveProfileSettings(el.checked ? 1 : 0, 1);
+}
+
+function saveHideoutAutoPauseConfig() {
+    var el = document.getElementById('hideoutAutoPause');
+    if (!el || typeof ahk === 'undefined' || !ahk.NeutronSaveHideoutAutoPauseConfig) return;
+    ahk.NeutronSaveHideoutAutoPauseConfig(el.checked ? 1 : 0);
 }
 
 function restartAsAdmin() {
@@ -238,7 +284,9 @@ var defaultHotkeys = {
     hk_OpenUI: '`',
     hk_Space: '~*space',
     hk_Insert: '*Insert',
-    hk_End: 'End'
+    hk_End: 'End',
+    hk_Inspect: 'F4',
+    hk_Poe2Craft: 'F8'
 };
 
 function parseAHKHotkeyToDisplay(ahkStr) {
@@ -355,7 +403,7 @@ function saveCustomHotkeys() {
 
     var hkFields = [
         'hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI',
-        'hk_Space', 'hk_Insert', 'hk_End'
+        'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft'
     ];
 
     var values = {};
@@ -368,7 +416,9 @@ function saveCustomHotkeys() {
         hk_OpenUI: '開啟程式設定視窗',
         hk_Space: '一鍵喝水',
         hk_Insert: '自動循環技能',
-        hk_End: '快速申請組隊'
+        hk_End: '快速申請組隊',
+        hk_Inspect: '裝備數值快檢',
+        hk_Poe2Craft: 'PoE 2 工作台與做裝'
     };
 
     var conflictFound = false;
@@ -402,7 +452,8 @@ function saveCustomHotkeys() {
 
     ahk.NeutronSaveCustomHotkeys(
         values.hk_F1, values.hk_F2, values.hk_F3,
-        values.hk_Space, values.hk_Insert, values.hk_End, values.hk_F6, values.hk_OpenUI
+        values.hk_Space, values.hk_Insert, values.hk_End, values.hk_F6, values.hk_OpenUI,
+        values.hk_Inspect, values.hk_Poe2Craft
     );
 }
 
@@ -629,6 +680,7 @@ function bindAutoSavePanel(panelId, saveFn) {
     var els = panel.querySelectorAll('select, input');
     for (var i = 0; i < els.length; i++) {
         (function (el) {
+            if (el.getAttribute('data-custom-autosave') === '1') return;
             if (el.tagName === 'SELECT' || el.type === 'checkbox') {
                 el.onchange = function () { saveFn(true); };
             } else {
@@ -662,6 +714,11 @@ function flushPendingSaves() {
         clearTimeout(craftSaveTimer);
         craftSaveTimer = null;
         saveCraftConfig(true);
+    }
+    if (typeof poe2SaveTimer !== 'undefined' && poe2SaveTimer) {
+        clearTimeout(poe2SaveTimer);
+        poe2SaveTimer = null;
+        savePoe2Config(true);
     }
 }
 
@@ -701,7 +758,7 @@ function captureAnchorPoint(type, id) {
 
 //由 AHK 抓取完成後回呼更新 UI 表格項目
 function updateAnchorPoint(type, id, x, y, color) {
-    var prefix = (type === 'color') ? 'c' : ((type === 'bag') ? 'b' : ((type === 'haggle') ? 'h' : ((type === 'craft') ? 'craft' : ((type === 'portalScroll') ? 'portalScroll' : 'gem'))));
+    var prefix = (type === 'color') ? 'c' : ((type === 'bag') ? 'b' : ((type === 'haggle') ? 'h' : ((type === 'craft') ? 'craft' : ((type === 'portalScroll') ? 'portalScroll' : ((type === 'poe2Bench') ? 'poe2b' : 'gem')))));
     var elX = document.getElementById(prefix + id + '_x');
     var elY = document.getElementById(prefix + id + '_y');
     var elC = document.getElementById(prefix + id + '_c');
@@ -928,6 +985,37 @@ function showExitModal() {
         el.classList.add('show');
         el.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
     }
+}
+
+var poe2SaveTimer = null;
+
+function savePoe2Config(silent) {
+    if (typeof ahk === 'undefined' || !ahk.NeutronSavePoe2Config) return;
+    ahk.NeutronSavePoe2Config(
+        document.getElementById('poe2Mode').value,
+        document.getElementById('poe2MinTier').value,
+        document.getElementById('poe2UseAlch').checked ? 1 : 0,
+        document.getElementById('poe2AddRegalExalt').checked ? 1 : 0,
+        document.getElementById('poe2TargetMods').value,
+        document.getElementById('poe2UseVaal').checked ? 1 : 0,
+        document.getElementById('poe2MaxTries').value,
+        document.getElementById('poe2Delay').value,
+        document.getElementById('poe2MatchLogic').value,
+        document.getElementById('poe2Whitelist').value,
+        document.getElementById('poe2Blacklist').value,
+        silent ? 1 : 0
+    );
+}
+
+function onPoe2OptionChange() {
+    savePoe2Config(true);
+}
+
+function onPoe2TextChange() {
+    if (poe2SaveTimer) clearTimeout(poe2SaveTimer);
+    poe2SaveTimer = setTimeout(function () {
+        savePoe2Config(true);
+    }, 300);
 }
 
 //載入時同步資料

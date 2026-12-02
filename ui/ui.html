@@ -32,6 +32,12 @@
     <!-- 左邊選單列表 [菜單設置區] -->
     <div class="sidebar">
       <div class="sidebar-header">菜單設置區</div>
+      <div class="px-2 py-2 border-bottom border-secondary-subtle">
+        <div class="btn-group btn-group-sm w-100" role="group" aria-label="遊戲設定檔切換">
+          <button type="button" id="btnProfPoE1" class="btn btn-primary" onclick="switchGameProfile('PoE1')">PoE 1 設定</button>
+          <button type="button" id="btnProfPoE2" class="btn btn-outline-secondary" onclick="switchGameProfile('PoE2')">PoE 2 設定</button>
+        </div>
+      </div>
       <div class="sidebar-menu">
         <div class="menu-item active" onclick="showSection('intro')">
           <span class="icon">★</span> ★工具介紹★
@@ -63,6 +69,9 @@
         </div>
         <div class="menu-item" onclick="showSection('craft')">
           <span class="icon">🔮</span> 自動洗詞 (PoE 1)
+        </div>
+        <div class="menu-item" onclick="showSection('poe2bench')">
+          <span class="icon">🔧</span> PoE 2 工作台 &amp; 做裝
         </div>
         <div class="menu-item" onclick="showSection('links')">
           <span class="icon">🌐</span> 外部連結與網站
@@ -145,6 +154,14 @@
               <div class="col-md-6">
                 <label class="form-label mb-1 small text-secondary">啟動 / 停止自動洗詞 (PoE 1)</label>
                 <input type="text" class="form-control form-control-sm hotkey-input" id="hk_F6" placeholder="點擊按下新按鍵">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label mb-1 small text-secondary">一鍵裝備數值 / DPS 快檢 (PoE 1 &amp; 2)</label>
+                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Inspect" placeholder="點擊按下新按鍵">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label mb-1 small text-secondary">啟動 / 停止 PoE 2 工作台與做裝</label>
+                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Poe2Craft" placeholder="點擊按下新按鍵">
               </div>
               <!-- 系統固定按鍵 (保持不能自訂) -->
               <div class="col-md-4">
@@ -983,9 +1000,15 @@
               </div>
             </div>
 
-            <div class="mb-1">
+            <div class="mb-2">
               <label for="comboKey3" class="form-label">技能 3</label>
               <input type="text" id="comboKey3" class="form-control" placeholder="E">
+            </div>
+            <div class="pt-2 border-top border-secondary-subtle">
+              <label class="custom-check-row mb-0" for="wasdMode">
+                <input type="checkbox" id="wasdMode" data-custom-autosave="1" onchange="saveProfileSettings()">
+                <span>🎮 啟用 WASD 移動保護模式（PoE 2 建議開啟：保護 W/A/S/D 不觸發連段/地雷/喝水，並支援長按右鍵解除文字模式）</span>
+              </label>
             </div>
           </div>
         </div>
@@ -996,6 +1019,15 @@
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
           <div class="panel-title mb-1">循環技能設置 (Insert 開關) <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
           <div class="panel-subtitle">定時自動施放輔助技能或BUFF（所有變更均即時自動儲存）。</div>
+        </div>
+
+        <div class="card mb-3 shadow-sm">
+          <div class="card-body py-2">
+            <label class="custom-check-row mb-0" for="hideoutAutoPause">
+              <input type="checkbox" id="hideoutAutoPause" data-custom-autosave="1" onchange="saveHideoutAutoPauseConfig()">
+              <span>🏕️ 進入藏身處時自動暫停循環技能與讀秒喝水（取消勾選則可在藏身處照常測試／使用，進戰鬥地圖自動恢復）</span>
+            </label>
+          </div>
         </div>
 
         <div class="card mb-3 shadow-sm">
@@ -1446,6 +1478,123 @@
               💡 <strong>語法提示：</strong>支援行尾數字篩選
               <code>(>10)</code>、<code>(>=15)</code>、<code>(&lt;70)</code>、<code>(=1)</code>，以及正則表達式（如
               <code>反射.*傷害</code> 或 <code>re:...</code>）；所有變更均即時自動儲存，回遊戲按 <strong>F6</strong> 即可啟動。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 10b: PoE 2 工作台 & 做裝 -->
+      <div id="poe2bench" class="panel">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary-subtle">
+          <div>
+            <div class="panel-title mb-1">🔧 PoE 2 工作台 ＆ 做裝自動化 (僅限 PoE 2)</div>
+            <div class="panel-subtitle">支援拆解台（僅拆帶洞／品質裝）、3合1重鑄台、換界石加工與白/藍底材篩選；按熱鍵（預設 F8）啟動，Esc 隨時停止。</div>
+          </div>
+          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 14px;">● 即時自動儲存</span>
+        </div>
+
+        <div class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <h6 class="card-title text-light mb-2">1. 工作台與通貨座標定位 (點擊抓取後回遊戲按 F7)</h6>
+            <div class="table-responsive">
+              <table class="table table-dark table-sm table-bordered align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>定位項目</th>
+                    <th style="width: 75px;">X</th>
+                    <th style="width: 75px;">Y</th>
+                    <th style="width: 125px;">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>拆解台【拆解槌按鈕】</td><td id="poe2b1_x" class="text-info">未設定</td><td id="poe2b1_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button></td></tr>
+                  <tr><td>重鑄台【投入格 1】</td><td id="poe2b2_x" class="text-info">未設定</td><td id="poe2b2_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 2)">📍 抓取</button></td></tr>
+                  <tr><td>重鑄台【投入格 2】</td><td id="poe2b3_x" class="text-info">未設定</td><td id="poe2b3_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 3)">📍 抓取</button></td></tr>
+                  <tr><td>重鑄台【投入格 3】</td><td id="poe2b4_x" class="text-info">未設定</td><td id="poe2b4_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 4)">📍 抓取</button></td></tr>
+                  <tr><td>重鑄台【重鑄按鈕】</td><td id="poe2b5_x" class="text-info">未設定</td><td id="poe2b5_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button></td></tr>
+                  <tr><td>重鑄台【結果格】</td><td id="poe2b6_x" class="text-info">未設定</td><td id="poe2b6_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button></td></tr>
+                  <tr><td>蛻變石 (Orb of Transmutation)</td><td id="poe2b7_x" class="text-info">未設定</td><td id="poe2b7_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 7)">📍 抓取</button></td></tr>
+                  <tr><td>增幅石 (Orb of Augmentation)</td><td id="poe2b8_x" class="text-info">未設定</td><td id="poe2b8_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 8)">📍 抓取</button></td></tr>
+                  <tr><td>點金石 (Orb of Alchemy)</td><td id="poe2b9_x" class="text-info">未設定</td><td id="poe2b9_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 9)">📍 抓取</button></td></tr>
+                  <tr><td>富豪石 (Regal Orb)</td><td id="poe2b10_x" class="text-info">未設定</td><td id="poe2b10_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 10)">📍 抓取</button></td></tr>
+                  <tr><td>崇高石 (Exalted Orb)</td><td id="poe2b11_x" class="text-info">未設定</td><td id="poe2b11_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 11)">📍 抓取</button></td></tr>
+                  <tr><td>瓦爾寶珠 (Vaal Orb)</td><td id="poe2b12_x" class="text-info">未設定</td><td id="poe2b12_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 12)">📍 抓取</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <h6 class="card-title text-light mb-3">2. 執行模式與參數（依「清包設置」未保留格依序處理）</h6>
+            <div class="craft-grid-3">
+              <div class="craft-col">
+                <label for="poe2Mode" class="form-label">執行模式</label>
+                <select id="poe2Mode" class="form-select" onchange="onPoe2OptionChange()">
+                  <option value="智慧拆解台">智慧拆解台 (自動篩帶洞/品質裝)</option>
+                  <option value="3合1重鑄台">3 合 1 重鑄台 (同Tier換界石/同底材)</option>
+                  <option value="換界石加工">換界石批次加工流水線</option>
+                  <option value="底材蛻變增幅篩選">白/藍底材蛻變+增幅篩選</option>
+                </select>
+              </div>
+              <div class="craft-col">
+                <label for="poe2MinTier" class="form-label">最小換界石階級 (Tier)</label>
+                <input type="number" id="poe2MinTier" class="form-control" min="1" max="16" placeholder="1" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+              </div>
+              <div class="craft-col">
+                <label for="poe2TargetMods" class="form-label">補詞目標總詞數 (2~6)</label>
+                <input type="number" id="poe2TargetMods" class="form-control" min="2" max="6" placeholder="4" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+              </div>
+            </div>
+
+            <div class="craft-grid-3">
+              <div class="craft-col">
+                <label for="poe2MatchLogic" class="form-label">白名單匹配邏輯</label>
+                <select id="poe2MatchLogic" class="form-select" onchange="onPoe2OptionChange()">
+                  <option value="OR">OR (滿足任一目標詞)</option>
+                  <option value="AND">AND (滿足全部目標詞)</option>
+                </select>
+              </div>
+              <div class="craft-col">
+                <label for="poe2MaxTries" class="form-label">最大通貨操作上限</label>
+                <input type="number" id="poe2MaxTries" class="form-control" placeholder="120" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+              </div>
+              <div class="craft-col">
+                <label for="poe2Delay" class="form-label">操作延遲 (ms)</label>
+                <input type="number" id="poe2Delay" class="form-control" placeholder="120" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-3 mt-1">
+              <label class="custom-check-row mb-0" for="poe2UseAlch">
+                <input type="checkbox" id="poe2UseAlch" onchange="onPoe2OptionChange()">
+                <span>白換界石直接使用點金石（未勾則用蛻變＋增幅）</span>
+              </label>
+              <label class="custom-check-row mb-0" for="poe2AddRegalExalt">
+                <input type="checkbox" id="poe2AddRegalExalt" onchange="onPoe2OptionChange()">
+                <span>無黑名單時自動補富豪／崇高至目標詞數</span>
+              </label>
+              <label class="custom-check-row mb-0" for="poe2UseVaal">
+                <input type="checkbox" id="poe2UseVaal" onchange="onPoe2OptionChange()">
+                <span class="text-warning">⚠️ 達標後點瓦爾寶珠</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div id="poe2RulesCard" class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <h6 class="card-title text-light mb-3">3. PoE 2 換界石 / 底材詞綴過濾規則</h6>
+            <div class="craft-grid-2" style="margin-bottom: 0;">
+              <div class="craft-col-top">
+                <label for="poe2Whitelist" class="form-label text-success">✅ 目標詞綴（白名單，留空＝無黑名單即通過）</label>
+                <textarea id="poe2Whitelist" class="form-control" rows="5" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()" placeholder="每行一項，支援數字門檻 (>25) 或正則&#10;例如：&#10;移動速度提高 (>=25)&#10;技能等級"></textarea>
+              </div>
+              <div class="craft-col-top">
+                <label for="poe2Blacklist" class="form-label text-danger">🚫 危險過濾詞（黑名單，命中跳過）</label>
+                <textarea id="poe2Blacklist" class="form-control" rows="5" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()" placeholder="每行一項（換界石命中即跳過留給重鑄台）&#10;例如：&#10;減少.*最大抗性&#10;時空鎖鍊&#10;恢復率"></textarea>
+              </div>
             </div>
           </div>
         </div>
