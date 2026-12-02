@@ -2386,9 +2386,8 @@ HK_F7_Label:
 		else if (捕捉類型 = "poe2Bench")
 		{
 			p2Keys := ["PoE2拆解", "PoE2重鑄1", "PoE2重鑄2", "PoE2重鑄3", "PoE2重鑄鈕", "PoE2重鑄果", "PoE2蛻變", "PoE2增幅", "PoE2點金", "PoE2富豪", "PoE2崇高", "PoE2瓦爾"]
-			p2Names := ["拆解槌按鈕", "重鑄格 1", "重鑄格 2", "重鑄格 3", "重鑄按鈕", "重鑄結果格", "蛻變石", "增幅石", "點金石", "富豪石", "崇高石", "瓦爾寶珠"]
 			p2K := p2Keys[捕捉代號]
-			p2N := p2Names[捕捉代號]
+			p2N := GetAnchorDisplayName("poe2Bench", 捕捉代號)
 			if (p2K != "")
 			{
 				iniWrite, % capX, sidtooldata.ini, PoE2_工作台定位, % p2K . "_X"
@@ -2976,7 +2975,7 @@ GetAnchorDisplayName(type, id) {
 	}
 	if (type = "poe2Bench")
 	{
-		p2Names := ["拆解槌按鈕", "重鑄格 1", "重鑄格 2", "重鑄格 3", "重鑄按鈕", "重鑄結果格", "蛻變石", "增幅石", "點金石", "富豪石", "崇高石", "瓦爾寶珠"]
+		p2Names := ["回收按鈕", "重鑄格 1", "重鑄格 2", "重鑄格 3", "獻祭按鈕", "重鑄結果格", "蛻變石", "增幅石", "點金石", "富豪石", "崇高石", "瓦爾寶珠"]
 		name := p2Names[id]
 		return (name != "") ? name : ("PoE2 工作台 #" . id)
 	}
@@ -3833,11 +3832,27 @@ BuildCraftPresetsJson() {
 	return out
 }
 
+NormalizeHotkeyCompare(hk) {
+	return Format("{:L}", RegExReplace(Trim(hk), "^[~*$]+", ""))
+}
+
+IsSameCraftAndPoe2Hotkey() {
+	global 快捷鍵_F6, 快捷鍵_Poe2Craft
+	n1 := NormalizeHotkeyCompare(快捷鍵_F6)
+	n2 := NormalizeHotkeyCompare(快捷鍵_Poe2Craft)
+	return (n1 != "" && n1 = n2)
+}
+
 HK_F6_Label:
 	if (autoCraftActive)
 	{
 		autoCraftStopRequested := true
 		ToolTip("正在停止自動洗詞...")
+		return
+	}
+	if (IsPoE2Active() && IsSameCraftAndPoe2Hotkey())
+	{
+		gosub, HK_Poe2Craft_Label
 		return
 	}
 	if !IsPoE1Active()
@@ -4004,7 +4019,7 @@ FormatCraftStats(stats)
 {
 	if !IsObject(stats)
 		return ""
-	order := ["改造", "增幅", "蛻變", "重鑄", "混沌", "點金", "富豪", "崇高", "工匠", "連結", "幻色", "瓦爾", "拆解", "重鑄合成"]
+	order := ["改造", "增幅", "蛻變", "重鑄", "混沌", "點金", "富豪", "崇高", "工匠", "連結", "幻色", "瓦爾", "回收", "重鑄合成"]
 	parts := ""
 	for _, k in order
 	{
@@ -4708,7 +4723,9 @@ AnalyzeItemQuickSummary(itemText)
 ;[PoE 2 專屬工作台 & 換界石/底材做裝流水線]------------------------------------------------------------------------
 
 讀取PoE2設置:
-	IniRead, PoE2模式, sidtooldata.ini, PoE2_做裝設置, PoE2模式, 智慧拆解台
+	IniRead, PoE2模式, sidtooldata.ini, PoE2_做裝設置, PoE2模式, 智慧回收台
+	if (PoE2模式 = "智慧拆解台")
+		PoE2模式 := "智慧回收台"
 	IniRead, PoE2最小Tier, sidtooldata.ini, PoE2_做裝設置, PoE2最小Tier, 1
 	IniRead, PoE2使用點金, sidtooldata.ini, PoE2_做裝設置, PoE2使用點金, 0
 	IniRead, PoE2補富豪崇高, sidtooldata.ini, PoE2_做裝設置, PoE2補富豪崇高, 0
@@ -4808,6 +4825,11 @@ HK_Poe2Craft_Label:
 		ToolTip("正在停止 PoE 2 自動作業...")
 		return
 	}
+	if (IsPoE1Active() && IsSameCraftAndPoe2Hotkey())
+	{
+		gosub, HK_F6_Label
+		return
+	}
 	if (!IsPoE2Active())
 	{
 		ToolTip("⚠️ PoE 2 工作台／做裝功能僅支援在 Path of Exile 2 視窗內執行！")
@@ -4828,7 +4850,7 @@ return
 	UpdateStatusHud()
 	ClipSaved := ClipboardAll
 
-	if (PoE2模式 = "智慧拆解台")
+	if (PoE2模式 = "智慧回收台" || PoE2模式 = "智慧拆解台")
 		RunPoe2SalvageBench()
 	else if (PoE2模式 = "3合1重鑄台")
 		RunPoe2ReforgeBench()
@@ -4849,7 +4871,7 @@ RunPoe2SalvageBench()
 	global PoE2拆解_X, PoE2拆解_Y, PoE2延遲, 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 	if (PoE2拆解_X <= 0 || PoE2拆解_Y <= 0)
 	{
-		ToolTip("⚠️ 請先抓取 PoE 2【拆解槌按鈕】座標！")
+		ToolTip("⚠️ 請先抓取 PoE 2【回收按鈕】座標！")
 		return
 	}
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
@@ -4866,7 +4888,7 @@ RunPoe2SalvageBench()
 			{
 				if (toolArmed)
 					Click, Right
-				ToolTip("🛑 已停止智慧拆解（已拆解 " . salvaged . " 件）", 6000)
+				ToolTip("🛑 已停止智慧回收（已回收 " . salvaged . " 件）", 6000)
 				return
 			}
 			rowIdx := A_Index
@@ -4898,14 +4920,14 @@ RunPoe2SalvageBench()
 				Click
 				Sleep, %delayMs%
 				salvaged++
-				craftStats["拆解"] := salvaged
+				craftStats["回收"] := salvaged
 			}
 		}
 	}
 	if (toolArmed)
 		Click, Right
 	SoundBeep, 750, 180
-	ToolTip("🎉 PoE 2 智慧拆解完成！共拆解 " . salvaged . " 件帶洞／品質裝備。", 8000)
+	ToolTip("🎉 PoE 2 智慧回收完成！共回收 " . salvaged . " 件帶洞／品質裝備。", 8000)
 }
 
 RunPoe2ReforgeBench()
@@ -4915,7 +4937,7 @@ RunPoe2ReforgeBench()
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 	if (PoE2重鑄1_X <= 0 || PoE2重鑄2_X <= 0 || PoE2重鑄3_X <= 0 || PoE2重鑄鈕_X <= 0 || PoE2重鑄果_X <= 0)
 	{
-		ToolTip("⚠️ 請先抓取 PoE 2 重鑄台 3 格投入格、重鑄按鈕與結果格座標！")
+		ToolTip("⚠️ 請先抓取 PoE 2 重鑄台 3 格投入格、獻祭按鈕與結果格座標！")
 		return
 	}
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120

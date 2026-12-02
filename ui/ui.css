@@ -951,3 +951,20 @@ select,
 #saveToast.show {
     opacity: 1;
 }
+
+/* PoE 2 工作台勾選項目縱向排版（相容 IE11，不使用 flexbox gap） */
+.poe2-check-list {
+    display: block;
+    width: 100%;
+}
+
+.poe2-check-list .custom-check-row {
+    display: block;
+    width: 100%;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+}
+
+.poe2-check-list .custom-check-row:last-child {
+    margin-bottom: 0;
+}

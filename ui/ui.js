@@ -19,7 +19,7 @@ function cancelStartupAutoHide() {
     if (!startupAutoHideArmed) return;
     startupAutoHideArmed = false;
     try {
-        if (typeof ahk !== 'undefined' && ahk.NeutronCancelStartupAutoHide) {
+        if (typeof ahk !== 'undefined') {
             ahk.NeutronCancelStartupAutoHide();
         }
     } catch (e) {}
@@ -29,7 +29,7 @@ function cancelStartupAutoHide() {
 function showSection(sectionId) {
     currentUISection = sectionId || 'intro';
     try {
-        if (typeof ahk !== 'undefined' && ahk.NeutronSetLastSection) {
+        if (typeof ahk !== 'undefined') {
             ahk.NeutronSetLastSection(currentUISection);
         }
     } catch (e) {}
@@ -174,6 +174,9 @@ function syncDataFromAHK() {
                 } else {
                     el.value = val;
                 }
+            } else if (key === 'poe2Mode') {
+                var p2Val = safeValue(data[key]);
+                el.value = (p2Val === '智慧拆解台') ? '智慧回收台' : p2Val;
             } else {
                 el.value = safeValue(data[key]);
             }
@@ -298,29 +301,33 @@ function updateSystemStatusUI(data) {
 }
 
 function switchGameProfile(prof) {
-    if (typeof ahk !== 'undefined' && ahk.NeutronSwitchProfile) {
+    if (typeof ahk !== 'undefined') {
         flushPendingSaves();
-        ahk.NeutronSwitchProfile(prof);
+        try { ahk.NeutronSwitchProfile(prof); } catch (e) {}
     }
 }
 
 function saveProfileSettings() {
     var el = document.getElementById('wasdMode');
-    if (!el || typeof ahk === 'undefined' || !ahk.NeutronSaveProfileSettings) return;
-    ahk.NeutronSaveProfileSettings(el.checked ? 1 : 0, 1);
-    showSaveToast();
+    if (!el || typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronSaveProfileSettings(el.checked ? 1 : 0, 1);
+        showSaveToast();
+    } catch (e) {}
 }
 
 function saveHideoutAutoPauseConfig() {
     var el = document.getElementById('hideoutAutoPause');
-    if (!el || typeof ahk === 'undefined' || !ahk.NeutronSaveHideoutAutoPauseConfig) return;
-    ahk.NeutronSaveHideoutAutoPauseConfig(el.checked ? 1 : 0);
-    showSaveToast();
+    if (!el || typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronSaveHideoutAutoPauseConfig(el.checked ? 1 : 0);
+        showSaveToast();
+    } catch (e) {}
 }
 
 function restartAsAdmin() {
-    if (typeof ahk !== 'undefined' && ahk.NeutronRestartAsAdmin) {
-        ahk.NeutronRestartAsAdmin();
+    if (typeof ahk !== 'undefined') {
+        try { ahk.NeutronRestartAsAdmin(); } catch (e) {}
     }
 }
 
@@ -482,6 +489,7 @@ function saveCustomHotkeys() {
 
     var values = {};
     var counts = {};
+    var keyIdsByNorm = {};
     var labelMap = {
         hk_F1: '返回角色',
         hk_F2: '暫離 / 勿擾',
@@ -506,20 +514,27 @@ function saveCustomHotkeys() {
         if (normVal) {
             if (!counts[normVal]) {
                 counts[normVal] = [labelMap[id]];
+                keyIdsByNorm[normVal] = [id];
             } else {
                 counts[normVal].push(labelMap[id]);
+                keyIdsByNorm[normVal].push(id);
+            }
+        }
+    });
+
+    var conflictMsgs = [];
+    Object.keys(keyIdsByNorm).forEach(function (k) {
+        var idsForKey = keyIdsByNorm[k];
+        if (idsForKey.length > 1) {
+            var isOnlyPoe1AndPoe2Craft = (idsForKey.length === 2 && idsForKey.indexOf('hk_F6') !== -1 && idsForKey.indexOf('hk_Poe2Craft') !== -1);
+            if (!isOnlyPoe1AndPoe2Craft) {
                 conflictFound = true;
+                conflictMsgs.push('「' + counts[k].join('」與「') + '」設定了重複按鍵 [' + parseAHKHotkeyToDisplay(k) + ']');
             }
         }
     });
 
     if (conflictFound) {
-        var conflictMsgs = [];
-        Object.keys(counts).forEach(function (k) {
-            if (counts[k].length > 1) {
-                conflictMsgs.push('「' + counts[k].join('」與「') + '」設定了重複按鍵 [' + parseAHKHotkeyToDisplay(k) + ']');
-            }
-        });
         alert('⚠️ 按鍵衝突，無法儲存！\n\n' + conflictMsgs.join('\n'));
         return;
     }
@@ -1090,7 +1105,7 @@ function updatePoe2UIHints() {
     var addRegal = elRegal ? elRegal.checked : false;
     var useVaal = elVaal ? elVaal.checked : false;
 
-    var isSalvage = (mode === '智慧拆解台');
+    var isSalvage = (mode === '智慧回收台' || mode === '智慧拆解台');
     var isReforge = (mode === '3合1重鑄台');
     var isWaystone = (mode === '換界石加工');
     var isBaseFilter = (mode === '底材蛻變增幅篩選');
@@ -1105,7 +1120,7 @@ function updatePoe2UIHints() {
 
     var elHint = document.getElementById('poe2ModeHint');
     if (elHint) {
-        if (isSalvage) elHint.textContent = '💡 智慧拆解台：依「清包設置」未勾選保留之背包格掃描，只拆解帶洞或帶品質的普通／魔法／稀有裝備（自動跳過傳奇／換界石／寶石）。';
+        if (isSalvage) elHint.textContent = '💡 智慧回收台：依「清包設置」未勾選保留之背包格掃描，只回收帶洞或帶品質的普通／魔法／稀有裝備（自動跳過傳奇／換界石／寶石）。';
         else if (isReforge) elHint.textContent = '💡 3 合 1 重鑄台：自動統計背包未保留格中 3 個相同 Tier 換界石或相同稀有度＋底材的物品，依序放入並重鑄。';
         else if (isWaystone) elHint.textContent = '💡 換界石加工：自動挑出達標 Tier 換界石上點金或蛻變＋增幅，依白／黑名單與目標詞數補富豪／崇高（及可選瓦爾）。';
         else elHint.textContent = '💡 底材蛻變增幅篩選：對背包未保留格中的白／藍底材依序點蛻變＋增幅，命中白名單詞綴立即音效並將游標移至該格停止。';
@@ -1148,7 +1163,7 @@ function updatePoe2UIHints() {
 }
 
 function startBatchCapture(type) {
-    if (typeof ahk === 'undefined' || !ahk.StartBatchAnchorCapture) return;
+    if (typeof ahk === 'undefined') return;
     var maxId = (type === 'craft') ? 11 : 12;
     var prefix = (type === 'craft') ? 'craftReq' : 'poe2Req';
     var ids = [];
@@ -1162,26 +1177,30 @@ function startBatchCapture(type) {
         alert('目前選擇的模式沒有需要連續抓取的必填座標項目！');
         return;
     }
-    ahk.StartBatchAnchorCapture(type, ids.join(','));
+    try {
+        ahk.StartBatchAnchorCapture(type, ids.join(','));
+    } catch (e) {}
 }
 
 function savePoe2Config(silent) {
-    if (typeof ahk === 'undefined' || !ahk.NeutronSavePoe2Config) return;
-    ahk.NeutronSavePoe2Config(
-        document.getElementById('poe2Mode').value,
-        document.getElementById('poe2MinTier').value,
-        document.getElementById('poe2UseAlch').checked ? 1 : 0,
-        document.getElementById('poe2AddRegalExalt').checked ? 1 : 0,
-        document.getElementById('poe2TargetMods').value,
-        document.getElementById('poe2UseVaal').checked ? 1 : 0,
-        document.getElementById('poe2MaxTries').value,
-        document.getElementById('poe2Delay').value,
-        document.getElementById('poe2MatchLogic').value,
-        document.getElementById('poe2Whitelist').value,
-        document.getElementById('poe2Blacklist').value,
-        silent ? 1 : 0
-    );
-    if (silent) showSaveToast();
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronSavePoe2Config(
+            document.getElementById('poe2Mode').value,
+            document.getElementById('poe2MinTier').value,
+            document.getElementById('poe2UseAlch').checked ? 1 : 0,
+            document.getElementById('poe2AddRegalExalt').checked ? 1 : 0,
+            document.getElementById('poe2TargetMods').value,
+            document.getElementById('poe2UseVaal').checked ? 1 : 0,
+            document.getElementById('poe2MaxTries').value,
+            document.getElementById('poe2Delay').value,
+            document.getElementById('poe2MatchLogic').value,
+            document.getElementById('poe2Whitelist').value,
+            document.getElementById('poe2Blacklist').value,
+            silent ? 1 : 0
+        );
+        if (silent) showSaveToast();
+    } catch (e) {}
 }
 
 function onPoe2OptionChange() {
