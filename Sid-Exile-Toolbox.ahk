@@ -3995,6 +3995,16 @@ CopyPoEItemAt(tgtX, tgtY)
 	return Clipboard
 }
 
+ReleaseInputModifiers()
+{
+	if GetKeyState("Ctrl")
+		Send, {Ctrl up}
+	if GetKeyState("Alt")
+		Send, {Alt up}
+	if GetKeyState("Shift")
+		Send, {Shift up}
+}
+
 UseCurrencyOnTarget(currX, currY, tgtX, tgtY, delayMs, statKey := "")
 {
 	global craftStats
@@ -4004,12 +4014,13 @@ UseCurrencyOnTarget(currX, currY, tgtX, tgtY, delayMs, statKey := "")
 			craftStats := {}
 		craftStats[statKey] := (craftStats.HasKey(statKey) ? craftStats[statKey] : 0) + 1
 	}
+	ReleaseInputModifiers()
 	MouseMove, %currX%, %currY%, 0
-	Sleep, 25
+	Sleep, 40
 	Click, Right
-	Sleep, 35
+	Sleep, 45
 	MouseMove, %tgtX%, %tgtY%, 0
-	Sleep, 25
+	Sleep, 40
 	Click, Left
 	Random, jitter, 0, 25
 	Sleep, % (delayMs + jitter)
@@ -4047,7 +4058,7 @@ ParsePoEItemInfo(itemText)
 		info.isWaystone := true
 	if InStr(itemText, "物品種類: 技能寶石") || InStr(itemText, "物品種類: 輔助寶石") || InStr(itemText, "Item Class: Skill Gems") || InStr(itemText, "Item Class: Support Gems") || InStr(itemText, "Uncut")
 		info.isGem := true
-	if InStr(itemText, "物品種類: 可堆疊通貨") || InStr(itemText, "Item Class: Stackable Currency")
+	if InStr(itemText, "物品種類: 可堆疊通貨") || InStr(itemText, "Item Class: Stackable Currency") || InStr(itemText, "物品種類: 符文") || InStr(itemText, "Item Class: Runes") || InStr(itemText, "物品種類: 靈魂核心") || InStr(itemText, "Item Class: Soul Cores") || InStr(itemText, "物品種類: 預兆") || InStr(itemText, "Item Class: Omens")
 		info.isCurrency := true
 	if InStr(itemText, "物品種類: 藥劑") || InStr(itemText, "物品種類: 護符") || InStr(itemText, "Item Class: Life Flasks") || InStr(itemText, "Item Class: Mana Flasks") || InStr(itemText, "Item Class: Charms")
 		info.isFlaskOrCharm := true
@@ -4111,6 +4122,7 @@ ParsePoEItemInfo(itemText)
 		}
 	}
 	ilvlIdx := 0
+	wsTierIdx := 0
 	for idx, blk in blocks
 	{
 		if InStr(blk, "物品等級:") || InStr(blk, "Item Level:")
@@ -4118,8 +4130,10 @@ ParsePoEItemInfo(itemText)
 			ilvlIdx := idx
 			break
 		}
+		if (wsTierIdx = 0 && (InStr(blk, "換界石階級:") || InStr(blk, "Waystone Tier:")))
+			wsTierIdx := idx
 	}
-	startIdx := (ilvlIdx > 0) ? (ilvlIdx + 1) : 2
+	startIdx := (ilvlIdx > 0) ? (ilvlIdx + 1) : ((info.isWaystone && wsTierIdx > 0) ? (wsTierIdx + 1) : 2)
 	modBuf := ""
 	lastExplicitCount := 0
 	advModCount := 0
@@ -4132,7 +4146,11 @@ ParsePoEItemInfo(itemText)
 			continue
 		if InStr(blk, "Note:") || InStr(blk, "分裂之物") || InStr(blk, "Synthesised")
 			continue
-		isImplicitBlk := InStr(blk, "(implicit)")
+		if InStr(blk, "換界石階級:") || InStr(blk, "Waystone Tier:") || InStr(blk, "需求:") || InStr(blk, "Requirements:") || InStr(blk, "插槽:") || InStr(blk, "Sockets:")
+			continue
+		if InStr(blk, "將這顆換界石") || InStr(blk, "Place this Waystone") || InStr(blk, "Waystones can only be used") || InStr(blk, "換界石只能使用")
+			continue
+		isImplicitBlk := (InStr(blk, "(implicit)") || InStr(blk, "(enchant)") || InStr(blk, "(rune)"))
 		explicitLinesInBlk := 0
 		Loop, Parse, blk, `n
 		{
@@ -4786,22 +4804,26 @@ IsPoe2CraftStopped()
 
 CopyPoe2SlotQuick(tgtX, tgtY, useAdv := false)
 {
+	ReleaseInputModifiers()
 	MouseMove, %tgtX%, %tgtY%, 0
-	Sleep, 30
+	Sleep, 35
 	Clipboard := ""
-	if (useAdv)
-	{
-		Send, ^!c
-		ClipWait, 0.25
-	}
-	else
-	{
-		Send, ^c
-		ClipWait, 0.2
-	}
-	if (ErrorLevel)
+	Send, ^c
+	ClipWait, 0.15
+	if (ErrorLevel || Clipboard = "")
 		return ""
-	return Clipboard
+	basicText := Clipboard
+	if (!useAdv)
+		return basicText
+	if (InStr(basicText, "稀有度: 普通") || InStr(basicText, "Rarity: Normal"))
+		return basicText
+	Clipboard := ""
+	Send, ^!c
+	ClipWait, 0.22
+	if (!ErrorLevel && Clipboard != "")
+		return Clipboard
+	ReleaseInputModifiers()
+	return basicText
 }
 
 CtrlClickAt(x, y, waitMs := 70)
@@ -5022,13 +5044,35 @@ RunPoe2WaystoneCraft()
 	useAlch := (PoE2使用點金 = 1 || PoE2使用點金 = "1" || PoE2使用點金 = "true")
 	addRegal := (PoE2補富豪崇高 = 1 || PoE2補富豪崇高 = "1" || PoE2補富豪崇高 = "true")
 	useVaal := (PoE2使用瓦爾 = 1 || PoE2使用瓦爾 = "1" || PoE2使用瓦爾 = "true")
-	if (useAlch && PoE2點金_X <= 0) || (!useAlch && PoE2蛻變_X <= 0)
+	if (useAlch && PoE2點金_X <= 0)
 	{
-		ToolTip("⚠️ 請先設定 PoE 2 對應通貨座標（點金石／蛻變石）！")
+		ToolTip("⚠️ 已選擇使用點金石，請先設定【點金石】座標！")
 		return
 	}
+	if (!useAlch && (PoE2蛻變_X <= 0 || PoE2增幅_X <= 0))
+	{
+		ToolTip("⚠️ 請先設定 PoE 2【蛻變石】與【增幅石】座標！")
+		return
+	}
+	if (addRegal && (PoE2富豪_X <= 0 || PoE2崇高_X <= 0))
+	{
+		ToolTip("⚠️ 已勾選自動補富豪／崇高，請先設定【富豪石】與【崇高石】座標！")
+		return
+	}
+	if (useVaal && PoE2瓦爾_X <= 0)
+	{
+		ToolTip("⚠️ 已勾選達標後點瓦爾，請先設定【瓦爾寶珠】座標！")
+		return
+	}
+
+	scannedItems := 0
+	foundWaystones := 0
 	doneCnt := 0
 	blCnt := 0
+	lowTierCnt := 0
+	corruptedCnt := 0
+	unidCnt := 0
+	wlMissCnt := 0
 	totalOps := 0
 	maxOps := (PoE2最大次數 > 0) ? PoE2最大次數 : 120
 
@@ -5036,6 +5080,7 @@ RunPoe2WaystoneCraft()
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
+		ToolTip("🪨 換界石加工掃描中：第 " . colIdx . "/12 欄（已找到 " . foundWaystones . " 張 / 達標 " . doneCnt . " 張）", 3000)
 		Loop, 5
 		{
 			rowIdx := A_Index
@@ -5043,18 +5088,50 @@ RunPoe2WaystoneCraft()
 			if (清包保留Array[slotIdx])
 				continue
 			slotY := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-			Loop, 8
+			prevItemText := ""
+			didCraftAction := false
+			Loop, 10
 			{
 				if (IsPoe2CraftStopped() || totalOps >= maxOps)
 				{
-					ToolTip("🛑 已停止換界石加工（完成 " . doneCnt . " / 黑名單略過 " . blCnt . "）" . FormatCraftStats(craftStats), 8000)
+					ToolTip("🛑 已停止換界石加工（完成 " . doneCnt . " / 黑名單 " . blCnt . "）" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				itemText := CopyPoe2SlotQuick(slotX, slotY, true)
 				if (itemText = "")
 					break
+				if (didCraftAction && itemText = prevItemText)
+				{
+					ToolTip("⚠️ 換界石內容未變化（通貨可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
+					return
+				}
+				prevItemText := itemText
+				didCraftAction := false
+
 				info := ParsePoEItemInfo(itemText)
-				if (!info.isWaystone || info.isCorrupted || info.waystoneTier < PoE2最小Tier)
+				if (A_Index = 1)
+				{
+					scannedItems++
+					if (!info.isWaystone)
+						break
+					foundWaystones++
+					if (info.isCorrupted)
+					{
+						corruptedCnt++
+						break
+					}
+					if (info.isUnidentified)
+					{
+						unidCnt++
+						break
+					}
+					if (info.waystoneTier < PoE2最小Tier)
+					{
+						lowTierCnt++
+						break
+					}
+				}
+				else if (!info.isWaystone || info.isCorrupted)
 					break
 
 				if (info.rarity = "Normal")
@@ -5063,6 +5140,7 @@ RunPoe2WaystoneCraft()
 						UseCurrencyOnTarget(PoE2點金_X, PoE2點金_Y, slotX, slotY, delayMs, "點金")
 					else
 						UseCurrencyOnTarget(PoE2蛻變_X, PoE2蛻變_Y, slotX, slotY, delayMs, "蛻變")
+					didCraftAction := true
 					totalOps++
 					continue
 				}
@@ -5075,6 +5153,7 @@ RunPoe2WaystoneCraft()
 				if (info.rarity = "Magic" && info.modCount < 2 && PoE2增幅_X > 0)
 				{
 					UseCurrencyOnTarget(PoE2增幅_X, PoE2增幅_Y, slotX, slotY, delayMs, "增幅")
+					didCraftAction := true
 					totalOps++
 					continue
 				}
@@ -5083,12 +5162,14 @@ RunPoe2WaystoneCraft()
 					if (info.rarity = "Magic" && PoE2富豪_X > 0)
 					{
 						UseCurrencyOnTarget(PoE2富豪_X, PoE2富豪_Y, slotX, slotY, delayMs, "富豪")
+						didCraftAction := true
 						totalOps++
 						continue
 					}
 					if (info.rarity = "Rare" && PoE2崇高_X > 0)
 					{
 						UseCurrencyOnTarget(PoE2崇高_X, PoE2崇高_Y, slotX, slotY, delayMs, "崇高")
+						didCraftAction := true
 						totalOps++
 						continue
 					}
@@ -5103,31 +5184,53 @@ RunPoe2WaystoneCraft()
 					}
 					doneCnt++
 				}
+				else
+				{
+					wlMissCnt++
+				}
 				break
 			}
 		}
 	}
+	if (scannedItems = 0)
+	{
+		ToolTip("⚠️ 未讀取到任何背包物品，請確認倉庫／背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
+		return
+	}
+	if (foundWaystones = 0)
+	{
+		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可加工的換界石。", 8000)
+		return
+	}
 	if (doneCnt > 0)
 		SoundBeep, 750, 200
-	ToolTip("🎉 PoE 2 換界石加工完成！達標 " . doneCnt . " 張，黑名單跳過 " . blCnt . " 張。" . FormatCraftStats(craftStats), 8000)
+	ToolTip("🎉 換界石加工完成！達標 " . doneCnt . " / 黑名單 " . blCnt . " / 低階 " . lowTierCnt . " / 腐化 " . corruptedCnt . " / 未達白名單 " . wlMissCnt . FormatCraftStats(craftStats), 8000)
 }
 
 RunPoe2BaseFilterCraft()
 {
 	global PoE2延遲, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, PoE2蛻變_X, PoE2蛻變_Y, PoE2增幅_X, PoE2增幅_Y
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
+	if (Trim(PoE2白名單, " `t`r`n") = "")
+	{
+		ToolTip("⚠️ 底材篩選模式請先於設定中填寫「目標詞綴（白名單）」！", 6000)
+		return
+	}
 	if (PoE2蛻變_X <= 0)
 	{
 		ToolTip("⚠️ 請先抓取 PoE 2【蛻變石】座標！")
 		return
 	}
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
+	scannedItems := 0
 	checked := 0
+	seenMagicText := {}
 
 	Loop, 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
+		ToolTip("🔍 底材蛻變增幅掃描中：第 " . colIdx . "/12 欄（已檢查底材 " . checked . " 件）", 3000)
 		Loop, 5
 		{
 			rowIdx := A_Index
@@ -5136,6 +5239,8 @@ RunPoe2BaseFilterCraft()
 				continue
 			slotY := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
 			augTried := false
+			prevItemText := ""
+			didCraftAction := false
 			Loop, 4
 			{
 				if (IsPoe2CraftStopped())
@@ -5146,7 +5251,21 @@ RunPoe2BaseFilterCraft()
 				itemText := CopyPoe2SlotQuick(slotX, slotY, true)
 				if (itemText = "")
 					break
+				if (didCraftAction && itemText = prevItemText)
+				{
+					ToolTip("⚠️ 底材內容未變化（蛻變/增幅石可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
+					return
+				}
+				prevItemText := itemText
+				didCraftAction := false
+
 				info := ParsePoEItemInfo(itemText)
+				if (A_Index = 1)
+				{
+					scannedItems++
+					if (info.rarity = "Magic" && seenMagicText.HasKey(itemText))
+						break
+				}
 				if (info.rarity = "" || info.rarity = "Unique" || info.rarity = "Rare" || info.isCorrupted || info.isUnidentified || info.isWaystone || info.isGem || info.isCurrency || info.isFlaskOrCharm)
 					break
 
@@ -5155,11 +5274,15 @@ RunPoe2BaseFilterCraft()
 				if (info.rarity = "Normal")
 				{
 					UseCurrencyOnTarget(PoE2蛻變_X, PoE2蛻變_Y, slotX, slotY, delayMs, "蛻變")
+					didCraftAction := true
 					continue
 				}
 				ruleRes := MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯)
 				if (ruleRes = "BLACKLIST")
+				{
+					seenMagicText[itemText] := 1
 					break
+				}
 				if (ruleRes = "MATCH")
 				{
 					SoundBeep, 750, 250
@@ -5171,12 +5294,25 @@ RunPoe2BaseFilterCraft()
 				{
 					augTried := true
 					UseCurrencyOnTarget(PoE2增幅_X, PoE2增幅_Y, slotX, slotY, delayMs, "增幅")
+					didCraftAction := true
 					continue
 				}
+				seenMagicText[itemText] := 1
 				break
 			}
 		}
 	}
-	ToolTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . FormatCraftStats(craftStats), 8000)
+	if (scannedItems = 0)
+	{
+		ToolTip("⚠️ 未讀取到任何背包物品，請確認倉庫／背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
+		return
+	}
+	if (checked = 0)
+	{
+		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可製作的白／藍裝備底材。", 8000)
+		return
+	}
+	augNote := (PoE2增幅_X <= 0) ? "（未設定增幅石座標，僅執行蛻變）" : ""
+	ToolTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . augNote . FormatCraftStats(craftStats), 8000)
 }
 
