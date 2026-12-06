@@ -1,4 +1,4 @@
-#NoEnv
+﻿#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -1064,7 +1064,7 @@ NeutronCancelStartupAutoHide(neutron) {
 			return
 
 	二次判定珠寶:
-		if 暫存複製內容 contains 稀有度: 普通,稀有度: 魔法,稀有度: 稀有
+		if 暫存複製內容 contains 稀有度: 普通,稀有度: 中,稀有度: 魔法,稀有度: 稀有
 		{
 			IfInString,暫存複製內容,星團珠寶	,gosub,前往星團珠
 				if 暫存複製內容 contains 鈷藍珠寶,翠綠珠寶,赤紅珠寶
@@ -1143,7 +1143,7 @@ NeutronCancelStartupAutoHide(neutron) {
 			return
 
 	二次判斷勢力裝:
-		if 暫存複製內容 contains 稀有度: 稀有,稀有度: 普通,稀有度: 魔法
+		if 暫存複製內容 contains 稀有度: 稀有,稀有度: 普通,稀有度: 中,稀有度: 魔法
 			gosub,前往勢力裝頁
 	return
 
@@ -4016,12 +4016,16 @@ UseCurrencyOnTarget(currX, currY, tgtX, tgtY, delayMs, statKey := "")
 	}
 	ReleaseInputModifiers()
 	MouseMove, %currX%, %currY%, 0
-	Sleep, 40
-	Click, Right
 	Sleep, 45
+	Click, Right, Down
+	Sleep, 30
+	Click, Right, Up
+	Sleep, 50
 	MouseMove, %tgtX%, %tgtY%, 0
-	Sleep, 40
-	Click, Left
+	Sleep, 45
+	Click, Left, Down
+	Sleep, 30
+	Click, Left, Up
 	Random, jitter, 0, 25
 	Sleep, % (delayMs + jitter)
 }
@@ -4040,10 +4044,15 @@ FormatCraftStats(stats)
 	return (parts != "") ? ("｜統計：" . parts) : ""
 }
 
+IsNormalRarityText(itemText)
+{
+	return (InStr(itemText, "稀有度: 普通") || InStr(itemText, "稀有度: 中") || InStr(itemText, "Rarity: Normal"))
+}
+
 ParsePoEItemInfo(itemText)
 {
 	info := {rarity: "", isCorrupted: false, isUnidentified: false, isMap: false, isWaystone: false, waystoneTier: 0, itemLevel: 0, hasQuality: false, isGem: false, isCurrency: false, isFlaskOrCharm: false, baseName: "", itemTitle: "", modText: "", modLineCount: 0, modCount: 0, socketCount: 0, maxLink: 0, colors: {R:0, G:0, B:0, W:0, S:0}}
-	if InStr(itemText, "稀有度: 普通") || InStr(itemText, "Rarity: Normal")
+	if IsNormalRarityText(itemText)
 		info.rarity := "Normal"
 	else if InStr(itemText, "稀有度: 魔法") || InStr(itemText, "Rarity: Magic")
 		info.rarity := "Magic"
@@ -4815,7 +4824,7 @@ CopyPoe2SlotQuick(tgtX, tgtY, useAdv := false)
 	basicText := Clipboard
 	if (!useAdv)
 		return basicText
-	if (InStr(basicText, "稀有度: 普通") || InStr(basicText, "Rarity: Normal"))
+	if (IsNormalRarityText(basicText))
 		return basicText
 	Clipboard := ""
 	Send, ^!c
@@ -4826,16 +4835,17 @@ CopyPoe2SlotQuick(tgtX, tgtY, useAdv := false)
 	return basicText
 }
 
-CtrlClickAt(x, y, waitMs := 70)
+CtrlClickAt(x, y, waitMs := 80)
 {
+	ReleaseInputModifiers()
 	MouseMove, %x%, %y%, 0
-	Sleep, 30
+	Sleep, 55
 	Send, {Ctrl down}
-	Sleep, 35
+	Sleep, 60
 	Click, Down
-	Sleep, 30
+	Sleep, 40
 	Click, Up
-	Sleep, 35
+	Sleep, 60
 	Send, {Ctrl up}
 	Sleep, %waitMs%
 }
@@ -4954,22 +4964,22 @@ RunPoe2SalvageBench()
 
 RunPoe2ReforgeBench()
 {
-	global PoE2重鑄1_X, PoE2重鑄1_Y, PoE2重鑄2_X, PoE2重鑄2_Y, PoE2重鑄3_X, PoE2重鑄3_Y
 	global PoE2重鑄鈕_X, PoE2重鑄鈕_Y, PoE2重鑄果_X, PoE2重鑄果_Y, PoE2延遲
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
-	if (PoE2重鑄1_X <= 0 || PoE2重鑄2_X <= 0 || PoE2重鑄3_X <= 0 || PoE2重鑄鈕_X <= 0 || PoE2重鑄果_X <= 0)
+	if (PoE2重鑄鈕_X <= 0 || PoE2重鑄果_X <= 0)
 	{
-		ToolTip("⚠️ 請先抓取 PoE 2 重鑄台 3 格投入格、獻祭按鈕與結果格座標！")
+		ToolTip("⚠️ 請先抓取 PoE 2 重鑄台【獻祭按鈕】與【重鑄結果格】座標！")
 		return
 	}
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
 	groups := {}
+	scannedItems := 0
 
-	ToolTip("🔍 正在掃描背包可 3 合 1 物品...")
 	Loop, 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
+		ToolTip("🔍 重鑄台掃描中：第 " . colIdx . "/12 欄（已掃 " . scannedItems . " 件物品）", 3000)
 		Loop, 5
 		{
 			if (IsPoe2CraftStopped())
@@ -4985,12 +4995,13 @@ RunPoe2ReforgeBench()
 			itemText := CopyPoe2SlotQuick(slotX, slotY, false)
 			if (itemText = "")
 				continue
+			scannedItems++
 			info := ParsePoEItemInfo(itemText)
 			if (info.isCorrupted || info.rarity = "Unique" || info.isCurrency || info.isGem)
 				continue
 			grpKey := ""
 			if (info.isWaystone && info.waystoneTier > 0)
-				grpKey := "WS_T" . info.waystoneTier
+				grpKey := "WS_T" . info.waystoneTier . "_" . info.rarity
 			else if (info.baseName != "")
 				grpKey := "BASE_" . info.rarity . "_" . info.baseName
 			if (grpKey != "")
@@ -5000,6 +5011,12 @@ RunPoe2ReforgeBench()
 				groups[grpKey].Push({x: slotX, y: slotY})
 			}
 		}
+	}
+
+	if (scannedItems = 0)
+	{
+		ToolTip("⚠️ 未讀取到任何背包物品，請確認重鑄台與背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
+		return
 	}
 
 	merged := 0
@@ -5012,24 +5029,38 @@ RunPoe2ReforgeBench()
 				ToolTip("🛑 已停止 3 合 1 重鑄（已完成 " . merged . " 次）", 6000)
 				return
 			}
-			s1 := list.RemoveAt(1)
-			s2 := list.RemoveAt(1)
-			s3 := list.RemoveAt(1)
-			CtrlClickAt(s1.x, s1.y, 60)
-			CtrlClickAt(s2.x, s2.y, 60)
-			CtrlClickAt(s3.x, s3.y, 60)
+			placed := 0
+			while (placed < 3 && list.Length() > 0)
+			{
+				cand := list.RemoveAt(1)
+				if (placed > 0 && CopyPoe2SlotQuick(cand.x, cand.y, false) = "")
+					continue
+				CtrlClickAt(cand.x, cand.y, 70)
+				placed++
+			}
+			if (placed < 3)
+				break
+			ReleaseInputModifiers()
 			MouseMove, %PoE2重鑄鈕_X%, %PoE2重鑄鈕_Y%, 0
+			Sleep, 50
+			Click, Down
 			Sleep, 40
-			Click
-			Sleep, % (delayMs + 80)
-			CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 80)
+			Click, Up
+			Sleep, % (delayMs + 160)
+			CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 100)
 			merged++
 			craftStats["重鑄合成"] := merged
 		}
 	}
 	if (merged > 0)
+	{
 		SoundBeep, 750, 200
-	ToolTip("🎉 PoE 2 重鑄台 3 合 1 完成！共合成 " . merged . " 次。", 8000)
+		ToolTip("🎉 PoE 2 重鑄台 3 合 1 完成！共合成 " . merged . " 次。", 8000)
+	}
+	else
+	{
+		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可 3 合 1 的同階級／同稀有度底材 3 件組。", 8000)
+	}
 }
 
 RunPoe2WaystoneCraft()
@@ -5134,7 +5165,7 @@ RunPoe2WaystoneCraft()
 				else if (!info.isWaystone || info.isCorrupted)
 					break
 
-				if (info.rarity = "Normal")
+				if (info.rarity = "Normal" || (useAlch && info.rarity = "Magic"))
 				{
 					if (useAlch)
 						UseCurrencyOnTarget(PoE2點金_X, PoE2點金_Y, slotX, slotY, delayMs, "點金")
@@ -5211,26 +5242,24 @@ RunPoe2BaseFilterCraft()
 {
 	global PoE2延遲, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, PoE2蛻變_X, PoE2蛻變_Y, PoE2增幅_X, PoE2增幅_Y
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
-	if (Trim(PoE2白名單, " `t`r`n") = "")
-	{
-		ToolTip("⚠️ 底材篩選模式請先於設定中填寫「目標詞綴（白名單）」！", 6000)
-		return
-	}
 	if (PoE2蛻變_X <= 0)
 	{
 		ToolTip("⚠️ 請先抓取 PoE 2【蛻變石】座標！")
 		return
 	}
+	hasWhitelist := (Trim(PoE2白名單, " `t`r`n") != "")
+	hasBlacklist := (Trim(PoE2黑名單, " `t`r`n") != "")
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
 	scannedItems := 0
 	checked := 0
+	craftedCnt := 0
 	seenMagicText := {}
 
 	Loop, 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		ToolTip("🔍 底材蛻變增幅掃描中：第 " . colIdx . "/12 欄（已檢查底材 " . checked . " 件）", 3000)
+		ToolTip("🔍 底材蛻變增幅" . (hasWhitelist ? "篩選" : "流水線") . "中：第 " . colIdx . "/12 欄（已檢查 " . checked . " 件 / 加工 " . craftedCnt . " 件）", 3000)
 		Loop, 5
 		{
 			rowIdx := A_Index
@@ -5241,11 +5270,13 @@ RunPoe2BaseFilterCraft()
 			augTried := false
 			prevItemText := ""
 			didCraftAction := false
+			lastAction := ""
+			slotCrafted := false
 			Loop, 4
 			{
 				if (IsPoe2CraftStopped())
 				{
-					ToolTip("🛑 已停止底材篩選（已檢查 " . checked . " 件）" . FormatCraftStats(craftStats), 8000)
+					ToolTip("🛑 已停止底材作業（檢查 " . checked . " / 加工 " . craftedCnt . "）" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				itemText := CopyPoe2SlotQuick(slotX, slotY, true)
@@ -5253,7 +5284,16 @@ RunPoe2BaseFilterCraft()
 					break
 				if (didCraftAction && itemText = prevItemText)
 				{
-					ToolTip("⚠️ 底材內容未變化（蛻變/增幅石可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
+					if (lastAction = "AUG")
+					{
+						augTried := true
+						didCraftAction := false
+						seenMagicText[itemText] := 1
+						if (slotCrafted)
+							craftedCnt++
+						break
+					}
+					ToolTip("⚠️ 底材內容未變化（蛻變石可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				prevItemText := itemText
@@ -5275,15 +5315,18 @@ RunPoe2BaseFilterCraft()
 				{
 					UseCurrencyOnTarget(PoE2蛻變_X, PoE2蛻變_Y, slotX, slotY, delayMs, "蛻變")
 					didCraftAction := true
+					lastAction := "TRANS"
+					slotCrafted := true
 					continue
 				}
-				ruleRes := MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯)
-				if (ruleRes = "BLACKLIST")
+				if (hasBlacklist && MatchCraftRules(info.modText, "", PoE2黑名單, "OR") = "BLACKLIST")
 				{
 					seenMagicText[itemText] := 1
+					if (slotCrafted)
+						craftedCnt++
 					break
 				}
-				if (ruleRes = "MATCH")
+				if (hasWhitelist && MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯) = "MATCH")
 				{
 					SoundBeep, 750, 250
 					MouseMove, %slotX%, %slotY%, 0
@@ -5295,9 +5338,13 @@ RunPoe2BaseFilterCraft()
 					augTried := true
 					UseCurrencyOnTarget(PoE2增幅_X, PoE2增幅_Y, slotX, slotY, delayMs, "增幅")
 					didCraftAction := true
+					lastAction := "AUG"
+					slotCrafted := true
 					continue
 				}
 				seenMagicText[itemText] := 1
+				if (slotCrafted)
+					craftedCnt++
 				break
 			}
 		}
@@ -5313,6 +5360,13 @@ RunPoe2BaseFilterCraft()
 		return
 	}
 	augNote := (PoE2增幅_X <= 0) ? "（未設定增幅石座標，僅執行蛻變）" : ""
+	if (!hasWhitelist)
+	{
+		if (craftedCnt > 0)
+			SoundBeep, 750, 180
+		ToolTip("🎉 底材蛻變＋增幅流水線完成！共檢查 " . checked . " 件，已加工 " . craftedCnt . " 件。" . augNote . FormatCraftStats(craftStats), 8000)
+		return
+	}
 	ToolTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . augNote . FormatCraftStats(craftStats), 8000)
 }
 
