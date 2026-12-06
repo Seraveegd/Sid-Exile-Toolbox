@@ -216,8 +216,8 @@ function syncDataFromAHK() {
             updateAnchorPoint('craft', cr, data['craft' + cr + '_X'], data['craft' + cr + '_Y'], '');
         });
 
-        // 同步 PoE 2 工作台與通貨定位點 (1~12)
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].forEach(function (p2) {
+        // 同步 PoE 2 工作台與通貨定位點 (1, 5~12)
+        [1, 5, 6, 7, 8, 9, 10, 11, 12].forEach(function (p2) {
             updateAnchorPoint('poe2Bench', p2, data['poe2b' + p2 + '_X'], data['poe2b' + p2 + '_Y'], '');
         });
 
@@ -270,6 +270,8 @@ function updateSystemStatusUI(data) {
     setElementVisible('hkF6Wrap', !isP2, '');
     setElementVisible('tujenInfoCard', !isP2, '');
     setElementVisible('tujenAnchorCard', !isP2, '');
+    setElementVisible('gemSwapInfoCard', !isP2, '');
+    setElementVisible('gemSwapAnchorCard', !isP2, '');
     setElementVisible('clearBagPortalCard', !isP2, '');
     setElementVisible('navPoe2', isP2, 'flex');
     setElementVisible('hkPoe2CraftWrap', isP2, '');
@@ -1172,25 +1174,25 @@ function updatePoe2UIHints() {
         reqMap[8] = '★ 必填';
     }
 
-    for (var i = 1; i <= 12; i++) {
+    [1, 5, 6, 7, 8, 9, 10, 11, 12].forEach(function (i) {
         var row = document.getElementById('poe2Row' + i);
         var badge = document.getElementById('poe2Req' + i);
         if (row) row.className = reqMap[i] ? 'craft-row-required' : '';
         if (badge) badge.textContent = reqMap[i] || '';
-    }
+    });
 }
 
 function startBatchCapture(type) {
     if (typeof ahk === 'undefined') return;
-    var maxId = (type === 'craft') ? 11 : 12;
+    var targetIds = (type === 'craft') ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [1, 5, 6, 7, 8, 9, 10, 11, 12];
     var prefix = (type === 'craft') ? 'craftReq' : 'poe2Req';
     var ids = [];
-    for (var i = 1; i <= maxId; i++) {
-        var badge = document.getElementById(prefix + i);
+    targetIds.forEach(function (id) {
+        var badge = document.getElementById(prefix + id);
         if (badge && badge.textContent) {
-            ids.push(i);
+            ids.push(id);
         }
-    }
+    });
     if (ids.length === 0) {
         alert('目前選擇的模式沒有需要連續抓取的必填座標項目！');
         return;

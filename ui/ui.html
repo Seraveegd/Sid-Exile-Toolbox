@@ -248,7 +248,7 @@
         </div>
 
         <!-- 一鍵快速交換寶石 (Gem Swap) 快捷鍵 -->
-        <div class="card mb-3 shadow-sm border-primary-subtle">
+        <div id="gemSwapInfoCard" class="card mb-3 shadow-sm border-primary-subtle">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-info mb-0">💎 一鍵快速交換寶石 (Gem Swap) 快捷鍵</h6>
@@ -456,7 +456,7 @@
         </div>
 
         <!-- 寶石交換座標定位 -->
-        <div class="card mb-3 shadow-sm">
+        <div id="gemSwapAnchorCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-2">💎 交換寶石座標定位</h6>
             <div class="table-responsive">
@@ -513,8 +513,8 @@
               <div class="col-md-6">
                 <label for="clearBagMode" class="form-label mb-1 small text-secondary">清包模式 (選擇即可自動切換並儲存)</label>
                 <select id="clearBagMode" class="form-select form-select-sm" onchange="saveClearBagConfig(true)">
-                  <option value="按壓式">按壓式清包</option>
                   <option value="自動式">自動式清包</option>
+                  <option value="按壓式">按壓式清包</option>
                   <option value="掃描式">掃描式清包</option>
                   <option value="掃描快搜" id="optClearBagFastSearch">掃描快搜清包</option>
                 </select>
@@ -985,6 +985,15 @@
         </div>
 
         <div class="card mb-3 shadow-sm">
+          <div class="card-body py-2">
+            <label class="custom-check-row mb-0" for="wasdMode">
+              <input type="checkbox" id="wasdMode" data-custom-autosave="1" onchange="saveProfileSettings()">
+              <span>🎮 啟用 WASD 移動保護模式（PoE 2 建議開啟：保護 W/A/S/D 不觸發連段/地雷/喝水，並支援長按右鍵解除文字模式）</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-2">連段設置</h6>
             <div class="mb-2">
@@ -1020,12 +1029,6 @@
             <div class="mb-2">
               <label for="comboKey3" class="form-label">技能 3</label>
               <input type="text" id="comboKey3" class="form-control" placeholder="E">
-            </div>
-            <div class="pt-2 border-top border-secondary-subtle">
-              <label class="custom-check-row mb-0" for="wasdMode">
-                <input type="checkbox" id="wasdMode" data-custom-autosave="1" onchange="saveProfileSettings()">
-                <span>🎮 啟用 WASD 移動保護模式（PoE 2 建議開啟：保護 W/A/S/D 不觸發連段/地雷/喝水，並支援長按右鍵解除文字模式）</span>
-              </label>
             </div>
           </div>
         </div>
@@ -1203,10 +1206,10 @@
             <div class="mb-2">
               <label for="clickMode" class="form-label">連點觸發模式</label>
               <select id="clickMode" class="form-select">
+                <option value="[Ctrl / Shift + 左鍵]">[Ctrl / Shift + 左鍵] (存倉+做裝雙用)</option>
                 <option value="滑鼠滾輪按壓">滑鼠滾輪按壓</option>
                 <option value="[Ctrl + 左鍵]">[Ctrl + 左鍵] (存倉連點)</option>
                 <option value="[Shift + 左鍵]">[Shift + 左鍵] (做裝連點)</option>
-                <option value="[Ctrl / Shift + 左鍵]">[Ctrl / Shift + 左鍵] (存倉+做裝雙用)</option>
               </select>
             </div>
             <div class="mb-1">
@@ -1549,27 +1552,6 @@
                     <td id="poe2b1_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
                         onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button></td>
-                  </tr>
-                  <tr id="poe2Row2">
-                    <td>重鑄台【投入格 1】<span class="badge-required" id="poe2Req2"></span></td>
-                    <td id="poe2b2_x" class="text-info">未設定</td>
-                    <td id="poe2b2_y" class="text-info">未設定</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 2)">📍 抓取</button></td>
-                  </tr>
-                  <tr id="poe2Row3">
-                    <td>重鑄台【投入格 2】<span class="badge-required" id="poe2Req3"></span></td>
-                    <td id="poe2b3_x" class="text-info">未設定</td>
-                    <td id="poe2b3_y" class="text-info">未設定</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 3)">📍 抓取</button></td>
-                  </tr>
-                  <tr id="poe2Row4">
-                    <td>重鑄台【投入格 3】<span class="badge-required" id="poe2Req4"></span></td>
-                    <td id="poe2b4_x" class="text-info">未設定</td>
-                    <td id="poe2b4_y" class="text-info">未設定</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 4)">📍 抓取</button></td>
                   </tr>
                   <tr id="poe2Row5">
                     <td>重鑄台【獻祭按鈕】<span class="badge-required" id="poe2Req5"></span></td>

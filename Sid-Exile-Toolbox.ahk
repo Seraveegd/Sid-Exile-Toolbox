@@ -169,9 +169,9 @@ return
 
 ApplyProfileDefaults:
 	if (連點模式 = "ERROR" || 連點模式 = "")
-		連點模式 = 滑鼠滾輪按壓
+		連點模式 := "[Ctrl / Shift + 左鍵]"
 	if (清包模式 = "ERROR" || 清包模式 = "")
-		清包模式 = 按壓式
+		清包模式 := "自動式"
 	if (快速組隊提醒 = "ERROR" || 快速組隊提醒 = "")
 		快速組隊提醒 = 開啟
 	if (快速交易提醒 = "ERROR" || 快速交易提醒 = "")
@@ -1579,7 +1579,9 @@ NeutronCancelStartupAutoHide(neutron) {
 
 	讀取連點模式:
 		sec := GetProfileIniSection("按鍵模式切換")
-		Iniread, 連點模式, sidtooldata.ini, %sec%, 連點模式
+		Iniread, 連點模式, sidtooldata.ini, %sec%, 連點模式, [Ctrl / Shift + 左鍵]
+		if (連點模式 = "ERROR" || 連點模式 = "")
+			連點模式 := "[Ctrl / Shift + 左鍵]"
 	Return
 
 	;[Ins循環技能區(熱鍵)]------------------------------------------------------------------------------------------
@@ -2022,7 +2024,9 @@ return
 
 讀取F3按鍵模式:
  sec := GetProfileIniSection("按鍵模式切換")
- Iniread, 清包模式, sidtooldata.ini, %sec%, 清包模式
+ Iniread, 清包模式, sidtooldata.ini, %sec%, 清包模式, 自動式
+ if (清包模式 = "ERROR" || 清包模式 = "")
+	清包模式 := "自動式"
 Return
 
 讀取清包保留格:
@@ -2400,7 +2404,7 @@ HK_F7_Label:
 		}
 		else if (捕捉類型 = "poe2Bench")
 		{
-			p2Keys := ["PoE2拆解", "PoE2重鑄1", "PoE2重鑄2", "PoE2重鑄3", "PoE2重鑄鈕", "PoE2重鑄果", "PoE2蛻變", "PoE2增幅", "PoE2點金", "PoE2富豪", "PoE2崇高", "PoE2瓦爾"]
+			p2Keys := {1: "PoE2拆解", 5: "PoE2重鑄鈕", 6: "PoE2重鑄果", 7: "PoE2蛻變", 8: "PoE2增幅", 9: "PoE2點金", 10: "PoE2富豪", 11: "PoE2崇高", 12: "PoE2瓦爾"}
 			p2K := p2Keys[捕捉代號]
 			p2N := GetAnchorDisplayName("poe2Bench", 捕捉代號)
 			if (p2K != "")
@@ -2990,7 +2994,7 @@ GetAnchorDisplayName(type, id) {
 	}
 	if (type = "poe2Bench")
 	{
-		p2Names := ["回收按鈕", "重鑄格 1", "重鑄格 2", "重鑄格 3", "獻祭按鈕", "重鑄結果格", "蛻變石", "增幅石", "點金石", "富豪石", "崇高石", "瓦爾寶珠"]
+		p2Names := {1: "回收按鈕", 5: "獻祭按鈕", 6: "重鑄結果格", 7: "蛻變石", 8: "增幅石", 9: "點金石", 10: "富豪石", 11: "崇高石", 12: "瓦爾寶珠"}
 		name := p2Names[id]
 		return (name != "") ? name : ("PoE2 工作台 #" . id)
 	}
@@ -3171,12 +3175,6 @@ NeutronGetSettings(neutron) {
 	json .= """poe2Blacklist"":""" . EscapeJsonStr(PoE2黑名單) . ""","
 	json .= """poe2b1_X"":""" . PoE2拆解_X . ""","
 	json .= """poe2b1_Y"":""" . PoE2拆解_Y . ""","
-	json .= """poe2b2_X"":""" . PoE2重鑄1_X . ""","
-	json .= """poe2b2_Y"":""" . PoE2重鑄1_Y . ""","
-	json .= """poe2b3_X"":""" . PoE2重鑄2_X . ""","
-	json .= """poe2b3_Y"":""" . PoE2重鑄2_Y . ""","
-	json .= """poe2b4_X"":""" . PoE2重鑄3_X . ""","
-	json .= """poe2b4_Y"":""" . PoE2重鑄3_Y . ""","
 	json .= """poe2b5_X"":""" . PoE2重鑄鈕_X . ""","
 	json .= """poe2b5_Y"":""" . PoE2重鑄鈕_Y . ""","
 	json .= """poe2b6_X"":""" . PoE2重鑄果_X . ""","
@@ -3701,7 +3699,7 @@ return
 ;[一鍵快速交換寶石(Gem Swap) 快捷鍵]----------------------------------------------------------------------------------
 
 $4::
-if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd))
+if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || activeGameProfile != "PoE1" || !IsPoE1Active())
 {
 	settimer,防呆藥水4計時器,off
 	防呆藥水鎖4 = 無
@@ -4805,7 +4803,7 @@ AnalyzeItemQuickSummary(itemText)
 	PoE2白名單 := (rawP2WL = "ERROR") ? "" : StrReplace(rawP2WL, "§NL§", "`n")
 	PoE2黑名單 := (rawP2BL = "ERROR") ? "" : StrReplace(rawP2BL, "§NL§", "`n")
 
-	p2Keys := ["PoE2拆解", "PoE2重鑄1", "PoE2重鑄2", "PoE2重鑄3", "PoE2重鑄鈕", "PoE2重鑄果", "PoE2蛻變", "PoE2增幅", "PoE2點金", "PoE2富豪", "PoE2崇高", "PoE2瓦爾"]
+	p2Keys := ["PoE2拆解", "PoE2重鑄鈕", "PoE2重鑄果", "PoE2蛻變", "PoE2增幅", "PoE2點金", "PoE2富豪", "PoE2崇高", "PoE2瓦爾"]
 	for _, k in p2Keys
 	{
 		IniRead, tmpX, sidtooldata.ini, PoE2_工作台定位, % k . "_X", 0
@@ -5003,7 +5001,7 @@ RunPoe2SalvageBench()
 
 RunPoe2ReforgeBench()
 {
-	global PoE2重鑄3_X, PoE2重鑄3_Y, PoE2重鑄鈕_X, PoE2重鑄鈕_Y, PoE2重鑄果_X, PoE2重鑄果_Y, PoE2延遲
+	global PoE2重鑄鈕_X, PoE2重鑄鈕_Y, PoE2重鑄果_X, PoE2重鑄果_Y, PoE2延遲
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 	if (PoE2重鑄鈕_X <= 0 || PoE2重鑄果_X <= 0)
 	{
@@ -5065,11 +5063,6 @@ RunPoe2ReforgeBench()
 			batchCount++
 			if (batchCount >= 3)
 			{
-				if (PoE2重鑄3_X > 0 && PoE2重鑄3_Y > 0 && CopyPoe2SlotQuick(PoE2重鑄3_X, PoE2重鑄3_Y, false) = "")
-				{
-					ToolTip("⚠️ 偵測重鑄台第 3 格為空，已暫停點擊獻祭（已完成 " . merged . " 次）。", 8000)
-					return
-				}
 				ReleaseInputModifiers()
 				MouseMove, %PoE2重鑄鈕_X%, %PoE2重鑄鈕_Y%, 0
 				Sleep, 50
