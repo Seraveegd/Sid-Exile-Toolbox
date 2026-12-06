@@ -126,27 +126,6 @@ function syncDataFromAHK() {
             poe2MatchLogic: 'poe2MatchLogic',
             poe2Whitelist: 'poe2Whitelist',
             poe2Blacklist: 'poe2Blacklist',
-
-            pageEnchant: 'pageEnchant',
-            pageLegendary: 'pageLegendary',
-            pageLegendaryRing: 'pageLegendaryRing',
-            pageThief: 'pageThief',
-            pageRemove2: 'pageRemove2',
-            pageIncubator: 'pageIncubator',
-            pageAbyssJewel: 'pageAbyssJewel',
-            pageClusterJewel: 'pageClusterJewel',
-            pageNormalJewel: 'pageNormalJewel',
-            pageFaction: 'pageFaction',
-            pageSpecialMap: 'pageSpecialMap',
-            pageRiftRing: 'pageRiftRing',
-            pageUniqueHelmet: 'pageUniqueHelmet',
-            pageUniqueArmour: 'pageUniqueArmour',
-            pageUniqueBelt: 'pageUniqueBelt',
-            pageUniqueGloves: 'pageUniqueGloves',
-            pageUniqueBoots: 'pageUniqueBoots',
-            pageUniqueAccessory: 'pageUniqueAccessory',
-            pageUniqueWeapon: 'pageUniqueWeapon',
-            pageReturn: 'pageReturn',
             craftScope: 'craftScope',
             craftMode: 'craftMode',
             craftMatchLogic: 'craftMatchLogic',
@@ -169,11 +148,7 @@ function syncDataFromAHK() {
                 el.checked = safeValue(data[key]) === '+checked' || safeValue(data[key]) === '+Checked' || safeValue(data[key]) === '1';
             } else if (key === 'clearBagMode') {
                 var val = safeValue(data[key]);
-                if (val && val.indexOf('快搜') !== -1) {
-                    el.value = '掃描快搜';
-                } else {
-                    el.value = val;
-                }
+                el.value = (val && (val.indexOf('快搜') !== -1 || val.indexOf('翻頁') !== -1)) ? '掃描式' : val;
             } else if (key === 'poe2Mode') {
                 var p2Val = safeValue(data[key]);
                 el.value = (!p2Val || p2Val === '智慧回收台' || p2Val === '智慧拆解台' || p2Val === '3合1重鑄台') ? '換界石加工' : p2Val;
@@ -245,7 +220,7 @@ function syncDataFromAHK() {
     }
 }
 
-var poe1OnlySections = ['craft', 'stash', 'mine'];
+var poe1OnlySections = ['craft', 'mine'];
 var poe2OnlySections = ['poe2bench'];
 
 function setElementVisible(id, visible, displayVal) {
@@ -265,7 +240,6 @@ function updateSystemStatusUI(data) {
 
     // 互斥隱藏 PoE 1 / PoE 2 專屬分頁、卡片與快捷鍵
     setElementVisible('navCraft', !isP2, 'flex');
-    setElementVisible('navStash', !isP2, 'flex');
     setElementVisible('navMine', !isP2, 'flex');
     setElementVisible('hkF6Wrap', !isP2, '');
     setElementVisible('tujenInfoCard', !isP2, '');
@@ -279,12 +253,6 @@ function updateSystemStatusUI(data) {
     setElementVisible('hkPoe2ReforgeWrap', isP2, '');
     setElementVisible('poe2BenchInfoCard', isP2, '');
     setElementVisible('poe2BenchAnchorCard', isP2, '');
-
-    var optFastSearch = document.getElementById('optClearBagFastSearch');
-    if (optFastSearch) {
-        optFastSearch.disabled = isP2;
-        optFastSearch.style.display = isP2 ? 'none' : '';
-    }
 
     if ((isP2 && poe1OnlySections.indexOf(currentUISection) !== -1) || (!isP2 && poe2OnlySections.indexOf(currentUISection) !== -1)) {
         showSection('intro');
@@ -763,34 +731,6 @@ function saveMineConfig(silent) {
 
 
 
-//儲存倉庫頁面設置
-function saveWarehouseConfig(silent) {
-    if (typeof ahk === 'undefined') return;
-    ahk.NeutronSaveWarehouseConfig(
-        document.getElementById('pageEnchant').value,
-        document.getElementById('pageLegendary').value,
-        document.getElementById('pageLegendaryRing').value,
-        document.getElementById('pageThief').value,
-        document.getElementById('pageRemove2').value,
-        document.getElementById('pageIncubator').value,
-        document.getElementById('pageAbyssJewel').value,
-        document.getElementById('pageClusterJewel').value,
-        document.getElementById('pageNormalJewel').value,
-        document.getElementById('pageFaction').value,
-        document.getElementById('pageSpecialMap').value,
-        document.getElementById('pageRiftRing').value,
-        document.getElementById('pageUniqueHelmet').value,
-        document.getElementById('pageUniqueArmour').value,
-        document.getElementById('pageUniqueBelt').value,
-        document.getElementById('pageUniqueGloves').value,
-        document.getElementById('pageUniqueBoots').value,
-        document.getElementById('pageUniqueAccessory').value,
-        document.getElementById('pageUniqueWeapon').value,
-        document.getElementById('pageReturn').value,
-        silent ? 1 : 0
-    );
-}
-
 function saveHudConfig() {
     var el = document.getElementById('enableStatusHud');
     if (!el || typeof ahk === 'undefined') return;
@@ -824,7 +764,6 @@ function flushPendingSaves() {
         flask: saveFlaskConfig,
         combo: saveComboConfig,
         loop: saveLoopConfig,
-        stash: saveWarehouseConfig,
         clicker: saveClickerConfig,
         mine: saveMineConfig
     };
@@ -859,7 +798,6 @@ if (window.addEventListener) {
         bindAutoSavePanel('flask', saveFlaskConfig);
         bindAutoSavePanel('combo', saveComboConfig);
         bindAutoSavePanel('loop', saveLoopConfig);
-        bindAutoSavePanel('stash', saveWarehouseConfig);
         bindAutoSavePanel('clicker', saveClickerConfig);
         bindAutoSavePanel('mine', saveMineConfig);
         document.addEventListener('mousedown', cancelStartupAutoHide, true);

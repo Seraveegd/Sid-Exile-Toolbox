@@ -1,4 +1,4 @@
-﻿#NoEnv
+#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -152,7 +152,6 @@ LoadActiveProfileSettings:
 	gosub,讀取F3按鍵模式
 	gosub,讀取清包保留格
 	gosub,讀取補充傳送卷軸設置
-	gosub,讀取倉庫頁數據
 	gosub,讀取背包初始顏色
 	gosub,讀取回復模式
 	gosub,讀取快速組隊提醒功能_Label
@@ -281,7 +280,7 @@ SwitchActiveGameProfile(targetProfile, showTip := true) {
 SanitizeSectionForProfile(sec, prof) {
 	if (sec = "")
 		return "intro"
-	if (prof = "PoE2" && (sec = "craft" || sec = "stash" || sec = "mine"))
+	if (prof = "PoE2" && (sec = "craft" || sec = "mine"))
 		return "intro"
 	if (prof = "PoE1" && sec = "poe2bench")
 		return "intro"
@@ -1000,311 +999,6 @@ NeutronCancelStartupAutoHide(neutron) {
 		IniRead, 地雷引爆鍵, sidtooldata.ini, %sec%, 地雷引爆鍵, D
 	Return
 
-	;[快搜倉庫頁區(熱鍵)]---------------------------------------------------------------------------------
-
-	^LWin::
-		Gosub,返回首頁
-	return
-
-	返回首頁:
-		clipboard =
-		Send {left %返回頁數%}
-		當前倉庫頁 = 0
-	return
-
-	~^alt::
-		gosub,快搜倉庫頁
-	return
-
-	快搜倉庫頁:
-		if (activeGameProfile != "PoE1" || !IsPoE1Active())
-			return
-		clipboard =
-		倉庫匹配狀態 = 倉庫匹配中
-		Send, ^c
-		ClipWait, 0.2
-		if ErrorLevel = 1
-			return
-
-		暫存複製內容 = %Clipboard%
-
-		if 倉庫匹配狀態 = 倉庫匹配中
-			IfInString,暫存複製內容,物品種類: 可堆疊通貨	,gosub,前往可堆疊通貨
-				if 倉庫匹配狀態 = 倉庫匹配中
-					if 暫存複製內容 contains 培育器,孵育器
-						gosub,前往培育器
-		if 倉庫匹配狀態 = 倉庫匹配中
-			IfInString,暫存複製內容,物品種類: 劫盜	,gosub,前往劫盜裝
-				if 倉庫匹配狀態 = 倉庫匹配中
-					if 暫存複製內容 contains 釋界之邀,阿茲瓦特史記,區域被異界尊師控制
-						gosub,前往特殊地圖
-		if 倉庫匹配狀態 = 倉庫匹配中
-			IfInString,暫存複製內容,物品種類: 珠寶	,gosub,二次判定珠寶
-				if 倉庫匹配狀態 = 倉庫匹配中
-					IfInString,暫存複製內容,物品種類: 深淵珠寶,gosub,前往深淵珠
-						if 倉庫匹配狀態 = 倉庫匹配中
-							IfInString,暫存複製內容,裂痕戒指	,gosub,前往裂痕戒指
-								if 倉庫匹配狀態 = 倉庫匹配中
-									IfInString,暫存複製內容,(enchant)	,gosub,二次判定附魔裝
-										if 倉庫匹配狀態 = 倉庫匹配中
-											if 暫存複製內容 contains 塑者之物,尊師之物,總督軍物品,救贖者物品,狩獵者物品,聖戰軍王物品
-												gosub,二次判斷勢力裝
-		if 倉庫匹配狀態 = 倉庫匹配中
-			IfInString,暫存複製內容,未鑑定		,gosub,二次判定未鑑定物品
-				if 倉庫匹配狀態 = 倉庫匹配中
-					if 暫存複製內容 contains 戒指,之戒
-						gosub,二次判斷傳奇戒指
-		if 倉庫匹配狀態 = 倉庫匹配中
-			IfInString,暫存複製內容,稀有度: 傳奇	,gosub,前往傳奇裝
-				return
-
-	;[快搜倉庫頁區(指令)]-----------------------------------------------------------------------------------------------------------------------------
-
-	倉庫頁計算:
-		計算值:=  abs(當前倉庫頁 - 搜索到的倉庫頁)
-
-		if (搜索到的倉庫頁 > 當前倉庫頁)
-		{
-			Send {right %計算值%}
-			return
-		}
-		if (搜索到的倉庫頁 < 當前倉庫頁)
-		{
-			Send {left %計算值%}
-			return
-		}
-	return
-
-	二次判定未鑑定物品:
-		IfInString,暫存複製內容,稀有度: 稀有	,gosub,三次判定未鑑定物品
-			return
-
-	二次判定珠寶:
-		if 暫存複製內容 contains 稀有度: 普通,稀有度: 中,稀有度: 魔法,稀有度: 稀有
-		{
-			IfInString,暫存複製內容,星團珠寶	,gosub,前往星團珠
-				if 暫存複製內容 contains 鈷藍珠寶,翠綠珠寶,赤紅珠寶
-					gosub,前往普通珠
-		}
-	return
-
-	二次判定附魔裝:
-		if 暫存複製內容 contains 物品種類: 手套,物品種類: 頭部,物品種類: 鞋子
-			gosub,前往附魔裝
-	return
-
-	三次判定未鑑定物品:
-		IfInString,暫存複製內容,物品種類: 頭部	,gosub,前往未鑑定稀有頭盔
-			IfInString,暫存複製內容,物品種類: 胸甲	,gosub,前往未鑑定稀有衣服
-				IfInString,暫存複製內容,物品種類: 腰帶	,gosub,前往未鑑定稀有腰帶
-					IfInString,暫存複製內容,物品種類: 手套	,gosub,前往未鑑定稀有手套
-						IfInString,暫存複製內容,物品種類: 鞋子	,gosub,前往未鑑定稀有鞋子
-							IfInString,暫存複製內容,物品種類: 戒指	,gosub,前往未鑑定稀有飾品
-								IfInString,暫存複製內容,物品種類: 項鍊	,gosub,前往未鑑定稀有飾品
-									if 暫存複製內容 contains 物品種類: 爪,物品種類: 匕首,物品種類: 法杖,物品種類: 單手劍,物品種類: 細劍,物品種類: 單手斧,物品種類: 單手錘,物品種類: 權杖,物品種類: 符紋匕首,物品種類: 弓,物品種類: 長杖,物品種類: 雙手劍,物品種類: 雙手斧,物品種類: 雙手錘,物品種類: 征戰長杖
-										gosub,前往未鑑定稀有武器
-	return
-
-	前往未鑑定稀有頭盔:
-		搜索到的倉庫頁:= 未鑑定稀有頭盔
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 未鑑定稀有頭盔
-	return
-
-	前往未鑑定稀有衣服:
-		搜索到的倉庫頁:= 未鑑定稀有衣服
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 未鑑定稀有衣服
-	return
-
-	前往未鑑定稀有腰帶:
-		搜索到的倉庫頁:= 未鑑定稀有腰帶
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 未鑑定稀有腰帶
-	return
-
-	前往未鑑定稀有手套:
-		搜索到的倉庫頁:= 未鑑定稀有手套
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 未鑑定稀有手套
-	return
-
-	前往未鑑定稀有鞋子:
-		搜索到的倉庫頁:= 未鑑定稀有鞋子
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 未鑑定稀有鞋子
-	return
-
-	前往未鑑定稀有飾品:
-		搜索到的倉庫頁:= 未鑑定稀有飾品
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 未鑑定稀有飾品
-	return
-
-	前往未鑑定稀有武器:
-		搜索到的倉庫頁:= 未鑑定稀有武器
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 未鑑定稀有武器
-	return
-
-	二次判斷傳奇戒指:
-		IfInString,暫存複製內容,稀有度: 傳奇	,gosub,前往傳奇戒
-			return
-
-	二次判斷勢力裝:
-		if 暫存複製內容 contains 稀有度: 稀有,稀有度: 普通,稀有度: 中,稀有度: 魔法
-			gosub,前往勢力裝頁
-	return
-
-	前往星團珠:
-		搜索到的倉庫頁:= 星團珠
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 星團珠
-	return
-
-	前往普通珠:
-		搜索到的倉庫頁:= 普通珠
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 普通珠
-	return
-
-	前往深淵珠:
-		搜索到的倉庫頁:= 深淵珠
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 深淵珠
-	return
-
-	前往培育器:
-		搜索到的倉庫頁:= 培育器
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 培育器
-	return
-
-	前往勢力裝頁:
-		搜索到的倉庫頁:= 勢力裝頁
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 勢力裝頁
-	return
-
-	前往傳奇裝:
-		搜索到的倉庫頁:= 傳奇裝
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 傳奇裝
-		快搜配對 = 需按Shift
-	return
-
-	前往附魔裝:
-		搜索到的倉庫頁:= 附魔裝
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 附魔裝
-		快搜配對 = 需按Shift
-	return
-
-	前往劫盜裝:
-		搜索到的倉庫頁:= 劫盜裝
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 劫盜裝
-	return
-
-	前往傳奇戒:
-		{
-			搜索到的倉庫頁:= 傳奇戒
-			gosub,倉庫頁計算
-			倉庫匹配狀態 = 成功
-			當前倉庫頁:= 傳奇戒
-			快搜配對 = 需按Shift
-			return
-		}
-	return
-
-	前往特殊地圖:
-		搜索到的倉庫頁:= 特殊地圖
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 特殊地圖
-		快搜配對 = 需按Shift
-	return
-
-	前往裂痕戒指:
-		搜索到的倉庫頁:= 裂痕戒指
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 裂痕戒指
-	return
-
-	前往可堆疊通貨:
-		搜索到的倉庫頁:= 0
-		gosub,倉庫頁計算
-		倉庫匹配狀態 = 成功
-		當前倉庫頁:= 0
-	return
-
-	;[快搜倉庫頁數據儲存指令]----------------------------------------------------------------------------------------------------------------
-
-	儲存並讀取倉庫頁數據:
-		sec := GetProfileIniSection("各倉庫頁數")
-		iniWrite,% 附魔裝, sidtooldata.ini, %sec%, 附魔裝
-		iniWrite,% 傳奇裝, sidtooldata.ini, %sec%, 傳奇裝
-		iniWrite,% 傳奇戒, sidtooldata.ini, %sec%, 傳奇戒
-		iniWrite,% 劫盜裝, sidtooldata.ini, %sec%, 劫盜裝
-		iniWrite,% 移除2, sidtooldata.ini, %sec%, 移除2
-		iniWrite,% 培育器, sidtooldata.ini, %sec%, 培育器
-		iniWrite,% 深淵珠, sidtooldata.ini, %sec%, 深淵珠
-		iniWrite,% 星團珠, sidtooldata.ini, %sec%, 星團珠
-		iniWrite,% 普通珠, sidtooldata.ini, %sec%, 普通珠
-		iniWrite,% 勢力裝頁, sidtooldata.ini, %sec%, 勢力裝頁
-		iniWrite,% 特殊地圖, sidtooldata.ini, %sec%, 特殊地圖
-		iniWrite,% 裂痕戒指, sidtooldata.ini, %sec%, 裂痕戒指
-		iniWrite,% 返回頁數, sidtooldata.ini, %sec%, 返回頁數
-		iniWrite,% 未鑑定稀有頭盔, sidtooldata.ini, %sec%, 未鑑定稀有頭盔
-		iniWrite,% 未鑑定稀有衣服, sidtooldata.ini, %sec%, 未鑑定稀有衣服
-		iniWrite,% 未鑑定稀有腰帶, sidtooldata.ini, %sec%, 未鑑定稀有腰帶
-		iniWrite,% 未鑑定稀有手套, sidtooldata.ini, %sec%, 未鑑定稀有手套
-		iniWrite,% 未鑑定稀有鞋子, sidtooldata.ini, %sec%, 未鑑定稀有鞋子
-		iniWrite,% 未鑑定稀有飾品, sidtooldata.ini, %sec%, 未鑑定稀有飾品
-		iniWrite,% 未鑑定稀有武器, sidtooldata.ini, %sec%, 未鑑定稀有武器
-		gosub, 讀取倉庫頁數據
-	Return
-
-	讀取倉庫頁數據:
-		sec := GetProfileIniSection("各倉庫頁數")
-		iniread, 附魔裝, sidtooldata.ini, %sec%, 附魔裝
-		iniread, 傳奇裝, sidtooldata.ini, %sec%, 傳奇裝
-		iniread, 傳奇戒, sidtooldata.ini, %sec%, 傳奇戒
-		iniread, 劫盜裝, sidtooldata.ini, %sec%, 劫盜裝
-		iniread, 移除2, sidtooldata.ini, %sec%, 移除2
-		iniread, 培育器, sidtooldata.ini, %sec%, 培育器
-		iniread, 深淵珠, sidtooldata.ini, %sec%, 深淵珠
-		iniread, 星團珠, sidtooldata.ini, %sec%, 星團珠
-		iniread, 普通珠, sidtooldata.ini, %sec%, 普通珠
-		iniread, 勢力裝頁, sidtooldata.ini, %sec%, 勢力裝頁
-		iniread, 特殊地圖, sidtooldata.ini, %sec%, 特殊地圖
-		iniread, 裂痕戒指, sidtooldata.ini, %sec%, 裂痕戒指
-		iniread, 返回頁數, sidtooldata.ini, %sec%, 返回頁數
-		iniread, 未鑑定稀有頭盔, sidtooldata.ini, %sec%, 未鑑定稀有頭盔
-		iniread, 未鑑定稀有衣服, sidtooldata.ini, %sec%, 未鑑定稀有衣服
-		iniread, 未鑑定稀有腰帶, sidtooldata.ini, %sec%, 未鑑定稀有腰帶
-		iniread, 未鑑定稀有手套, sidtooldata.ini, %sec%, 未鑑定稀有手套
-		iniread, 未鑑定稀有鞋子, sidtooldata.ini, %sec%, 未鑑定稀有鞋子
-		iniread, 未鑑定稀有飾品, sidtooldata.ini, %sec%, 未鑑定稀有飾品
-		iniread, 未鑑定稀有武器, sidtooldata.ini, %sec%, 未鑑定稀有武器
-	Return
-
 	;[查價工具視窗指令]------------------------------------------------------------------------------------------------------
 
 	引導查價安裝網址:
@@ -1969,28 +1663,11 @@ Critical
 	{
 	gosub,一鍵清包
 	}
-	if (InStr(清包模式, "掃描") && !InStr(清包模式, "快搜") && !InStr(清包模式, "翻頁"))
+	if (InStr(清包模式, "掃描"))
 	{
 		if (背包初始顏色1 = "error" and 背包初始顏色2 = "error")
 		{
 		msgbox,16,提醒,請先更改為背包顏色定位模式，並打開背包保持60格無任何物品，按下[F3]定位背包顏色。
-		}
-		else
-		{
-		gosub,快速掃描並存倉
-		}
-	}
-	if (activeGameProfile = "PoE1" && (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁"))
-	{
-		if (背包初始顏色1 = "error" and 背包初始顏色2 = "error")
-		{
-		msgbox,16,提醒,請先更改為背包顏色定位模式，並打開背包保持60格無任何物品，按下[F3]定位背包顏色。
-		return
-		}
-		if (傳奇裝 = "error" or 傳奇戒 = "error" or 勢力裝頁 = "error")
-		{
-		msgbox,16,提醒,工具讀取到您的"快搜倉庫頁設置"並不完全，請前往設置。
-		return
 		}
 		else
 		{
@@ -2011,8 +1688,6 @@ HK_WinF3_ModeLabel:
 		清包模式:= "自動式"
 	else if (清包模式 = "自動式")
 		清包模式:= "掃描式"
-	else if (清包模式 = "掃描式" && activeGameProfile = "PoE1")
-		清包模式:= "掃描快搜"
 	else
 		清包模式:= "按壓式"
 	sec := GetProfileIniSection("按鍵模式切換")
@@ -2028,6 +1703,8 @@ return
  Iniread, 清包模式, sidtooldata.ini, %sec%, 清包模式, 自動式
  if (清包模式 = "ERROR" || 清包模式 = "")
 	清包模式 := "自動式"
+ else if (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁")
+	清包模式 := "掃描式"
 Return
 
 讀取清包保留格:
@@ -2198,8 +1875,6 @@ CoordMode, Pixel, Screen
 global 存倉掃描顏色Array:= []
 {
  存倉掃描顏色Array:= []
- if (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁")
- Gosub,返回首頁
  send {ctrl down}
  loop % 掃描水平數量
 	{
@@ -2238,20 +1913,7 @@ global 存倉掃描顏色Array:= []
 				continue
 			if (!IsColorWithinTolerance(pcol2, 背包初始顏色%迴圈狀態%, 12))
 			{
-				if (activeGameProfile = "PoE1" && (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁"))
-				{
-				Gosub,返回首頁
-				Mousemove, % PosX, % PosY,0
-				sleep 10
-				gosub,快搜倉庫頁
-				ToolTip, % "即時: "快搜配對 " / 頁數 " 計算值 "自動翻頁存倉擁多步驟因此較慢，按[Esc]或[~]停止。", 0,42,3
-				sleep 10
-				if 快搜配對 = 需按Shift
-				send {Shift Down}
-				}
 			MouseClick,, % PosX, % PosY,1,0
-			快搜配對 = 0
-			send {Shift Up}
 			}
 		}
 	}
@@ -2614,33 +2276,6 @@ NeutronSaveProfileSettings(neutron, wasdEnabled, silent:=0) {
 	gosub, 註冊動態連段熱鍵
 	if (!silent)
 		ToolTip("已更新 WASD 移動保護設定！")
-}
-
-NeutronSaveWarehouseConfig(neutron, enchant, legendary, legendaryRing, thief, remove2, incubator, abyssJewel, clusterJewel, normalJewel, faction, specialMap, riftRing, uniqueHelmet, uniqueArmour, uniqueBelt, uniqueGloves, uniqueBoots, uniqueAccessory, uniqueWeapon, returnPage, silent:=0) {
-	global
-	附魔裝:= enchant
-	傳奇裝:= legendary
-	傳奇戒:= legendaryRing
-	劫盜裝:= thief
-	移除2:= remove2
-	培育器:= incubator
-	深淵珠:= abyssJewel
-	星團珠:= clusterJewel
-	普通珠:= normalJewel
-	勢力裝頁:= faction
-	特殊地圖:= specialMap
-	裂痕戒指:= riftRing
-	未鑑定稀有頭盔:= uniqueHelmet
-	未鑑定稀有衣服:= uniqueArmour
-	未鑑定稀有腰帶:= uniqueBelt
-	未鑑定稀有手套:= uniqueGloves
-	未鑑定稀有鞋子:= uniqueBoots
-	未鑑定稀有飾品:= uniqueAccessory
-	未鑑定稀有武器:= uniqueWeapon
-	返回頁數:= returnPage
-	gosub, 儲存並讀取倉庫頁數據
-	if (!silent)
-		ToolTip("倉庫頁面設置已儲存！ ")
 }
 
 讀取介面設定:

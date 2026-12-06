@@ -25,11 +25,9 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
 |        | Skill combo | Q/W/E/R/T (configuration required) |
 |        | Auto detonate mines | Q/W/E/R/T (configuration required) |
 |        | Cycling skills | Insert |
-| Inventory | One-key cleanup (hold / auto / scan / quick scan) | F3 |
+| Inventory | One-key cleanup (hold / auto / scan) | F3 |
 | Trade & Party | Quick party request (with reminder) | End |
 |        | Party reminder panel | Win+End |
-| Stash Search | Quick search auto-paging | Ctrl+Alt |
-|        | Back to stash first page | Ctrl+Win |
 | Expedition (PoE 1 Only) | Tujen haggle quick buy & reroll | CapsLock + 1 / CapsLock + 2 |
 | Gem Swap | One-key gem swap | CapsLock + 4 |
 | Mouse | Auto-click (wheel button / Ctrl+Left) | MButton / Ctrl+LButton |
@@ -45,14 +43,13 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
   - Flask trigger settings
   - Skill combo settings
   - Cycling skill settings
-  - Quick stash search settings
   - Mouse auto-click settings
   - Auto detonate mines settings
   - Links to price-check tool (TW server / international server)
   - Links to author Sid's website
 - **Win + F1**: F1 hotkey toggle (original keyboard / logout mode)
 - **Win + F2**: F2 hotkey toggle (AFK / Do-Not-Disturb / Auto-reply)
-- **Win + F3**: F3 hotkey toggle (hold / auto / scan / quick-scan cleanup)
+- **Win + F3**: F3 hotkey toggle (hold / auto / scan cleanup)
 - **F7**: Capture inventory and color detection points (initiated via Tray Icon UI menu)
 
 ## 📺 Tutorials
@@ -176,11 +173,9 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 |          | 技能連段 | Q/W/E/R/T (需設定) |
 |          | 自動引爆地雷 | Q/W/E/R/T (需設定) |
 |          | 循環使用技能 | Insert |
-| 背包管理 | 一鍵清包 (按壓/自動/掃描/掃描快搜) | F3 |
+| 背包管理 | 一鍵清包 (按壓/自動/掃描) | F3 |
 | 交易組隊 | 快速申請組隊 (含確認提醒) | End |
 |          | 組隊提醒開關設定面板 | Win+End |
-| 倉庫搜尋 | 快搜倉庫自動翻頁 | Ctrl+Alt |
-|          | 返回倉庫首頁 | Ctrl+Win |
 | 探險輔助 (僅限 PoE 1) | 探險討價還價 (快速購買/重骰) | CapsLock + 1 / CapsLock + 2 |
 | 寶石管理 | 一鍵快速交換寶石 | CapsLock + 4 |
 | 滑鼠輔助 | 滑鼠連點 (滾輪下壓/Ctrl+左鍵) | MButton / Ctrl+LButton |
@@ -196,14 +191,13 @@ If you like this tool, please give it a ⭐ Star and share it with other players
   - 藥劑觸發設置  
   - 技能連段設置  
   - 循環技能設置  
-  - 快搜倉庫設置  
   - 滑鼠連點設置  
   - 自動引爆地雷設置  
   - 前往查價工具的網址（台服/國際服）  
   - 前往 Sid 作者網站  
 - **Win + F1**：F1 熱鍵切換（原始鍵盤 / 返角模式）  
 - **Win + F2**：F2 熱鍵切換（暫離 / 勿擾 / 自動回復）  
-- **Win + F3**：F3 熱鍵切換（按壓 / 自動 / 掃描 / 掃描快搜清包）  
+- **Win + F3**：F3 熱鍵切換（按壓 / 自動 / 掃描清包）  
 - **F7**：捕捉背包與對話框顏色偵測點（由系統匣圖示開啟菜單點擊抓取後使用）  
 
 ## 📺 教學影片與圖片
