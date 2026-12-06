@@ -20,37 +20,39 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
 
 | Category | Feature | Hotkey |
 |----------|---------|--------|
-| Combat | One-key flask / cyclic flask / flask anti-fail | Space (configured via Tray Icon) |
-|        | Manual logout (F1 toggle to logout mode) | F1 (toggle with Win+F1 first) |
-|        | Skill combo | Q/W/E/R/T (configuration required) |
-|        | Auto detonate mines | Q/W/E/R/T (configuration required) |
-|        | Cycling skills | Insert |
-| Inventory | One-key cleanup (hold / auto / scan) | F3 |
-| Trade & Party | Quick party request (with reminder) | End |
-|        | Party reminder panel | Win+End |
-| Expedition (PoE 1 Only) | Tujen haggle quick buy & reroll | CapsLock + 1 / CapsLock + 2 |
-| Gem Swap | One-key gem swap | CapsLock + 4 |
-| Mouse | Auto-click (wheel button / Ctrl+Left) | MButton / Ctrl+LButton |
-|        | Auto-click speed panel | Tray Icon → Mouse auto-click settings |
-| System | AFK / Do-Not-Disturb / Auto-reply (3 modes) | F2 (select mode with Win+F2 first) |
+| General | Toggle settings panel (remembers last tab & PoE 1/2 profile) | `` ` `` |
+|          | Item / Weapon DPS / Waystone quick inspect | F4 |
+|          | Visual coordinate capture / screen preview overlay | F7 / UI `👁️` |
+| Combat | One-key flask / cyclic flask / flask anti-fail | Space (configured via UI) |
+|        | Manual logout (F1 toggle to logout mode) | F1 (Win+F1 or UI toggle) |
+|        | Skill combo (with optional WASD protection for PoE 2) | Q/W/E/R/T/Mouse/Space |
+|        | Cycling skills (with Hideout/Town auto-pause) | Insert |
+| Inventory | One-key cleanup (auto / hold / scan) | F3 (Win+F3 or UI toggle) |
+| Trade & Party | Quick party request (with optional confirmation) | End (Win+End or UI toggle) |
+| Mouse | Auto-click (`[Ctrl/Shift+LButton]`, wheel, etc.) | Ctrl/Shift+LButton / MButton |
+| **PoE 1 Only** | Auto detonate mines | Q/W/E/R/T (configured via UI) |
+|                | Tujen haggle quick buy & reroll | CapsLock + 1 / CapsLock + 2 |
+|                | One-key gem swap | CapsLock + 4 |
+|                | Auto crafting & socket/link/chrome rolling | F6 (Esc to stop) |
+| **PoE 2 Only** | Smart Salvage Bench (sockets / quality equipment) | F5 (Esc to stop) |
+|                | 3-to-1 Reforge Bench pipeline (skips unid/corrupted) | F8 (Esc to stop) |
+|                | Waystone & normal/magic base crafting pipeline | F6 (Esc to stop) |
+| System | AFK / Do-Not-Disturb / Auto-reply (3 modes) | F2 (Win+F2 or UI toggle) |
 |        | Pause tool (restore keyboard) | F9 |
 |        | Reload tool / Exit tool | F11 / F12 |
-| Mode Detection | Text / game mode auto switch | Enter / Ctrl+F / paste item / hold left click |
+| Mode Detection | Text / game mode auto switch | Enter / Ctrl+F / paste / hold LButton (or RButton in WASD mode) |
 
 **Advanced Settings**:
-- **Tray Icon (Click)**: Open the full feature menu for parameter adjustments
-  - Tool intro (full feature list / hotkey list)
-  - Flask trigger settings
-  - Skill combo settings
-  - Cycling skill settings
-  - Mouse auto-click settings
-  - Auto detonate mines settings
-  - Links to price-check tool (TW server / international server)
-  - Links to author Sid's website
-- **Win + F1**: F1 hotkey toggle (original keyboard / logout mode)
-- **Win + F2**: F2 hotkey toggle (AFK / Do-Not-Disturb / Auto-reply)
-- **Win + F3**: F3 hotkey toggle (hold / auto / scan cleanup)
-- **F7**: Capture inventory and color detection points (initiated via Tray Icon UI menu)
+- **Tray Icon / `` ` `` Hotkey**: Open the modern Neutron UI panel with **automatic PoE 1 / PoE 2 profile separation**
+  - Tool intro (customizable hotkeys, quick mode toggles, Tujen / Gem Swap / PoE 2 bench quick guides & onboarding checklist)
+  - Coordinate & color anchors (**F7** capture + **👁️ visual dot & label overlay preview**)
+  - Inventory cleanup settings (ignore matrix, empty-bag color calibration button, PoE 1 portal scroll refill)
+  - Flask trigger settings & Skill combo (including WASD movement protection)
+  - Cycling skill settings (automatic Hideout/Town pause via `Client.txt`)
+  - Mouse auto-click settings & Auto detonate mines (**PoE 1**)
+  - Auto crafting (**PoE 1**, **F6**) & Waystone/Base crafting (**PoE 2**, **F6**)
+  - Links to price-check tool & author Sid's website
+- **Win + F1 / F2 / F3 / End**: In-game mode toggles (synced live with UI)
 
 ## 📺 Tutorials
 
@@ -92,9 +94,9 @@ git clone https://github.com/Sid-1996/Sid-Exile-Toolbox.git
 After extracting, double-click `Sid-Exile-Toolbox.ahk` to start.
 
 ### 3. Initial Setup
-1. Click the **Tray Icon** to open the feature menu, then enter "Detection flask settings" and "Flask trigger settings" to adjust your preferences
-2. Press **Win + C** to set the screen detection points
-3. Press **F7** to locate your stash, trade window, and other coordinates
+1. Open the menu via **Tray Icon** or `` ` `` and switch/confirm **PoE 1** or **PoE 2** profile (also switches automatically when focusing the game window)
+2. Go to **📍 Coordinate & Color Setup** and press **F7** to capture **Enter dialog box (1)(2)** and **Bag top-left / bottom-right**, then click **👁️ Preview** to visually verify alignment on screen
+3. Configure your flasks, combos (enable WASD mode for PoE 2), and crafting/bench coordinates as needed
 
 ---
 
@@ -168,37 +170,36 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 
 | 類別 | 功能 | 熱鍵 |
 |------|------|------|
-| 戰鬥輔助 | 一鍵喝水/循環喝水/藥劑防呆 | Space (搭配系統匣圖示設定) |
-|          | 手動返角 (F1 切換至返角模式) | F1 (需先用 Win+F1 切換) |
-|          | 技能連段 | Q/W/E/R/T (需設定) |
-|          | 自動引爆地雷 | Q/W/E/R/T (需設定) |
-|          | 循環使用技能 | Insert |
-| 背包管理 | 一鍵清包 (按壓/自動/掃描) | F3 |
-| 交易組隊 | 快速申請組隊 (含確認提醒) | End |
-|          | 組隊提醒開關設定面板 | Win+End |
-| 探險輔助 (僅限 PoE 1) | 探險討價還價 (快速購買/重骰) | CapsLock + 1 / CapsLock + 2 |
-| 寶石管理 | 一鍵快速交換寶石 | CapsLock + 4 |
-| 滑鼠輔助 | 滑鼠連點 (滾輪下壓/Ctrl+左鍵) | MButton / Ctrl+LButton |
-|          | 滑鼠連點速度設定面板 | 系統匣圖示 → 滑鼠連點設置 |
-| 系統控制 | 暫離/勿擾/自動回復 (三模式切換) | F2 (需先用 Win+F2 選擇模式) |
+| 一般與設定 | 開啟／關閉設定面板（記憶上次分頁與 PoE 1/2 檔位） | `` ` `` |
+|            | 裝備／武器 DPS／換界石一鍵數值快檢 | F4 |
+|            | 座標抓取 ／ 畫面圓點與標籤視覺化預覽 | F7 ／ UI `👁️` |
+| 戰鬥輔助 | 一鍵喝水 / 讀秒循環喝水 / 藥劑防呆 | Space (於介面設定) |
+|          | 手動返角 (F1 切換至返角模式) | F1 (Win+F1 或介面切換) |
+|          | 技能連段（PoE 2 支援 WASD 移動保護） | Q/W/E/R/T/滑鼠/Space |
+|          | 循環使用技能（進藏身處／城鎮自動暫停） | Insert |
+| 背包管理 | 一鍵清包 (自動 / 按壓 / 掃描) | F3 (Win+F3 或介面切換) |
+| 交易組隊 | 快速申請組隊 (可設定是否彈窗確認) | End (Win+End 或介面切換) |
+| 滑鼠輔助 | 滑鼠連點（預設 `[Ctrl / Shift + 左鍵]` 存倉做裝雙用） | Ctrl/Shift+左鍵 / 滾輪中鍵 |
+| **PoE 1 專屬** | 自動引爆地雷 / 地雷杖 | Q/W/E/R/T (於介面設定) |
+|                | 探險討價還價 (圖貞快速購買/重骰) | CapsLock + 1 / CapsLock + 2 |
+|                | 一鍵快速交換寶石 | CapsLock + 4 |
+|                | 自動洗詞與工匠/連結/幻色加工 | F6 (Esc 或再按停止) |
+| **PoE 2 專屬** | 智慧回收台（僅回收帶洞／品質裝） | F5 (Esc 或再按停止) |
+|                | 3 合 1 重鑄台（略過未鑑定與已汙染，滿 3 獻祭 2 秒取回） | F8 (Esc 或再按停止) |
+|                | 換界石批次加工與白／藍底材篩選 | F6 (Esc 或再按停止) |
+| 系統控制 | 暫離/勿擾/自動回復 (三模式切換) | F2 (Win+F2 或介面切換) |
 |          | 暫停工具 (回復鍵盤) | F9 |
 |          | 重新載入工具 / 結束工具 | F11 / F12 |
-| 模式偵測 | 文字/遊戲模式自動切換 | Enter / Ctrl+F / 貼上物品 / 長按左鍵 |
+| 模式偵測 | 文字/遊戲模式自動切換 | Enter / Ctrl+F / 貼上物品 / 長按左鍵 (WASD模式含右鍵) |
 
 **進階設定**：  
-- **系統匣圖示（左鍵點擊）**：開啟完整功能菜單，可進行各項參數調整  
-  - 工具介紹（完整功能列表 / 熱鍵列表）  
-  - 藥劑觸發設置  
-  - 技能連段設置  
-  - 循環技能設置  
-  - 滑鼠連點設置  
-  - 自動引爆地雷設置  
-  - 前往查價工具的網址（台服/國際服）  
-  - 前往 Sid 作者網站  
-- **Win + F1**：F1 熱鍵切換（原始鍵盤 / 返角模式）  
-- **Win + F2**：F2 熱鍵切換（暫離 / 勿擾 / 自動回復）  
-- **Win + F3**：F3 熱鍵切換（按壓 / 自動 / 掃描清包）  
-- **F7**：捕捉背包與對話框顏色偵測點（由系統匣圖示開啟菜單點擊抓取後使用）  
+- **系統匣圖示 ／ `` ` `` 快捷鍵**：開啟設定菜單（**依目前遊玩 PoE 1 / PoE 2 自動隔離專屬頁面與功能**）  
+  - ★ 工具介紹 ★（基礎設定健檢、自訂快捷鍵、F1/F2/End 快速模式與各專屬功能說明）  
+  - 📍 座標與顏色定位設置（**F7** 抓取座標，並支援點擊 **👁️ 視覺化預覽**於畫面直接繪出圓點與標籤）  
+  - 🎒 清包設置（60 格保留矩陣、空包背景色一鍵校準、PoE 1 補充傳送卷軸）  
+  - 🧪 藥劑觸發、⚔️ 技能連段（含 WASD 移動保護）、🔄 循環技能（支援藏身處自動暫停）  
+  - 🖱️ 滑鼠連點、💣 自動引爆地雷（**PoE 1**）、🔮 自動洗詞（**PoE 1**）、🔧 換界石 & 做裝（**PoE 2**）  
+- **Win + F1 / F2 / F3 / End**：遊戲內快速切換對應模式（與介面即時雙向同步）
 
 ## 📺 教學影片與圖片
 
@@ -240,9 +241,9 @@ git clone https://github.com/Sid-1996/Sid-Exile-Toolbox.git
 解壓後雙擊 `Sid-Exile-Toolbox.ahk` 即可啟動。
 
 ### 3. 初始設定
-1. 點擊右下角**系統匣圖示**打開功能選單，進入「偵測喝水設置」與「藥劑觸發設置」調整偏好
-2. 按 **Win + C** 設定畫面偵測點
-3. 按 **F7** 定位背包、交易視窗等座標
+1. 點擊右下角**系統匣圖示**或按 `` ` `` 打開設定面板（可切換或隨遊戲視窗自動對應 **PoE 1** / **PoE 2** 檔位）
+2. 進入「📍 **座標與顏色定位設置**」按 **F7** 抓取 **Enter 對話框 (1)(2) 黑幕**與 **背包首末格**，並可點擊 **👁️ 預覽**在遊戲畫面上直接確認圓點與標籤是否對準
+3. 依需求調整喝水、連段（PoE 2 建議開啟 WASD 保護）或工作台／洗詞座標即可開始使用
 
 ---
 

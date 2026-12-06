@@ -126,6 +126,10 @@ function syncDataFromAHK() {
             poe2MatchLogic: 'poe2MatchLogic',
             poe2Whitelist: 'poe2Whitelist',
             poe2Blacklist: 'poe2Blacklist',
+            f1Mode: 'f1ModeSelect',
+            f2Mode: 'f2ModeSelect',
+            autoReplyText: 'autoReplyTextInput',
+            quickPartyConfirm: 'quickPartyConfirmSelect',
             craftScope: 'craftScope',
             craftMode: 'craftMode',
             craftMatchLogic: 'craftMatchLogic',
@@ -169,6 +173,7 @@ function syncDataFromAHK() {
                 el.value = parseAHKHotkeyToDisplay(data[id]);
             }
         });
+        updateHotkeyMirrors(data);
 
         // 同步畫面偵測點 (5~6) 與背包定位點 (1, 2)
         [5, 6].forEach(function (c) {
@@ -257,6 +262,14 @@ function updateSystemStatusUI(data) {
     if ((isP2 && poe1OnlySections.indexOf(currentUISection) !== -1) || (!isP2 && poe2OnlySections.indexOf(currentUISection) !== -1)) {
         showSection('intro');
     }
+
+    var bagScanBadge = document.getElementById('bagScanStatusBadge');
+    if (bagScanBadge && data.bagScanCalibrated !== undefined) {
+        var calOk = (data.bagScanCalibrated === true || data.bagScanCalibrated === 'true' || data.bagScanCalibrated === 1 || data.bagScanCalibrated === '1');
+        bagScanBadge.className = calOk ? 'badge bg-success-subtle text-success border border-success-subtle' : 'badge bg-warning-subtle text-warning border border-warning-subtle';
+        bagScanBadge.textContent = calOk ? '✓ 已校準空背包背景色' : '⚠️ 尚未校準（掃描式必填）';
+    }
+    updateAnchorHealthUI(isP2);
 
     var modeBadge = document.getElementById('statusModeBadge');
     var adminBadge = document.getElementById('statusAdminBadge');
@@ -545,7 +558,107 @@ function saveCustomHotkeys() {
         values.hk_Inspect, values.hk_Poe2Craft, values.hk_Poe2Salvage, values.hk_Poe2Reforge
     );
     setHotkeyDirty(false);
+    updateHotkeyMirrors(values);
     showSaveToast('✓ 自訂快捷鍵已套用並儲存');
+}
+
+function updateHotkeyMirrors(sourceMap) {
+    var mirrors = document.querySelectorAll('[data-hk-mirror]');
+    Array.prototype.forEach.call(mirrors, function (node) {
+        var hkKey = node.getAttribute('data-hk-mirror');
+        if (!hkKey) return;
+        var raw = (sourceMap && sourceMap[hkKey]) ? sourceMap[hkKey] : '';
+        if (!raw) {
+            var inputEl = document.getElementById(hkKey);
+            raw = inputEl ? (inputEl.getAttribute('data-ahk') || inputEl.value) : (defaultHotkeys[hkKey] || '');
+        }
+        var disp = parseAHKHotkeyToDisplay(raw);
+        if (disp) node.textContent = disp;
+    });
+}
+
+function isAnchorCoordReady(elId) {
+    var el = document.getElementById(elId);
+    if (!el) return false;
+    var txt = (el.textContent || '').replace(/^\s+|\s+$/g, '');
+    return (txt !== '' && txt !== '-' && txt !== '未設定' && txt !== 'error' && txt !== 'ERROR' && txt !== '0');
+}
+
+function updateAnchorHealthUI(isP2Override) {
+    var btnP2 = document.getElementById('btnProfPoE2');
+    var isP2 = (typeof isP2Override === 'boolean') ? isP2Override : (btnP2 && btnP2.className.indexOf('btn-primary') !== -1);
+    var dialogOk = isAnchorCoordReady('c5_x') && isAnchorCoordReady('c6_x');
+    var bagOk = isAnchorCoordReady('b1_x') && isAnchorCoordReady('b2_x');
+    var benchOk = isP2 ? (isAnchorCoordReady('poe2b1_x') || isAnchorCoordReady('poe2b5_x')) : (isAnchorCoordReady('craft1_x') || isAnchorCoordReady('craft2_x'));
+    var benchTarget = isP2 ? 'anchor' : 'craft';
+    var benchLabel = isP2 ? '回收／重鑄座標' : '洗詞座標';
+
+    var rowEl = document.getElementById('onboardingHealthRow');
+    if (rowEl) {
+        var items = [
+            { ok: dialogOk, label: '對話框偵測(1/2)', sec: 'anchor' },
+            { ok: bagOk, label: '背包首末格', sec: 'anchor' },
+            { ok: benchOk, label: benchLabel, sec: benchTarget }
+        ];
+        var htmlParts = ['<span class="text-secondary fw-bold">基礎健檢：</span>'];
+        items.forEach(function (it) {
+            var cls = it.ok
+                ? 'badge bg-success-subtle text-success border border-success-subtle text-decoration-none'
+                : 'badge bg-warning-subtle text-warning border border-warning-subtle text-decoration-none';
+            var prefix = it.ok ? '✓ ' : '⚠️ ';
+            htmlParts.push('<a href="javascript:void(0)" onclick="showSection(\'' + it.sec + '\')" class="' + cls + '">' + prefix + it.label + '</a>');
+        });
+        rowEl.innerHTML = htmlParts.join(' ');
+    }
+
+    var bannerEl = document.getElementById('anchorHealthBanner');
+    if (bannerEl) {
+        var missing = [];
+        if (!dialogOk) missing.push('Enter 對話框(1/2)黑幕');
+        if (!bagOk) missing.push('背包首末格');
+        if (missing.length === 0) {
+            bannerEl.innerHTML = '<div class="alert alert-success py-2 px-3 small mb-0">✓ 基礎偵測點（對話框黑幕與背包首末格）皆已就緒，可隨時點擊各列 <span class="badge bg-secondary">👁️</span> 在畫面上核對位置。</div>';
+        } else {
+            bannerEl.innerHTML = '<div class="alert alert-warning py-2 px-3 small mb-0">⚠️ <strong>待完成基礎定位：</strong>尚未設定 <strong>' + missing.join('、') + '</strong>，建議優先抓取以啟用文字防呆與清包／做裝掃描。</div>';
+        }
+    }
+}
+
+var quickModeSaveTimer = null;
+function saveQuickModeConfig(silent) {
+    if (typeof ahk === 'undefined') return;
+    var elF1 = document.getElementById('f1ModeSelect');
+    var elF2 = document.getElementById('f2ModeSelect');
+    var elReply = document.getElementById('autoReplyTextInput');
+    var elParty = document.getElementById('quickPartyConfirmSelect');
+    if (!elF1 || !elF2 || !elReply || !elParty) return;
+    try {
+        ahk.NeutronSaveQuickModeConfig(elF1.value, elF2.value, elReply.value, elParty.value, silent ? 1 : 0);
+        if (silent) showSaveToast();
+    } catch (e) {}
+}
+
+function onQuickModeChange() {
+    if (quickModeSaveTimer) {
+        clearTimeout(quickModeSaveTimer);
+        quickModeSaveTimer = null;
+    }
+    saveQuickModeConfig(true);
+}
+
+function onQuickModeTextInput() {
+    if (quickModeSaveTimer) clearTimeout(quickModeSaveTimer);
+    quickModeSaveTimer = setTimeout(function () {
+        quickModeSaveTimer = null;
+        saveQuickModeConfig(true);
+    }, 300);
+}
+
+function calibrateClearBagColors() {
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronCalibrateBagColors();
+    } catch (e) {}
 }
 
 function resetDefaultHotkeys() {
@@ -784,6 +897,11 @@ function flushPendingSaves() {
         poe2SaveTimer = null;
         savePoe2Config(true);
     }
+    if (typeof quickModeSaveTimer !== 'undefined' && quickModeSaveTimer) {
+        clearTimeout(quickModeSaveTimer);
+        quickModeSaveTimer = null;
+        saveQuickModeConfig(true);
+    }
 }
 
 function closeWindowSafely() {
@@ -821,6 +939,14 @@ function captureAnchorPoint(type, id) {
     ahk.StartAnchorCapture(type, id);
 }
 
+//觸發視覺化定位點預覽 (在畫面上繪製圓點與標籤)
+function previewAnchorPoint(type, id) {
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronPreviewAnchors(type, (id !== undefined && id !== null) ? id : 0);
+    } catch (e) {}
+}
+
 //由 AHK 抓取完成後回呼更新 UI 表格項目
 function updateAnchorPoint(type, id, x, y, color) {
     var prefix = (type === 'color') ? 'c' : ((type === 'bag') ? 'b' : ((type === 'haggle') ? 'h' : ((type === 'craft') ? 'craft' : ((type === 'portalScroll') ? 'portalScroll' : ((type === 'poe2Bench') ? 'poe2b' : 'gem')))));
@@ -837,6 +963,7 @@ function updateAnchorPoint(type, id, x, y, color) {
     if (elY) elY.textContent = valY;
     if (elC) elC.textContent = valC;
     if (elBox) elBox.style.backgroundColor = formatHexColor(valC);
+    updateAnchorHealthUI();
 }
 
 // 儲存寶石副手切換設定

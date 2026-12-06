@@ -1,4 +1,4 @@
-#NoEnv
+﻿#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -72,8 +72,12 @@ SetTimer, CheckGameProfileTimer, 500
 SetTimer, MonitorClientLogTimer, 1000
 if (!A_IsAdmin)
 	SetTimer, CheckPoEElevationTimer, 2000
+OnExit("OnToolboxExit")
 
 ;[寫入預設值]------------------------------------------------------------------------------------------------------
+
+previewOverlayActive := false
+previewRestoreUI := false
 
 聲明顯示 = 0
 clickStop = false
@@ -359,10 +363,16 @@ NeutronCancelStartupAutoHide(neutron) {
 	return
 
 	~*esc::
+		if (previewOverlayActive)
+		{
+			HidePointPreviewMarkers(true)
+			ToolTip("🛑 已關閉定位預覽")
+			return
+		}
 		if (autoCraftActive)
 		{
 			autoCraftStopRequested := true
-			ToolTip("🛑 偵測到 Esc，正在停止自動洗詞...")
+			ToolTip((activeGameProfile = "PoE2") ? "🛑 偵測到 Esc，正在停止 PoE 2 自動作業..." : "🛑 偵測到 Esc，正在停止自動洗詞...")
 		}
 		if (捕捉模式 = 1)
 		{
@@ -408,10 +418,10 @@ NeutronCancelStartupAutoHide(neutron) {
 
 	ToolTip(label, durationMs := 3000)
 	{
-		ToolTip, %label%, 0, 40
+		CoordMode, ToolTip, Screen
+		ToolTip, %label%, 18, 42
+		CoordMode, ToolTip, Relative
 		SetTimer, RemoveToolTip, % "-" . ((durationMs > 0) ? durationMs : 3000)
-		if WinActive("ahk_group DualWins")
-			WinActivate
 		return
 
 		RemoveToolTip:
@@ -1019,9 +1029,9 @@ NeutronCancelStartupAutoHide(neutron) {
 			if (IsSkillTriggerConfigured("Space"))
 				HandleSkillKey("Space")
 			ToolTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
-			if 一鍵喝水時觸發的藥劑 = error
+			if (一鍵喝水時觸發的藥劑 = "error" || 一鍵喝水時觸發的藥劑 = "")
 			{
-				msgbox,16,錯誤,尚未設定(Space)一鍵喝水所需藥劑! (``) => 藥劑觸發設置。
+				ToolTip("⚠️ 尚未設定一鍵喝水所需藥劑，正在開啟「藥劑觸發設置」...", 4000)
 				OpenUISection("flask")
 				return
 			}
@@ -1119,8 +1129,7 @@ NeutronCancelStartupAutoHide(neutron) {
 		{
 			if Enter除錯提醒次數 = 0
 			{
-				msgbox,16,錯誤,尚未設定偵測對話框(1)&(2)黑幕！非常重要，不然打字會誤觸喝水與技能熱鍵。`r若您第一次使用，請按下確認查看教學圖片。`r確定後，請點擊右下角系統匣圖示開啟設定面板，至「座標定位」點選「抓取」，依指示按 F7 設定對話框(1)與(2)！
-				run,https://lelive.weebly.com/uploads/7/7/0/3/77032051/editor/1847905122_2.png,,UseErrorLevel
+				ToolTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位設置」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
 				Enter除錯提醒次數:= 1
 			}
 			return
@@ -1397,34 +1406,32 @@ Return
 HK_End_Label:
 if (快速組隊提醒 = "關閉")
 {
+	ClipSaved := ClipboardAll
 	Gosub,獲取對方id
 	WinActivate, ahk_group PoEGames
 	WinWaitActive, ahk_group PoEGames, , 1
-	Clipboard = /invite %移除後完好的ID%
-	send {enter}
-	Send ^{V}
-	sleep 1
-	Send {enter}
+	SendChatSlashCommand("/invite " . 移除後完好的ID)
+	Clipboard := ClipSaved
+	ClipSaved := ""
 }
-if 快速組隊提醒 = 開啟
+if (快速組隊提醒 != "關閉")
 {
+   ClipSaved := ClipboardAll
    Gosub,獲取對方id
-   msgbox,4,提醒,即將組隊的玩家是" %移除後完好的ID% " 確定嗎?`r按鍵[ Enter ] 立即組隊，按鍵[ N ]取消。`r不需提醒可使用[Win + End]關閉。
+   msgbox,4,提醒,即將組隊的玩家是" %移除後完好的ID% " 確定嗎?`r按鍵[ Enter ] 立即組隊，按鍵[ N ]取消。`r可於設定面板或按 [Win + End] 關閉提醒。
    IfMsgBox Yes
 	{
 	WinActivate, ahk_group PoEGames
 	WinWaitActive, ahk_group PoEGames, , 1
-	Clipboard = /invite %移除後完好的ID%
-	send {enter}
-	Send ^{V}
-	sleep 1
-	Send {enter}
+	SendChatSlashCommand("/invite " . 移除後完好的ID)
 	}
    else
 	{
 	WinActivate, ahk_group PoEGames
 	WinWaitActive, ahk_group PoEGames, , 1
 	}
+   Clipboard := ClipSaved
+   ClipSaved := ""
 }
 Return
 
@@ -1453,6 +1460,9 @@ HK_WinEnd_ModeLabel:
 	sec := GetProfileIniSection("按鍵模式切換")
 	IniWrite, % 快速組隊提醒, sidtooldata.ini, %sec%, 快速組隊提醒
 	ToolTip("快速組隊提醒功能已變更為: " . 快速組隊提醒)
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
 Return
 
 讀取快速組隊提醒功能_Label:
@@ -1469,10 +1479,10 @@ ToolTip(GetTextModeExitHint())
 }
 else
 {
-	if F1模式 = error
+	if (F1模式 = "error" || F1模式 = "")
 	{
-	msgbox,48,提醒,第一次使用F1的小朋友你好呀!試試 Win + F1 進行第一次的選擇吧!`r熱鍵隨時切換復原，愛上你的Windows鍵吧!!!!
-	return
+		ToolTip("ℹ️ 尚未選擇 F1 模式，請按 Win + F1 切換或於設定視窗調整。", 4000)
+		return
 	}
 	if F1模式 = 返角模式
 	gosub,返角
@@ -1492,6 +1502,9 @@ HK_WinF1_ModeLabel:
 	sec := GetProfileIniSection("按鍵模式切換")
 	IniWrite, % F1模式, sidtooldata.ini, %sec%, F1模式
 	ToolTip("F1按鍵已變更為: " . F1模式)
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
 return
 
 ;[F1返回角色(指令)]------------------------------------------------------------------------------------------------------
@@ -1533,10 +1546,10 @@ ToolTip(GetTextModeExitHint())
 }
 else
 {
-	if 回復模式 = error
+	if (回復模式 = "error" || 回復模式 = "")
 	{
-	msgbox,48,提醒,第一次使用F2的洨朋友你好呀!試試 Win + F2 進行選擇吧!`r熱鍵隨時切換，愛上我超讚的設計吧!!!!
-	return
+		ToolTip("ℹ️ 尚未選擇 F2 回復模式，請按 Win + F2 切換或於設定視窗調整。", 4000)
+		return
 	}
 	if 回復模式 = 暫離
 	{
@@ -1556,14 +1569,15 @@ else
 	Gosub,勿擾
 	if 回復模式 = 自動回復
 	{
-		if 自動回復內容 = error
+		if (自動回復內容 = "error" || Trim(自動回復內容) = "")
 		{
-		gosub,設定自動回復
-		return
+			ToolTip("⚠️ 尚未設定自動回復內容，請於「★工具介紹★ → 快速指令」填寫。", 4000)
+			OpenUISection("intro")
+			return
 		}
 		else
 		{
-		Gosub,自動回復
+			Gosub,自動回復
 		}
 	}
 	return
@@ -1571,37 +1585,33 @@ else
 }
 return
 
+SendChatSlashCommand(cmdText) {
+	ClipSaved := ClipboardAll
+	Clipboard := ""
+	Clipboard := cmdText
+	ClipWait, 0.2
+	BlockInput On
+	Send {Enter}
+	Sleep 35
+	Send ^{v}
+	Sleep 35
+	Send {Enter}
+	BlockInput Off
+	Sleep 40
+	Clipboard := ClipSaved
+	ClipSaved := ""
+}
+
 暫離:
-BlockInput On
-send {enter}
-sleep 25
-Clipboard = /afk
-Send ^{V}
-sleep 25
-send {enter}
-BlockInput Off
+	SendChatSlashCommand("/afk")
 return
 
 勿擾:
-BlockInput On
-send {enter}
-sleep 25
-Clipboard = /dnd
-Send ^{V}
-sleep 25
-send {enter}
-BlockInput Off
+	SendChatSlashCommand("/dnd")
 Return
 
 自動回復:
-BlockInput On
-send {enter}
-sleep 25
-Clipboard = /autoreply %自動回復內容%
-Send ^{V}
-sleep 25
-send {enter}
-BlockInput Off
+	SendChatSlashCommand("/autoreply " . 自動回復內容)
 Return
 
 HK_WinF2_ModeLabel:
@@ -1614,6 +1624,9 @@ HK_WinF2_ModeLabel:
 	sec := GetProfileIniSection("按鍵模式切換")
 	IniWrite, % 回復模式, sidtooldata.ini, %sec%, 回復模式
 	ToolTip("F2回復模式已切換為: " . 回復模式)
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
 return
 
 讀取回復模式:
@@ -1667,11 +1680,12 @@ Critical
 	{
 		if (背包初始顏色1 = "error" and 背包初始顏色2 = "error")
 		{
-		msgbox,16,提醒,請先更改為背包顏色定位模式，並打開背包保持60格無任何物品，按下[F3]定位背包顏色。
+			ToolTip("⚠️ 掃描式清包尚未校準空背包背景色！請清空背包後至「🎒 清包設置 → 📸 擷取空背包背景色」。", 5000)
+			return
 		}
 		else
 		{
-		gosub,快速掃描並存倉
+			gosub,快速掃描並存倉
 		}
 	}
 	if 清包模式 = 變更顏色定位
@@ -1803,8 +1817,29 @@ return
 	sec := GetProfileIniSection("快速掃描顏色")
 	for idx, val in 掃描顏色Array
 		iniWrite, % val, sidtooldata.ini, %sec%, 背包初始顏色%idx%
-	msgbox % "掃瞄並儲存完畢，請繼續[Win + F3]切換為掃描式。"
+	ToolTip("✅ 已完成 60 格空背包背景色擷取與儲存！", 4000)
 return
+
+NeutronCalibrateBagColors(neutron) {
+	global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y, lastUISection
+	if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
+	{
+		ToolTip("⚠️ 請先至「📍 座標與顏色定位設置」抓取背包首末格座標！", 4000)
+		return
+	}
+	neutron.Hide()
+	if WinExist("ahk_group PoEGames")
+	{
+		WinActivate, ahk_group PoEGames
+		WinWaitActive, ahk_group PoEGames,, 1
+	}
+	Sleep, 250
+	gosub, 快速掃描背包顏色並儲存
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
+	OpenUISection(lastUISection != "" ? lastUISection : "clearbag")
+}
 
 一鍵清包:
 cleanF3Key:= CleanKeyName(快捷鍵_F3)
@@ -2299,6 +2334,22 @@ NeutronSaveHideoutAutoPauseConfig(neutron, enabled) {
 		safeZonePausedLoop := false
 		safeZonePausedFlask := false
 	}
+}
+
+NeutronSaveQuickModeConfig(neutron, f1Mode, f2Mode, autoReplyText, partyConfirm, silent := 0) {
+	global F1模式, 回復模式, 自動回復內容, 快速組隊提醒
+	F1模式 := (f1Mode = "返角模式") ? "返角模式" : "原始鍵盤模式"
+	回復模式 := (f2Mode = "勿擾" || f2Mode = "自動回復") ? f2Mode : "暫離"
+	自動回復內容 := autoReplyText
+	快速組隊提醒 := (partyConfirm = "關閉" || partyConfirm = "0" || partyConfirm = "false") ? "關閉" : "開啟"
+
+	secMode := GetProfileIniSection("按鍵模式切換")
+	IniWrite, % F1模式, sidtooldata.ini, %secMode%, F1模式
+	IniWrite, % 回復模式, sidtooldata.ini, %secMode%, 回復模式
+	IniWrite, % 快速組隊提醒, sidtooldata.ini, %secMode%, 快速組隊提醒
+	IniWrite, % 自動回復內容, sidtooldata.ini, 設定自動回復內容, 自動回復內容
+	if (!silent)
+		ToolTip("快速指令與開關設定已儲存！ ")
 }
 
 MonitorClientLogTimer:
@@ -2833,6 +2884,12 @@ NeutronGetSettings(neutron) {
 	json .= """poeElevatedWarning"":" . (isPoEElevatedWarning ? "true" : "false") . ","
 	json .= """toolMode"":""" . (Toolbutton = 1 ? "TEXT" : "GAME") . ""","
 	json .= """loopRunning"":" . (StopUser = 1 ? "true" : "false") . ","
+	json .= """f1Mode"":""" . EscapeJsonStr(F1模式) . ""","
+	json .= """f2Mode"":""" . EscapeJsonStr(回復模式) . ""","
+	json .= """autoReplyText"":""" . EscapeJsonStr((自動回復內容 = "error") ? "" : 自動回復內容) . ""","
+	json .= """quickPartyConfirm"":""" . EscapeJsonStr(快速組隊提醒) . ""","
+	bagCalOk := (背包初始顏色1 != "" && 背包初始顏色1 != "error" && 背包初始顏色2 != "" && 背包初始顏色2 != "error")
+	json .= """bagScanCalibrated"":" . (bagCalOk ? "true" : "false") . ","
 	json .= """craftPresets"":" . BuildCraftPresetsJson()
 	json .= "}"
 	return json
@@ -3266,6 +3323,240 @@ UpdateCaptureOverlay:
 			ovSafe := true
 	}
 	ShowCaptureOverlay(ovX, ovY, ovSafe ? "00FF88" : "FF4444")
+return
+
+OnToolboxExit(ExitReason, ExitCode) {
+	ReleaseHeldDetonateKey()
+	ReleaseInputModifiers()
+	HideCaptureOverlay()
+	HidePointPreviewMarkers(false)
+	try {
+		Gui, StatusHud:Hide
+	}
+	return 0
+}
+
+IsValidCoordPair(x, y) {
+	return (x != "" && x != "error" && x != "ERROR" && y != "" && y != "error" && y != "ERROR" && (x + 0) > 0 && (y + 0) > 0)
+}
+
+AddPreviewPointIfValid(ByRef markers, x, y, label, color := "00E5FF", compact := false) {
+	if (IsValidCoordPair(x, y))
+		markers.Push({x: Round(x + 0), y: Round(y + 0), label: label, color: color, compact: compact, isGridDot: false})
+}
+
+NeutronPreviewAnchors(neutron, type, id := 0) {
+	global 顏色5_X, 顏色5_Y, 顏色6_X, 顏色6_Y
+	global 背包左上_X, 背包左上_Y, 背包右下_X, 背包右下_Y, 背包步長_X, 背包步長_Y
+	global 確認按鈕_X, 確認按鈕_Y, 重骰按鈕_X, 重骰按鈕_Y
+	global 寶石1_X, 寶石1_Y, 寶石2_X, 寶石2_Y, 傳送卷軸_X, 傳送卷軸_Y
+	global PoE2拆解_X, PoE2拆解_Y, PoE2重鑄鈕_X, PoE2重鑄鈕_Y, PoE2重鑄果_X, PoE2重鑄果_Y
+	global PoE2蛻變_X, PoE2蛻變_Y, PoE2增幅_X, PoE2增幅_Y, PoE2點金_X, PoE2點金_Y
+	global PoE2富豪_X, PoE2富豪_Y, PoE2崇高_X, PoE2崇高_Y, PoE2瓦爾_X, PoE2瓦爾_Y
+	global 洗詞目標_X, 洗詞目標_Y, 洗詞改造_X, 洗詞改造_Y, 洗詞增幅_X, 洗詞增幅_Y
+	global 洗詞蛻變_X, 洗詞蛻變_Y, 洗詞重鑄_X, 洗詞重鑄_Y, 洗詞混沌_X, 洗詞混沌_Y
+	global 洗詞點金_X, 洗詞點金_Y, 洗詞瓦爾_X, 洗詞瓦爾_Y, 洗詞工匠_X, 洗詞工匠_Y
+	global 洗詞連結_X, 洗詞連結_Y, 洗詞幻色_X, 洗詞幻色_Y
+	markers := []
+
+	if (type = "color")
+	{
+		if (id = 0 || id = 5)
+			AddPreviewPointIfValid(markers, 顏色5_X, 顏色5_Y, "對話框(1)", "00E5FF")
+		if (id = 0 || id = 6)
+			AddPreviewPointIfValid(markers, 顏色6_X, 顏色6_Y, "對話框(2)", "38BDF8")
+	}
+	else if (type = "bag")
+	{
+		if (id = 0 || id = 1)
+			AddPreviewPointIfValid(markers, 背包左上_X, 背包左上_Y, "背包左上首格", "22C55E")
+		if (id = 0 || id = 2)
+			AddPreviewPointIfValid(markers, 背包右下_X, 背包右下_Y, "背包右下末格", "22C55E")
+		if (id = 0 && IsValidCoordPair(背包左上_X, 背包左上_Y) && IsValidCoordPair(背包右下_X, 背包右下_Y) && 背包步長_X > 0 && 背包步長_Y > 0)
+		{
+			Loop, 12
+			{
+				cIdx := A_Index
+				gx := Round(背包左上_X + (cIdx - 1) * 背包步長_X)
+				Loop, 5
+				{
+					rIdx := A_Index
+					if ((cIdx = 1 && rIdx = 1) || (cIdx = 12 && rIdx = 5))
+						continue
+					gy := Round(背包左上_Y + (rIdx - 1) * 背包步長_Y)
+					markers.Push({x: gx, y: gy, label: "", color: "22C55E", compact: true, isGridDot: true})
+				}
+			}
+		}
+	}
+	else if (type = "haggle")
+	{
+		if (id = 0 || id = 1)
+			AddPreviewPointIfValid(markers, 確認按鈕_X, 確認按鈕_Y, "確認按鈕", "F59E0B")
+		if (id = 0 || id = 2)
+			AddPreviewPointIfValid(markers, 重骰按鈕_X, 重骰按鈕_Y, "重骰按鈕", "F59E0B")
+	}
+	else if (type = "gemSwap")
+	{
+		if (id = 0 || id = 1)
+			AddPreviewPointIfValid(markers, 寶石1_X, 寶石1_Y, "交換寶石1 (插槽)", "A78BFA")
+		if (id = 0 || id = 2)
+			AddPreviewPointIfValid(markers, 寶石2_X, 寶石2_Y, "交換寶石2 (背包)", "A78BFA")
+	}
+	else if (type = "portalScroll")
+	{
+		AddPreviewPointIfValid(markers, 傳送卷軸_X, 傳送卷軸_Y, "傳送卷軸", "38BDF8")
+	}
+	else if (type = "craft")
+	{
+		craftVars := ["洗詞目標", "洗詞改造", "洗詞增幅", "洗詞蛻變", "洗詞重鑄", "洗詞混沌", "洗詞點金", "洗詞瓦爾", "洗詞工匠", "洗詞連結", "洗詞幻色"]
+		if (id > 0)
+		{
+			vName := craftVars[id]
+			if (vName != "")
+				AddPreviewPointIfValid(markers, %vName%_X, %vName%_Y, GetAnchorDisplayName("craft", id), "F472B6")
+		}
+		else
+		{
+			Loop, 11
+			{
+				vName := craftVars[A_Index]
+				AddPreviewPointIfValid(markers, %vName%_X, %vName%_Y, A_Index . "." . GetAnchorDisplayName("craft", A_Index), "F472B6", true)
+			}
+		}
+	}
+	else if (type = "poe2Bench")
+	{
+		p2Vars := {1: "PoE2拆解", 5: "PoE2重鑄鈕", 6: "PoE2重鑄果", 7: "PoE2蛻變", 8: "PoE2增幅", 9: "PoE2點金", 10: "PoE2富豪", 11: "PoE2崇高", 12: "PoE2瓦爾"}
+		if (id = -1)
+		{
+			for _, pIdx in [1, 5, 6]
+			{
+				vName := p2Vars[pIdx]
+				AddPreviewPointIfValid(markers, %vName%_X, %vName%_Y, GetAnchorDisplayName("poe2Bench", pIdx), "00E5FF")
+			}
+		}
+		else if (id = 0)
+		{
+			for _, pIdx in [7, 8, 9, 10, 11, 12]
+			{
+				vName := p2Vars[pIdx]
+				AddPreviewPointIfValid(markers, %vName%_X, %vName%_Y, GetAnchorDisplayName("poe2Bench", pIdx), "38BDF8", true)
+			}
+		}
+		else
+		{
+			vName := p2Vars[id]
+			if (vName != "")
+				AddPreviewPointIfValid(markers, %vName%_X, %vName%_Y, GetAnchorDisplayName("poe2Bench", id), "00E5FF")
+		}
+	}
+
+	if (markers.Length() = 0)
+	{
+		ToolTip("⚠️ 該項目尚未抓取座標，請先點「📍 抓取」完成定位！", 3500)
+		return
+	}
+	ShowPointPreviewMarkers(markers, 4500, true)
+}
+
+ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
+	global neutron, previewOverlayActive, previewRestoreUI
+	static previewHwnd := 0
+	if (!IsObject(markers) || markers.Length() = 0)
+		return
+	SetTimer, PreviewOverlayTimeout, Off
+	previewOverlayActive := true
+	previewRestoreUI := restoreUI
+	neutron.Hide()
+
+	SysGet, vX, 76
+	SysGet, vY, 77
+	SysGet, vW, 78
+	SysGet, vH, 79
+	if (vW <= 0 || vH <= 0)
+	{
+		vX := 0
+		vY := 0
+		vW := A_ScreenWidth
+		vH := A_ScreenHeight
+	}
+
+	Gui, AnchorPreview:Destroy
+	Gui, AnchorPreview:New, +AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 -DPIScale +HwndpreviewHwnd
+	Gui, AnchorPreview:Color, FF00FF
+	Gui, AnchorPreview:Margin, 0, 0
+	Gui, AnchorPreview:Font, s9 Bold cF8FAFC, Segoe UI
+
+	bannerW := 380
+	bannerX := (vW - bannerW) // 2
+	if (bannerX < 10)
+		bannerX := 10
+	Gui, AnchorPreview:Add, Progress, % "x" . bannerX . " y16 w" . bannerW . " h28 Background38BDF8", 0
+	Gui, AnchorPreview:Add, Progress, % "x" . (bannerX + 1) . " y17 w" . (bannerW - 2) . " h26 Background0F172A", 0
+	Gui, AnchorPreview:Add, Text, % "x" . (bannerX + 8) . " y21 w" . (bannerW - 16) . " h18 Center c38BDF8 Background0F172A +0x80", 👁️ 定位點視覺預覽中（按 Esc 或 4.5 秒後自動返回）
+
+	for idx, m in markers
+	{
+		lx := Round(m.x - vX)
+		ly := Round(m.y - vY)
+		ringBg := (m.color != "") ? m.color : "00E5FF"
+		if (m.isGridDot)
+		{
+			Gui, AnchorPreview:Add, Progress, % "x" . (lx - 3) . " y" . (ly - 3) . " w6 h6 Background" . ringBg, 0
+			continue
+		}
+		Gui, AnchorPreview:Add, Progress, % "x" . (lx - 8) . " y" . (ly - 8) . " w16 h16 Background" . ringBg, 0
+		Gui, AnchorPreview:Add, Progress, % "x" . (lx - 6) . " y" . (ly - 6) . " w12 h12 Background0F172A", 0
+		Gui, AnchorPreview:Add, Progress, % "x" . (lx - 2) . " y" . (ly - 2) . " w4 h4 BackgroundFACC15", 0
+
+		lblText := m.compact ? m.label : (m.label . " (" . m.x . ", " . m.y . ")")
+		lblW := StrLen(lblText) * 9 + 18
+		if (lblW < 84)
+			lblW := 84
+		if (lblW > 240)
+			lblW := 240
+		if (m.compact)
+		{
+			txtX := lx - (lblW // 2)
+			txtY := (Mod(idx, 2) = 1) ? (ly + 11) : (ly - 32)
+		}
+		else
+		{
+			txtX := (lx + 14 + lblW > vW) ? (lx - lblW - 14) : (lx + 14)
+			txtY := ly - 11
+		}
+		if (txtX < 4)
+			txtX := 4
+		if (txtX + lblW > vW - 4)
+			txtX := vW - lblW - 4
+		if (txtY < 4)
+			txtY := 4
+		Gui, AnchorPreview:Add, Progress, % "x" . txtX . " y" . txtY . " w" . lblW . " h22 Background" . ringBg, 0
+		Gui, AnchorPreview:Add, Progress, % "x" . (txtX + 1) . " y" . (txtY + 1) . " w" . (lblW - 2) . " h20 Background0F172A", 0
+		Gui, AnchorPreview:Add, Text, % "x" . (txtX + 6) . " y" . (txtY + 3) . " w" . (lblW - 12) . " h16 Center cF8FAFC Background0F172A +0x80", %lblText%
+	}
+
+	Gui, AnchorPreview:Show, % "x" . vX . " y" . vY . " w" . vW . " h" . vH . " NoActivate"
+	WinSet, TransColor, FF00FF, ahk_id %previewHwnd%
+	SetTimer, PreviewOverlayTimeout, % "-" . ((durationMs > 0) ? durationMs : 4500)
+}
+
+HidePointPreviewMarkers(restore := false) {
+	global previewOverlayActive, previewRestoreUI, lastUISection
+	SetTimer, PreviewOverlayTimeout, Off
+	wasRestore := (restore && previewOverlayActive && previewRestoreUI)
+	previewOverlayActive := false
+	previewRestoreUI := false
+	try {
+		Gui, AnchorPreview:Destroy
+	}
+	if (wasRestore)
+		OpenUISection(lastUISection != "" ? lastUISection : "intro")
+}
+
+PreviewOverlayTimeout:
+	HidePointPreviewMarkers(true)
 return
 
 ;[探險討價還價(圖貞 Haggle) 快捷鍵]--------------------------------------------------------------------------------------

@@ -109,6 +109,7 @@
                 onclick="restartAsAdmin()">🛡️ 以管理員重啟</button>
             </div>
             <div id="statusFeatureSummary" class="text-secondary small">載入功能狀態中...</div>
+            <div id="onboardingHealthRow" class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top border-secondary-subtle small"></div>
           </div>
         </div>
 
@@ -201,6 +202,45 @@
                   恢復預設快捷鍵</button>
                 <button type="button" class="btn btn-success btn-sm px-4" onclick="saveCustomHotkeys()">💾
                   儲存自訂快捷鍵</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 快速指令與開關模式 (F1 / F2 / End) -->
+        <div id="quickModeCard" class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="card-title text-light mb-0">🎛️ 快速指令與開關模式 <span class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size: 12px;">● 即時同步</span></h6>
+              <small class="text-secondary">亦可於遊戲內使用 Win + F1 / F2 / End 快速切換</small>
+            </div>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label for="f1ModeSelect" class="form-label mb-1 small text-secondary">F1 按鍵模式</label>
+                <select id="f1ModeSelect" class="form-select form-select-sm" onchange="onQuickModeChange()">
+                  <option value="原始鍵盤模式">原始鍵盤模式</option>
+                  <option value="返角模式">返角模式 (/exit)</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="f2ModeSelect" class="form-label mb-1 small text-secondary">F2 狀態回復模式</label>
+                <select id="f2ModeSelect" class="form-select form-select-sm" onchange="onQuickModeChange()">
+                  <option value="暫離">暫離 (/afk)</option>
+                  <option value="勿擾">勿擾 (/dnd)</option>
+                  <option value="自動回復">自動回復 (/autoreply)</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="quickPartyConfirmSelect" class="form-label mb-1 small text-secondary">快速組隊確認視窗</label>
+                <select id="quickPartyConfirmSelect" class="form-select form-select-sm" onchange="onQuickModeChange()">
+                  <option value="開啟">開啟 (組隊前彈窗確認)</option>
+                  <option value="關閉">關閉 (直接送出 /invite)</option>
+                </select>
+              </div>
+              <div class="col-12 mt-2">
+                <label for="autoReplyTextInput" class="form-label mb-1 small text-secondary">自動回復文字內容（切換為「自動回復」模式時送出）</label>
+                <input type="text" id="autoReplyTextInput" class="form-control form-control-sm"
+                  placeholder="例如：正在刷圖，稍後回覆您" oninput="onQuickModeTextInput()" onchange="onQuickModeChange()">
               </div>
             </div>
           </div>
@@ -309,22 +349,22 @@
               <div class="col-md-6">
                 <div class="p-2 border border-secondary-subtle rounded bg-dark-subtle h-100">
                   <div class="d-flex align-items-center mb-1">
-                    <span class="badge bg-primary text-white fs-6 me-2">F5</span>
+                    <span class="badge bg-primary text-white fs-6 me-2" data-hk-mirror="hk_Poe2Salvage">F5</span>
                     <strong class="text-light">智慧回收台</strong>
                   </div>
                   <div class="text-secondary">
-                    開啟回收台與背包後按下熱鍵（預設 <span class="badge bg-primary text-white px-2 py-1">F5</span>），自動掃描未保留格並只回收帶洞／帶品質裝備（自動跳過傳奇／換界石／寶石）。
+                    開啟回收台與背包後按下熱鍵（目前為 <span class="badge bg-primary text-white px-2 py-1" data-hk-mirror="hk_Poe2Salvage">F5</span>），自動掃描未保留格並只回收帶洞／帶品質裝備（自動跳過傳奇／換界石／寶石）。
                   </div>
                 </div>
               </div>
               <div class="col-md-6">
                 <div class="p-2 border border-secondary-subtle rounded bg-dark-subtle h-100">
                   <div class="d-flex align-items-center mb-1">
-                    <span class="badge bg-primary text-white fs-6 me-2">F8</span>
+                    <span class="badge bg-primary text-white fs-6 me-2" data-hk-mirror="hk_Poe2Reforge">F8</span>
                     <strong class="text-light">3 合 1 重鑄台</strong>
                   </div>
                   <div class="text-secondary">
-                    開啟重鑄台與背包後按下熱鍵（預設 <span class="badge bg-primary text-white px-2 py-1">F8</span>），依序將已鑑定且未汙染物品 Ctrl+點擊放入（滿 3 件自動獻祭並於 2 秒後取回結果）。
+                    開啟重鑄台與背包後按下熱鍵（目前為 <span class="badge bg-primary text-white px-2 py-1" data-hk-mirror="hk_Poe2Reforge">F8</span>），依序將已鑑定且未汙染物品 Ctrl+點擊放入（滿 3 件自動獻祭並於 2 秒後取回結果）。
                   </div>
                 </div>
               </div>
@@ -341,13 +381,14 @@
       <div id="anchor" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
           <div class="panel-title mb-1">📍 座標與顏色定位設置</div>
-          <div class="panel-subtitle">所有畫面座標與顏色定位均透過 F7 熱鍵快速抓取與即時顯示。</div>
+          <div class="panel-subtitle">所有畫面座標與顏色定位均透過 <span class="kbd-badge" data-hk-mirror="hk_F7">F7</span> 熱鍵快速抓取與即時顯示。</div>
         </div>
 
+        <div id="anchorHealthBanner" class="mb-3"></div>
+
         <div class="alert alert-info py-2 px-3 small mb-3" role="alert">
-          💡 <strong>操作說明：</strong> 點擊下方任意項目的 <span class="badge bg-primary">📍 抓取</span>
-          按鈕，本視窗將自動隱藏。請將滑鼠游標移動到遊戲畫面中的目標位置並按下 <span class="kbd-badge me-1 me-1">F7</span>，系統將自動捕捉 X、Y
-          座標與顏色，寫入設定檔並即時回填此面板。
+          💡 <strong>操作說明：</strong> 點擊 <span class="badge bg-primary">📍 抓取</span>
+          後視窗將自動隱藏，請移至遊戲內目標位置按下 <span class="kbd-badge me-1" data-hk-mirror="hk_F7">F7</span> 完成定位；點擊 <span class="badge bg-secondary">👁️</span> 可直接在畫面上視覺化預覽圓點與標籤。
         </div>
 
         <div class="card mb-3 shadow-sm">
@@ -362,7 +403,10 @@
         <!-- 畫面偵測點 (Win + C / 1~9) -->
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">畫面與人物偵測點</h6>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="card-title text-light mb-0">畫面與人物偵測點</h6>
+              <button type="button" class="btn btn-outline-secondary btn-sm" onclick="previewAnchorPoint('color', 0)">👁️ 預覽全部</button>
+            </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
@@ -372,7 +416,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 125px;" class="text-center">操作</th>
+                    <th style="width: 175px;" class="text-center">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -388,7 +432,8 @@
                           id="c5_c" class="text-warning">-</code></div>
                     </td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('color', 5)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('color', 5)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('color', 5)">👁️</button></td>
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">6</span></td>
@@ -402,7 +447,8 @@
                           id="c6_c" class="text-warning">-</code></div>
                     </td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('color', 6)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('color', 6)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('color', 6)">👁️</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -413,7 +459,10 @@
         <!-- 背包介面座標與顏色定位 -->
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">背包介面座標與顏色定位</h6>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="card-title text-light mb-0">背包介面座標與顏色定位</h6>
+              <button type="button" class="btn btn-outline-secondary btn-sm" onclick="previewAnchorPoint('bag', 0)">👁️ 預覽全部 (含 5×12 格點)</button>
+            </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
@@ -423,7 +472,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 125px;" class="text-center">操作</th>
+                    <th style="width: 175px;" class="text-center">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -439,7 +488,8 @@
                           id="b1_c" class="text-warning">-</code></div>
                     </td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('bag', 1)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('bag', 1)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('bag', 1)">👁️</button></td>
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">2</span></td>
@@ -453,7 +503,8 @@
                           id="b2_c" class="text-warning">-</code></div>
                     </td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('bag', 2)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('bag', 2)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('bag', 2)">👁️</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -465,8 +516,11 @@
         <div id="tujenAnchorCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">探險討價還價座標定位</h6>
-              <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
+              <div class="d-flex align-items-center gap-2">
+                <h6 class="card-title text-light mb-0">探險討價還價座標定位</h6>
+                <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
+              </div>
+              <button type="button" class="btn btn-outline-secondary btn-sm" onclick="previewAnchorPoint('haggle', 0)">👁️ 預覽全部</button>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
@@ -477,7 +531,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 125px;" class="text-center">操作</th>
+                    <th style="width: 175px;" class="text-center">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -488,7 +542,8 @@
                     <td><code id="h1_y" class="text-info">-</code></td>
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('haggle', 1)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('haggle', 1)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('haggle', 1)">👁️</button></td>
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">2</span></td>
@@ -497,7 +552,8 @@
                     <td><code id="h2_y" class="text-info">-</code></td>
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('haggle', 2)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('haggle', 2)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('haggle', 2)">👁️</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -509,8 +565,11 @@
         <div id="gemSwapAnchorCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">💎 交換寶石座標定位</h6>
-              <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
+              <div class="d-flex align-items-center gap-2">
+                <h6 class="card-title text-light mb-0">💎 交換寶石座標定位</h6>
+                <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
+              </div>
+              <button type="button" class="btn btn-outline-secondary btn-sm" onclick="previewAnchorPoint('gemSwap', 0)">👁️ 預覽全部</button>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
@@ -521,7 +580,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 125px;" class="text-center">操作</th>
+                    <th style="width: 175px;" class="text-center">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -532,7 +591,8 @@
                     <td><code id="gem1_y" class="text-info">-</code></td>
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('gemSwap', 1)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('gemSwap', 1)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('gemSwap', 1)">👁️</button></td>
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">2</span></td>
@@ -541,7 +601,8 @@
                     <td><code id="gem2_y" class="text-info">-</code></td>
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('gemSwap', 2)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('gemSwap', 2)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('gemSwap', 2)">👁️</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -557,8 +618,11 @@
                 <h6 class="card-title text-light mb-0">🔧 回收台 ＆ 重鑄台座標定位</h6>
                 <span class="badge bg-info text-dark px-2 py-1">PoE 2</span>
               </div>
-              <button type="button" class="btn btn-outline-info btn-sm" onclick="ahk.StartBatchAnchorCapture('poe2Bench', '1,5,6')">⚡
-                連續抓取全部</button>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="previewAnchorPoint('poe2Bench', -1)">👁️ 預覽全部</button>
+                <button type="button" class="btn btn-outline-info btn-sm" onclick="ahk.StartBatchAnchorCapture('poe2Bench', '1,5,6')">⚡
+                  連續抓取全部</button>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
@@ -569,36 +633,39 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 125px;" class="text-center">操作</th>
+                    <th style="width: 175px;" class="text-center">操作</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td><span class="badge bg-secondary">1</span></td>
-                    <td>回收台【回收按鈕】中心點 <span class="text-muted">(F5 智慧回收台用)</span></td>
+                    <td>回收台【回收按鈕】中心點 <span class="text-muted">(<span data-hk-mirror="hk_Poe2Salvage">F5</span> 智慧回收台用)</span></td>
                     <td><code id="poe2b1_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b1_y" class="text-info">未設定</code></td>
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 1)">👁️</button></td>
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">5</span></td>
-                    <td>重鑄台【獻祭按鈕】中心點 <span class="text-muted">(F8 3合1重鑄台用)</span></td>
+                    <td>重鑄台【獻祭按鈕】中心點 <span class="text-muted">(<span data-hk-mirror="hk_Poe2Reforge">F8</span> 3合1重鑄台用)</span></td>
                     <td><code id="poe2b5_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b5_y" class="text-info">未設定</code></td>
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 5)">👁️</button></td>
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">6</span></td>
-                    <td>重鑄台【結果格】中心點 <span class="text-muted">(F8 3合1重鑄台用)</span></td>
+                    <td>重鑄台【結果格】中心點 <span class="text-muted">(<span data-hk-mirror="hk_Poe2Reforge">F8</span> 3合1重鑄台用)</span></td>
                     <td><code id="poe2b6_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b6_y" class="text-info">未設定</code></td>
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 6)">👁️</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -614,19 +681,25 @@
           <div class="panel-title mb-1">清包設置 <span
               class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
               即時自動儲存</span></div>
-          <div class="panel-subtitle">設定按下清包熱鍵 (預設 F3) 時的動作模式與保留格子，所有變更均即時自動儲存。</div>
+          <div class="panel-subtitle">設定按下清包熱鍵 (目前為 <span data-hk-mirror="hk_F3">F3</span>) 時的動作模式與保留格子，所有變更均即時自動儲存。</div>
         </div>
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-2">清包模式選擇</h6>
-            <div class="row g-3 align-items-center">
+            <div class="row g-3 align-items-end">
               <div class="col-md-6">
                 <label for="clearBagMode" class="form-label mb-1 small text-secondary">清包模式 (選擇即可自動切換並儲存)</label>
                 <select id="clearBagMode" class="form-select form-select-sm" onchange="saveClearBagConfig(true)">
                   <option value="自動式">自動式清包</option>
                   <option value="按壓式">按壓式清包</option>
-                  <option value="掃描式">掃描式清包</option>
+                  <option value="掃描式">掃描式清包 (只點非空包格)</option>
                 </select>
+              </div>
+              <div class="col-md-6">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
+                  <span id="bagScanStatusBadge" class="badge bg-secondary">背景色：尚未校準</span>
+                  <button type="button" class="btn btn-outline-info btn-sm" onclick="calibrateClearBagColors()">📸 擷取空背包背景色（60格清空）</button>
+                </div>
               </div>
             </div>
           </div>
@@ -649,8 +722,12 @@
                 <span class="text-secondary">X: <code id="portalScroll1_x" class="text-info">未設定</code> / Y: <code
                     id="portalScroll1_y" class="text-info">未設定</code></span>
               </div>
-              <button type="button" class="btn btn-outline-warning btn-sm"
-                onclick="captureAnchorPoint('portalScroll', 1)">🎯 抓取座標</button>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-warning btn-sm"
+                  onclick="captureAnchorPoint('portalScroll', 1)">🎯 抓取座標</button>
+                <button type="button" class="btn btn-outline-info btn-sm" title="視覺化預覽此點位置"
+                  onclick="previewAnchorPoint('portalScroll', 1)">👁️ 預覽</button>
+              </div>
             </div>
             <div class="text-secondary small mt-2">
               💡 提示：請在下方 60 格矩陣中<strong class="text-warning">勾選保留</strong>放置傳送卷軸的格子，避免剛拿進背包的卷軸在清倉時又被丟回倉庫。
@@ -1149,7 +1226,7 @@
       <!-- Panel 6: 循環技能設置 -->
       <div id="loop" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">循環技能設置 (Insert 開關) <span
+          <div class="panel-title mb-1">循環技能設置 (<span data-hk-mirror="hk_Insert">Insert</span> 開關) <span
               class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
               即時自動儲存</span></div>
           <div class="panel-subtitle">定時自動施放輔助技能或BUFF（所有變更均即時自動儲存）。</div>
@@ -1283,9 +1360,12 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">1. 通貨頁與目標座標定位 (點擊抓取後按 F7)</h6>
-              <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('craft')">⚡
-                連續抓取必填座標</button>
+              <h6 class="card-title text-light mb-0">1. 通貨頁與目標座標定位 (點擊抓取後按 <span data-hk-mirror="hk_F7">F7</span>)</h6>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="previewAnchorPoint('craft', 0)">👁️ 預覽全部</button>
+                <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('craft')">⚡
+                  連續抓取必填座標</button>
+              </div>
             </div>
             <div id="craftBatchHint" class="alert alert-info py-2 px-3 mb-3" style="display: none; font-size: 16px;">
               ℹ️ <strong>目前為批次洗背包地圖模式：</strong>將自動掃描「清包設置」中未勾選保留的 5×12 背包格子（自動跳過空格、非地圖與已汙染/二次汙染地圖），第 1 列「目標格」免設定。
@@ -1297,7 +1377,7 @@
                     <th>定位項目</th>
                     <th style="width: 75px;">X</th>
                     <th style="width: 75px;">Y</th>
-                    <th style="width: 125px;">操作</th>
+                    <th style="width: 175px;">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1306,77 +1386,88 @@
                     <td id="craft1_x" class="text-info">未設定</td>
                     <td id="craft1_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 1)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 1)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 1)">👁️</button></td>
                   </tr>
                   <tr id="craftRow2">
                     <td>改造石 (Orb of Alteration)<span class="badge-required" id="craftReq2"></span></td>
                     <td id="craft2_x" class="text-info">未設定</td>
                     <td id="craft2_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 2)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 2)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 2)">👁️</button></td>
                   </tr>
                   <tr id="craftRow3">
                     <td>增幅石 (Orb of Augmentation)<span class="badge-required" id="craftReq3"></span></td>
                     <td id="craft3_x" class="text-info">未設定</td>
                     <td id="craft3_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 3)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 3)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 3)">👁️</button></td>
                   </tr>
                   <tr id="craftRow4">
                     <td>蛻變石 (Orb of Transmutation)<span class="badge-required" id="craftReq4"></span></td>
                     <td id="craft4_x" class="text-info">未設定</td>
                     <td id="craft4_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 4)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 4)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 4)">👁️</button></td>
                   </tr>
                   <tr id="craftRow5">
                     <td>重鑄石 (Orb of Scouring)<span class="badge-required" id="craftReq5"></span></td>
                     <td id="craft5_x" class="text-info">未設定</td>
                     <td id="craft5_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 5)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 5)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 5)">👁️</button></td>
                   </tr>
                   <tr id="craftRow6">
                     <td>混沌石 (Chaos Orb)<span class="badge-required" id="craftReq6"></span></td>
                     <td id="craft6_x" class="text-info">未設定</td>
                     <td id="craft6_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 6)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 6)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 6)">👁️</button></td>
                   </tr>
                   <tr id="craftRow7">
                     <td>點金石 (Orb of Alchemy)<span class="badge-required" id="craftReq7"></span></td>
                     <td id="craft7_x" class="text-info">未設定</td>
                     <td id="craft7_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 7)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 7)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 7)">👁️</button></td>
                   </tr>
                   <tr id="craftRow8">
                     <td>瓦爾寶珠 (Vaal Orb)<span class="badge-required" id="craftReq8"></span></td>
                     <td id="craft8_x" class="text-info">未設定</td>
                     <td id="craft8_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 8)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 8)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 8)">👁️</button></td>
                   </tr>
                   <tr id="craftRow9">
                     <td>工匠石 (Jeweller's Orb)<span class="badge-required" id="craftReq9"></span></td>
                     <td id="craft9_x" class="text-info">未設定</td>
                     <td id="craft9_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 9)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 9)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 9)">👁️</button></td>
                   </tr>
                   <tr id="craftRow10">
                     <td>連結石 (Orb of Fusing)<span class="badge-required" id="craftReq10"></span></td>
                     <td id="craft10_x" class="text-info">未設定</td>
                     <td id="craft10_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 10)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 10)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 10)">👁️</button></td>
                   </tr>
                   <tr id="craftRow11">
                     <td>幻色石 (Chromatic Orb)<span class="badge-required" id="craftReq11"></span></td>
                     <td id="craft11_x" class="text-info">未設定</td>
                     <td id="craft11_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('craft', 11)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('craft', 11)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('craft', 11)">👁️</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -1525,7 +1616,7 @@
           <div>
             <div class="panel-title mb-1">🔧 換界石 ＆ 底材做裝自動化 <span class="badge bg-info text-dark ms-2"
                 style="font-size: 13px;">PoE 2</span></div>
-            <div class="panel-subtitle">支援換界石加工與白/藍底材篩選；按熱鍵（預設 F6）啟動，Esc 隨時停止。（智慧回收台為 F5、3合1重鑄台為 F8，請至「功能介紹／座標定位」設定）</div>
+            <div class="panel-subtitle">支援換界石加工與白/藍底材篩選；按熱鍵（目前為 <span data-hk-mirror="hk_Poe2Craft">F6</span>）啟動，Esc 隨時停止。（智慧回收台為 <span data-hk-mirror="hk_Poe2Salvage">F5</span>、3合1重鑄台為 <span data-hk-mirror="hk_Poe2Reforge">F8</span>，請至「功能介紹／座標定位」設定）</div>
           </div>
           <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
             style="font-size: 14px;">● 即時自動儲存</span>
@@ -1534,9 +1625,12 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">1. 做裝通貨座標定位 (點擊抓取後回遊戲按 F7)</h6>
-              <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('poe2Bench')">⚡
-                連續抓取必填座標</button>
+              <h6 class="card-title text-light mb-0">1. 做裝通貨座標定位 (點擊抓取後回遊戲按 <span data-hk-mirror="hk_F7">F7</span>)</h6>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="previewAnchorPoint('poe2Bench', 0)">👁️ 預覽全部</button>
+                <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('poe2Bench')">⚡
+                  連續抓取必填座標</button>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-sm table-bordered align-middle mb-0">
@@ -1545,7 +1639,7 @@
                     <th>定位項目</th>
                     <th style="width: 75px;">X</th>
                     <th style="width: 75px;">Y</th>
-                    <th style="width: 125px;">操作</th>
+                    <th style="width: 175px;">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1554,42 +1648,48 @@
                     <td id="poe2b7_x" class="text-info">未設定</td>
                     <td id="poe2b7_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 7)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 7)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 7)">👁️</button></td>
                   </tr>
                   <tr id="poe2Row8">
                     <td>增幅石 (Orb of Augmentation)<span class="badge-required" id="poe2Req8"></span></td>
                     <td id="poe2b8_x" class="text-info">未設定</td>
                     <td id="poe2b8_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 8)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 8)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 8)">👁️</button></td>
                   </tr>
                   <tr id="poe2Row9">
                     <td>點金石 (Orb of Alchemy)<span class="badge-required" id="poe2Req9"></span></td>
                     <td id="poe2b9_x" class="text-info">未設定</td>
                     <td id="poe2b9_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 9)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 9)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 9)">👁️</button></td>
                   </tr>
                   <tr id="poe2Row10">
                     <td>富豪石 (Regal Orb)<span class="badge-required" id="poe2Req10"></span></td>
                     <td id="poe2b10_x" class="text-info">未設定</td>
                     <td id="poe2b10_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 10)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 10)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 10)">👁️</button></td>
                   </tr>
                   <tr id="poe2Row11">
                     <td>崇高石 (Exalted Orb)<span class="badge-required" id="poe2Req11"></span></td>
                     <td id="poe2b11_x" class="text-info">未設定</td>
                     <td id="poe2b11_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 11)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 11)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 11)">👁️</button></td>
                   </tr>
                   <tr id="poe2Row12">
                     <td>瓦爾寶珠 (Vaal Orb)<span class="badge-required" id="poe2Req12"></span></td>
                     <td id="poe2b12_x" class="text-info">未設定</td>
                     <td id="poe2b12_y" class="text-info">未設定</td>
                     <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 12)">📍 抓取</button></td>
+                        onclick="captureAnchorPoint('poe2Bench', 12)">📍 抓取</button> <button type="button" class="btn btn-outline-info btn-capture" title="視覺化預覽此點位置"
+                        onclick="previewAnchorPoint('poe2Bench', 12)">👁️</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -1734,7 +1834,7 @@
         <div class="modal-body text-center py-4">
           <div class="mb-2 fs-1">🎉</div>
           <h4 class="fw-bold mb-3 text-light">工具已成功啟動！</h4>
-          <p class="mb-2">使用自訂快捷鍵（預設 <span class="kbd-badge" style="min-width: unset; padding: 2px 10px;">`</span>）可隨時開啟
+          <p class="mb-2">使用自訂快捷鍵（目前為 <span class="kbd-badge" style="min-width: unset; padding: 2px 10px;" data-hk-mirror="hk_OpenUI">`</span>）可隨時開啟
             / 關閉本菜單。</p>
           <p class="text-secondary small mb-0">本版本已完全開源，所有功能均可免費使用。</p>
         </div>
