@@ -176,7 +176,7 @@ function syncDataFromAHK() {
                 }
             } else if (key === 'poe2Mode') {
                 var p2Val = safeValue(data[key]);
-                el.value = (p2Val === '智慧拆解台') ? '智慧回收台' : p2Val;
+                el.value = (!p2Val || p2Val === '智慧回收台' || p2Val === '智慧拆解台' || p2Val === '3合1重鑄台') ? '換界石加工' : p2Val;
             } else {
                 el.value = safeValue(data[key]);
             }
@@ -186,7 +186,7 @@ function syncDataFromAHK() {
             loadClearBagIgnoreSlots(data.clearBagIgnoreSlots);
         }
 
-        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft'];
+        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'];
         hkFields.forEach(function (id) {
             var el = document.getElementById(id);
             if (el && data[id]) {
@@ -275,6 +275,10 @@ function updateSystemStatusUI(data) {
     setElementVisible('clearBagPortalCard', !isP2, '');
     setElementVisible('navPoe2', isP2, 'flex');
     setElementVisible('hkPoe2CraftWrap', isP2, '');
+    setElementVisible('hkPoe2SalvageWrap', isP2, '');
+    setElementVisible('hkPoe2ReforgeWrap', isP2, '');
+    setElementVisible('poe2BenchInfoCard', isP2, '');
+    setElementVisible('poe2BenchAnchorCard', isP2, '');
 
     var optFastSearch = document.getElementById('optClearBagFastSearch');
     if (optFastSearch) {
@@ -364,7 +368,9 @@ var defaultHotkeys = {
     hk_Insert: '*Insert',
     hk_End: 'End',
     hk_Inspect: 'F4',
-    hk_Poe2Craft: 'F6'
+    hk_Poe2Craft: 'F6',
+    hk_Poe2Salvage: 'F5',
+    hk_Poe2Reforge: 'F8'
 };
 
 function parseAHKHotkeyToDisplay(ahkStr) {
@@ -507,7 +513,7 @@ function saveCustomHotkeys() {
 
     var hkFields = [
         'hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI',
-        'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft'
+        'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'
     ];
 
     var values = {};
@@ -523,7 +529,9 @@ function saveCustomHotkeys() {
         hk_Insert: '自動循環技能',
         hk_End: '快速申請組隊',
         hk_Inspect: '裝備數值快檢',
-        hk_Poe2Craft: 'PoE 2 工作台與做裝'
+        hk_Poe2Craft: 'PoE 2 換界石與底材做裝',
+        hk_Poe2Salvage: 'PoE 2 智慧回收台',
+        hk_Poe2Reforge: 'PoE 2 3合1重鑄台'
     };
 
     var conflictFound = false;
@@ -549,8 +557,9 @@ function saveCustomHotkeys() {
     Object.keys(keyIdsByNorm).forEach(function (k) {
         var idsForKey = keyIdsByNorm[k];
         if (idsForKey.length > 1) {
-            var isOnlyPoe1AndPoe2Craft = (idsForKey.length === 2 && idsForKey.indexOf('hk_F6') !== -1 && idsForKey.indexOf('hk_Poe2Craft') !== -1);
-            if (!isOnlyPoe1AndPoe2Craft) {
+            var poe2ExclusiveKeys = ['hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'];
+            var isOnlyPoe1AndOnePoe2Key = (idsForKey.length === 2 && idsForKey.indexOf('hk_F6') !== -1 && (poe2ExclusiveKeys.indexOf(idsForKey[0]) !== -1 || poe2ExclusiveKeys.indexOf(idsForKey[1]) !== -1));
+            if (!isOnlyPoe1AndOnePoe2Key) {
                 conflictFound = true;
                 conflictMsgs.push('「' + counts[k].join('」與「') + '」設定了重複按鍵 [' + parseAHKHotkeyToDisplay(k) + ']');
             }
@@ -565,7 +574,7 @@ function saveCustomHotkeys() {
     ahk.NeutronSaveCustomHotkeys(
         values.hk_F1, values.hk_F2, values.hk_F3,
         values.hk_Space, values.hk_Insert, values.hk_End, values.hk_F6, values.hk_OpenUI,
-        values.hk_Inspect, values.hk_Poe2Craft
+        values.hk_Inspect, values.hk_Poe2Craft, values.hk_Poe2Salvage, values.hk_Poe2Reforge
     );
     setHotkeyDirty(false);
     showSaveToast('✓ 自訂快捷鍵已套用並儲存');
@@ -1128,8 +1137,6 @@ function updatePoe2UIHints() {
     var addRegal = elRegal ? elRegal.checked : false;
     var useVaal = elVaal ? elVaal.checked : false;
 
-    var isSalvage = (mode === '智慧回收台' || mode === '智慧拆解台');
-    var isReforge = (mode === '3合1重鑄台');
     var isWaystone = (mode === '換界石加工');
     var isBaseFilter = (mode === '底材蛻變增幅篩選');
 
@@ -1143,19 +1150,12 @@ function updatePoe2UIHints() {
 
     var elHint = document.getElementById('poe2ModeHint');
     if (elHint) {
-        if (isSalvage) elHint.textContent = '💡 智慧回收台：依「清包設置」未勾選保留之背包格掃描，只回收帶洞或帶品質的普通／魔法／稀有裝備（自動跳過傳奇／換界石／寶石）。';
-        else if (isReforge) elHint.textContent = '💡 3 合 1 重鑄台：依序將「清包設置」未保留格的物品 Ctrl+點擊放入重鑄台（自動略過未鑑定／已汙染），每放滿 3 件自動點擊獻祭並於 2 秒後取回結果（未滿 3 件不獻祭）。';
-        else if (isWaystone) elHint.textContent = '💡 換界石加工：自動挑出達標 Tier 換界石，勾選點金時白／藍皆直接點金，再依白／黑名單與目標詞數補富豪／崇高（及可選瓦爾）。';
+        if (isWaystone) elHint.textContent = '💡 換界石加工：自動挑出達標 Tier 換界石，勾選點金時白／藍皆直接點金，再依白／黑名單與目標詞數補富豪／崇高（及可選瓦爾）。';
         else elHint.textContent = '💡 底材蛻變增幅篩選：白名單留空＝純流水線模式，自動將背包未保留格的白裝點蛻變、1 詞藍裝補增幅並處理整包；若有填白名單則命中目標詞即停止並音效提示。';
     }
 
     var reqMap = {};
-    if (isSalvage) {
-        reqMap[1] = '★ 必填';
-    } else if (isReforge) {
-        reqMap[5] = '★ 必填';
-        reqMap[6] = '★ 必填';
-    } else if (isWaystone) {
+    if (isWaystone) {
         if (useAlch) {
             reqMap[9] = '★ 必填';
         } else {
@@ -1174,7 +1174,7 @@ function updatePoe2UIHints() {
         reqMap[8] = '★ 必填';
     }
 
-    [1, 5, 6, 7, 8, 9, 10, 11, 12].forEach(function (i) {
+    [7, 8, 9, 10, 11, 12].forEach(function (i) {
         var row = document.getElementById('poe2Row' + i);
         var badge = document.getElementById('poe2Req' + i);
         if (row) row.className = reqMap[i] ? 'craft-row-required' : '';
@@ -1184,7 +1184,7 @@ function updatePoe2UIHints() {
 
 function startBatchCapture(type) {
     if (typeof ahk === 'undefined') return;
-    var targetIds = (type === 'craft') ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [1, 5, 6, 7, 8, 9, 10, 11, 12];
+    var targetIds = (type === 'craft') ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [7, 8, 9, 10, 11, 12];
     var prefix = (type === 'craft') ? 'craftReq' : 'poe2Req';
     var ids = [];
     targetIds.forEach(function (id) {

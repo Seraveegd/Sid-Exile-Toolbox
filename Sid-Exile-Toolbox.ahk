@@ -1,4 +1,4 @@
-#NoEnv
+﻿#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -49,6 +49,7 @@ NeutronLoadLocal(neutronInstance, fileName) {
 GroupAdd, PoEGames, Path of Exile
 GroupAdd, PoEGames, Path of Exile 2
 GroupAdd, PoEGames, ahk_class POEWindowClass
+GroupAdd, PoE2Win, Path of Exile 2
 GroupAdd, DualWins, ahk_group PoEGames
 GroupAdd, DualWins, % "ahk_id " . neutron.hWnd
 
@@ -3127,6 +3128,8 @@ NeutronGetSettings(neutron) {
 	json .= """hk_OpenUI"":""" . 快捷鍵_OpenUI . ""","
 	json .= """hk_Inspect"":""" . 快捷鍵_Inspect . ""","
 	json .= """hk_Poe2Craft"":""" . 快捷鍵_Poe2Craft . ""","
+	json .= """hk_Poe2Salvage"":""" . 快捷鍵_Poe2Salvage . ""","
+	json .= """hk_Poe2Reforge"":""" . 快捷鍵_Poe2Reforge . ""","
 	json .= """craftScope"":""" . EscapeJsonStr(洗詞範圍) . ""","
 	json .= """craftMode"":""" . EscapeJsonStr(洗詞模式) . ""","
 	json .= """craftMatchLogic"":""" . EscapeJsonStr(洗詞匹配邏輯) . ""","
@@ -3224,10 +3227,12 @@ Iniread, 快捷鍵_Insert, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Insert, *
 Iniread, 快捷鍵_End, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_End, End
 Iniread, 快捷鍵_Inspect, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Inspect, F4
 Iniread, 快捷鍵_Poe2Craft, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Craft, F6
+Iniread, 快捷鍵_Poe2Salvage, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Salvage, F5
+Iniread, 快捷鍵_Poe2Reforge, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Reforge, F8
 Return
 
 註冊動態熱鍵:
-keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft"
+keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
 Loop, parse, keysList, % ","
 {
     kName:= A_LoopField
@@ -3237,6 +3242,12 @@ Loop, parse, keysList, % ","
     {
         if (kName = "OpenUI")
             Hotkey, IfWinActive, ahk_group DualWins
+        else if (kName = "Poe2Salvage" || kName = "Poe2Reforge")
+        {
+            if (NormalizeHotkeyCompare(hkVal) != "" && NormalizeHotkeyCompare(hkVal) = NormalizeHotkeyCompare(快捷鍵_F6))
+                continue
+            Hotkey, IfWinActive, ahk_group PoE2Win
+        }
         else
             Hotkey, IfWinActive, ahk_group PoEGames
         try {
@@ -3262,7 +3273,7 @@ Hotkey, IfWinActive
 Return
 
 解開動態熱鍵:
-keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft"
+keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
 Loop, parse, keysList, % ","
 {
     kName:= A_LoopField
@@ -3271,6 +3282,8 @@ Loop, parse, keysList, % ","
     {
         if (kName = "OpenUI")
             Hotkey, IfWinActive, ahk_group DualWins
+        else if (kName = "Poe2Salvage" || kName = "Poe2Reforge")
+            Hotkey, IfWinActive, ahk_group PoE2Win
         else
             Hotkey, IfWinActive, ahk_group PoEGames
         try {
@@ -3293,7 +3306,7 @@ Loop, parse, keysList, % ","
 Hotkey, IfWinActive
 Return
 
-NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6") {
+NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6", hkPoe2Salvage := "F5", hkPoe2Reforge := "F8") {
 	global
 	gosub, 解開動態熱鍵
 	快捷鍵_F1:= hkF1
@@ -3306,8 +3319,10 @@ NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hk
 	快捷鍵_End:= hkEnd
 	快捷鍵_Inspect:= hkInspect
 	快捷鍵_Poe2Craft:= hkPoe2Craft
+	快捷鍵_Poe2Salvage:= hkPoe2Salvage
+	快捷鍵_Poe2Reforge:= hkPoe2Reforge
 
-	keysList:= "F1,F2,F3,F6,OpenUI,Space,Insert,End,Inspect,Poe2Craft"
+	keysList:= "F1,F2,F3,F6,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
 	Loop, parse, keysList, % ","
 	{
 		kName:= A_LoopField
@@ -3863,10 +3878,24 @@ HK_F6_Label:
 		ToolTip("正在停止自動洗詞...")
 		return
 	}
-	if (IsPoE2Active() && IsSameCraftAndPoe2Hotkey())
+	if (IsPoE2Active())
 	{
-		gosub, HK_Poe2Craft_Label
-		return
+		nF6 := NormalizeHotkeyCompare(快捷鍵_F6)
+		if (IsSameCraftAndPoe2Hotkey())
+		{
+			gosub, HK_Poe2Craft_Label
+			return
+		}
+		if (nF6 != "" && nF6 = NormalizeHotkeyCompare(快捷鍵_Poe2Salvage))
+		{
+			gosub, HK_Poe2Salvage_Label
+			return
+		}
+		if (nF6 != "" && nF6 = NormalizeHotkeyCompare(快捷鍵_Poe2Reforge))
+		{
+			gosub, HK_Poe2Reforge_Label
+			return
+		}
 	}
 	if !IsPoE1Active()
 	{
@@ -4787,9 +4816,9 @@ AnalyzeItemQuickSummary(itemText)
 ;[PoE 2 專屬工作台 & 換界石/底材做裝流水線]------------------------------------------------------------------------
 
 讀取PoE2設置:
-	IniRead, PoE2模式, sidtooldata.ini, PoE2_做裝設置, PoE2模式, 智慧回收台
-	if (PoE2模式 = "智慧拆解台")
-		PoE2模式 := "智慧回收台"
+	IniRead, PoE2模式, sidtooldata.ini, PoE2_做裝設置, PoE2模式, 換界石加工
+	if (PoE2模式 = "" || PoE2模式 = "ERROR" || PoE2模式 = "智慧回收台" || PoE2模式 = "智慧拆解台" || PoE2模式 = "3合1重鑄台")
+		PoE2模式 := "換界石加工"
 	IniRead, PoE2最小Tier, sidtooldata.ini, PoE2_做裝設置, PoE2最小Tier, 1
 	IniRead, PoE2使用點金, sidtooldata.ini, PoE2_做裝設置, PoE2使用點金, 0
 	IniRead, PoE2補富豪崇高, sidtooldata.ini, PoE2_做裝設置, PoE2補富豪崇高, 0
@@ -4899,9 +4928,36 @@ HK_Poe2Craft_Label:
 		gosub, HK_F6_Label
 		return
 	}
+	ExecutePoe2BenchTask(PoE2模式)
+return
+
+HK_Poe2Salvage_Label:
+	if (autoCraftActive)
+	{
+		autoCraftStopRequested := true
+		ToolTip("正在停止 PoE 2 智慧回收台...")
+		return
+	}
+	ExecutePoe2BenchTask("智慧回收台")
+return
+
+HK_Poe2Reforge_Label:
+	if (autoCraftActive)
+	{
+		autoCraftStopRequested := true
+		ToolTip("正在停止 PoE 2 3合1重鑄台...")
+		return
+	}
+	ExecutePoe2BenchTask("3合1重鑄台")
+return
+
+ExecutePoe2BenchTask(taskMode)
+{
+	global autoCraftActive, autoCraftStopRequested, craftStats
+	global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y
 	if (!IsPoE2Active())
 	{
-		ToolTip("⚠️ PoE 2 工作台／做裝功能僅支援在 Path of Exile 2 視窗內執行！")
+		ToolTip("⚠️ 此 PoE 2 功能僅支援在 Path of Exile 2 視窗內執行！")
 		return
 	}
 	if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
@@ -4909,31 +4965,27 @@ HK_Poe2Craft_Label:
 		ToolTip("⚠️ 請先至 PoE 2「座標與顏色定位設置」完成背包首末格定位！")
 		return
 	}
-	gosub, 執行PoE2自動作業
-return
-
-執行PoE2自動作業:
-	global craftStats := {}
+	craftStats := {}
 	autoCraftActive := true
 	autoCraftStopRequested := false
 	UpdateStatusHud()
 	ClipSaved := ClipboardAll
 
-	if (PoE2模式 = "智慧回收台" || PoE2模式 = "智慧拆解台")
+	if (taskMode = "智慧回收台" || taskMode = "智慧拆解台")
 		RunPoe2SalvageBench()
-	else if (PoE2模式 = "3合1重鑄台")
+	else if (taskMode = "3合1重鑄台")
 		RunPoe2ReforgeBench()
-	else if (PoE2模式 = "換界石加工")
-		RunPoe2WaystoneCraft()
-	else if (PoE2模式 = "底材蛻變增幅篩選")
+	else if (taskMode = "底材蛻變增幅篩選")
 		RunPoe2BaseFilterCraft()
+	else
+		RunPoe2WaystoneCraft()
 
 	Clipboard := ClipSaved
 	ClipSaved := ""
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
-return
+}
 
 RunPoe2SalvageBench()
 {

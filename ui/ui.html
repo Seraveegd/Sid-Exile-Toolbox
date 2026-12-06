@@ -73,7 +73,7 @@
           <span class="icon">🔮</span> 自動洗詞 <span class="sidebar-badge-exclusive" id="navTagCraft">僅 PoE 1</span>
         </div>
         <div class="menu-item" id="navPoe2" onclick="showSection('poe2bench')">
-          <span class="icon">🔧</span> 工作台 &amp; 做裝 <span class="sidebar-badge-exclusive" id="navTagPoe2">僅 PoE 2</span>
+          <span class="icon">🔧</span> 換界石 &amp; 做裝 <span class="sidebar-badge-exclusive" id="navTagPoe2">僅 PoE 2</span>
         </div>
         <div class="menu-item" onclick="showSection('links')">
           <span class="icon">🌐</span> 外部連結與網站
@@ -165,8 +165,18 @@
                   placeholder="點擊按下新按鍵">
               </div>
               <div class="col-md-6" id="hkPoe2CraftWrap">
-                <label class="form-label mb-1 small text-secondary">啟動 / 停止 PoE 2 工作台與做裝</label>
+                <label class="form-label mb-1 small text-secondary">啟動 / 停止 PoE 2 換界石與底材做裝</label>
                 <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Poe2Craft"
+                  placeholder="點擊按下新按鍵">
+              </div>
+              <div class="col-md-6" id="hkPoe2SalvageWrap">
+                <label class="form-label mb-1 small text-secondary">啟動 / 停止 PoE 2 智慧回收台</label>
+                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Poe2Salvage"
+                  placeholder="點擊按下新按鍵">
+              </div>
+              <div class="col-md-6" id="hkPoe2ReforgeWrap">
+                <label class="form-label mb-1 small text-secondary">啟動 / 停止 PoE 2 3合1重鑄台</label>
+                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Poe2Reforge"
                   placeholder="點擊按下新按鍵">
               </div>
               <!-- 系統固定按鍵 (保持不能自訂) -->
@@ -282,6 +292,47 @@
             <div class="mt-2 text-muted small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
                 class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位設置」</a> 抓取【交換寶石1】與【交換寶石2】座標。
+            </div>
+          </div>
+        </div>
+
+        <!-- PoE 2 智慧回收台 & 3合1重鑄台快捷鍵說明 -->
+        <div id="poe2BenchInfoCard" class="card mb-3 shadow-sm border-info-subtle">
+          <div class="card-body py-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="card-title text-info mb-0">🔧 PoE 2 智慧回收台 ＆ 3合1重鑄台快捷鍵</h6>
+              <span class="badge bg-info text-dark px-2 py-1">僅限 Path of Exile 2</span>
+            </div>
+            <div class="alert alert-info py-2 px-3 small mb-3" role="alert">
+              💡 <strong>重要提醒：</strong>此兩項功能<strong>僅在 Path of Exile 2 視窗內生效</strong>，在 PoE 1 視窗下完全不攔截 F5 / F8。執行時會依「清包設置」未保留格自動作業，<strong>再按一次熱鍵或按 Esc 可隨時停止</strong>。
+            </div>
+            <div class="row g-2 small">
+              <div class="col-md-6">
+                <div class="p-2 border border-secondary-subtle rounded bg-dark-subtle h-100">
+                  <div class="d-flex align-items-center mb-1">
+                    <span class="badge bg-primary text-white fs-6 me-2">F5</span>
+                    <strong class="text-light">智慧回收台</strong>
+                  </div>
+                  <div class="text-secondary">
+                    開啟回收台與背包後按下熱鍵（預設 <span class="badge bg-primary text-white px-2 py-1">F5</span>），自動掃描未保留格並只回收帶洞／帶品質裝備（自動跳過傳奇／換界石／寶石）。
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-2 border border-secondary-subtle rounded bg-dark-subtle h-100">
+                  <div class="d-flex align-items-center mb-1">
+                    <span class="badge bg-primary text-white fs-6 me-2">F8</span>
+                    <strong class="text-light">3 合 1 重鑄台</strong>
+                  </div>
+                  <div class="text-secondary">
+                    開啟重鑄台與背包後按下熱鍵（預設 <span class="badge bg-primary text-white px-2 py-1">F8</span>），依序將已鑑定且未汙染物品 Ctrl+點擊放入（滿 3 件自動獻祭並於 2 秒後取回結果）。
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-2 text-muted small">
+              💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
+                class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位設置」</a> 抓取【回收按鈕】、【獻祭按鈕】與【重鑄結果格】座標。
             </div>
           </div>
         </div>
@@ -489,6 +540,63 @@
                     <td><span class="text-muted">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('gemSwap', 2)">📍 抓取</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PoE 2 回收台 & 重鑄台座標定位 -->
+        <div id="poe2BenchAnchorCard" class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <h6 class="card-title text-light mb-0">🔧 PoE 2 回收台 ＆ 重鑄台座標定位</h6>
+                <span class="badge bg-info text-dark px-2 py-1">僅限 Path of Exile 2</span>
+              </div>
+              <button type="button" class="btn btn-outline-info btn-sm" onclick="ahk.StartBatchAnchorCapture('poe2Bench', '1,5,6')">⚡
+                連續抓取全部</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
+                <thead>
+                  <tr class="text-secondary">
+                    <th style="width: 50px;">代號</th>
+                    <th>說明</th>
+                    <th style="width: 80px;">X 座標</th>
+                    <th style="width: 80px;">Y 座標</th>
+                    <th style="width: 140px;">顏色色碼 / 預覽</th>
+                    <th style="width: 125px;" class="text-center">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="badge bg-secondary">1</span></td>
+                    <td>回收台【回收按鈕】中心點 <span class="text-muted">(F5 智慧回收台用)</span></td>
+                    <td><code id="poe2b1_x" class="text-info">未設定</code></td>
+                    <td><code id="poe2b1_y" class="text-info">未設定</code></td>
+                    <td><span class="text-muted">-</span></td>
+                    <td class="text-center"><button type="button" class="btn btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge bg-secondary">5</span></td>
+                    <td>重鑄台【獻祭按鈕】中心點 <span class="text-muted">(F8 3合1重鑄台用)</span></td>
+                    <td><code id="poe2b5_x" class="text-info">未設定</code></td>
+                    <td><code id="poe2b5_y" class="text-info">未設定</code></td>
+                    <td><span class="text-muted">-</span></td>
+                    <td class="text-center"><button type="button" class="btn btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button></td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge bg-secondary">6</span></td>
+                    <td>重鑄台【結果格】中心點 <span class="text-muted">(F8 3合1重鑄台用)</span></td>
+                    <td><code id="poe2b6_x" class="text-info">未設定</code></td>
+                    <td><code id="poe2b6_y" class="text-info">未設定</code></td>
+                    <td><span class="text-muted">-</span></td>
+                    <td class="text-center"><button type="button" class="btn btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button></td>
                   </tr>
                 </tbody>
               </table>
@@ -1517,12 +1625,12 @@
         </div>
       </div>
 
-      <!-- Panel 10b: PoE 2 工作台 & 做裝 -->
+      <!-- Panel 10b: PoE 2 換界石 & 底材做裝 -->
       <div id="poe2bench" class="panel">
         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary-subtle">
           <div>
-            <div class="panel-title mb-1">🔧 PoE 2 工作台 ＆ 做裝自動化 (僅限 PoE 2)</div>
-            <div class="panel-subtitle">支援回收台（僅回收帶洞／品質裝）、3合1重鑄台、換界石加工與白/藍底材篩選；按熱鍵（預設 F6）啟動，Esc 隨時停止。</div>
+            <div class="panel-title mb-1">🔧 PoE 2 換界石 ＆ 底材做裝自動化 (僅限 PoE 2)</div>
+            <div class="panel-subtitle">支援換界石加工與白/藍底材篩選；按熱鍵（預設 F6）啟動，Esc 隨時停止。（智慧回收台為 F5、3合1重鑄台為 F8，請至「功能介紹／座標定位」設定）</div>
           </div>
           <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
             style="font-size: 14px;">● 即時自動儲存</span>
@@ -1531,7 +1639,7 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">1. 工作台與通貨座標定位 (點擊抓取後回遊戲按 F7)</h6>
+              <h6 class="card-title text-light mb-0">1. 做裝通貨座標定位 (點擊抓取後回遊戲按 F7)</h6>
               <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('poe2Bench')">⚡
                 連續抓取必填座標</button>
             </div>
@@ -1546,27 +1654,6 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr id="poe2Row1">
-                    <td>回收台【回收按鈕】<span class="badge-required" id="poe2Req1"></span></td>
-                    <td id="poe2b1_x" class="text-info">未設定</td>
-                    <td id="poe2b1_y" class="text-info">未設定</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button></td>
-                  </tr>
-                  <tr id="poe2Row5">
-                    <td>重鑄台【獻祭按鈕】<span class="badge-required" id="poe2Req5"></span></td>
-                    <td id="poe2b5_x" class="text-info">未設定</td>
-                    <td id="poe2b5_y" class="text-info">未設定</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button></td>
-                  </tr>
-                  <tr id="poe2Row6">
-                    <td>重鑄台【結果格】<span class="badge-required" id="poe2Req6"></span></td>
-                    <td id="poe2b6_x" class="text-info">未設定</td>
-                    <td id="poe2b6_y" class="text-info">未設定</td>
-                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
-                        onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button></td>
-                  </tr>
                   <tr id="poe2Row7">
                     <td>蛻變石 (Orb of Transmutation)<span class="badge-required" id="poe2Req7"></span></td>
                     <td id="poe2b7_x" class="text-info">未設定</td>
@@ -1622,8 +1709,6 @@
               <div class="craft-col">
                 <label for="poe2Mode" class="form-label">執行模式</label>
                 <select id="poe2Mode" class="form-select" onchange="onPoe2OptionChange()">
-                  <option value="智慧回收台">智慧回收台 (自動篩帶洞/品質裝)</option>
-                  <option value="3合1重鑄台">3 合 1 重鑄台 (滿 3 件自動獻祭)</option>
                   <option value="換界石加工">換界石批次加工流水線</option>
                   <option value="底材蛻變增幅篩選">白/藍底材蛻變+增幅流水線 (可選白名單篩選)</option>
                 </select>
