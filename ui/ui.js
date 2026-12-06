@@ -1121,7 +1121,7 @@ function updatePoe2UIHints() {
     var elHint = document.getElementById('poe2ModeHint');
     if (elHint) {
         if (isSalvage) elHint.textContent = '💡 智慧回收台：依「清包設置」未勾選保留之背包格掃描，只回收帶洞或帶品質的普通／魔法／稀有裝備（自動跳過傳奇／換界石／寶石）。';
-        else if (isReforge) elHint.textContent = '💡 3 合 1 重鑄台：依序將「清包設置」未保留格的物品 Ctrl+點擊放入重鑄台，每放滿 3 件自動點擊獻祭並取回結果（不限 Tier 與底材；未滿 3 件不獻祭）。';
+        else if (isReforge) elHint.textContent = '💡 3 合 1 重鑄台：依序將「清包設置」未保留格的物品 Ctrl+點擊放入重鑄台（自動略過未鑑定／已汙染），每放滿 3 件自動點擊獻祭並於 2 秒後取回結果（未滿 3 件不獻祭）。';
         else if (isWaystone) elHint.textContent = '💡 換界石加工：自動挑出達標 Tier 換界石，勾選點金時白／藍皆直接點金，再依白／黑名單與目標詞數補富豪／崇高（及可選瓦爾）。';
         else elHint.textContent = '💡 底材蛻變增幅篩選：白名單留空＝純流水線模式，自動將背包未保留格的白裝點蛻變、1 詞藍裝補增幅並處理整包；若有填白名單則命中目標詞即停止並音效提示。';
     }

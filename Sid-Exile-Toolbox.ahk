@@ -4997,6 +4997,7 @@ RunPoe2ReforgeBench()
 	}
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
 	scannedItems := 0
+	skippedBad := 0
 	batchCount := 0
 	merged := 0
 
@@ -5020,6 +5021,12 @@ RunPoe2ReforgeBench()
 			itemText := CopyPoe2SlotQuick(slotX, slotY, false)
 			if (itemText = "")
 				continue
+			info := ParsePoEItemInfo(itemText)
+			if (info.isCorrupted || info.isUnidentified)
+			{
+				skippedBad++
+				continue
+			}
 			scannedItems++
 			CtrlClickAt(slotX, slotY, 85)
 			if (CopyPoe2SlotQuick(slotX, slotY, false) != "")
@@ -5054,7 +5061,15 @@ RunPoe2ReforgeBench()
 				Click, Down
 				Sleep, 40
 				Click, Up
-				Sleep, % (delayMs + 160)
+				Loop, 20
+				{
+					if (IsPoe2CraftStopped())
+					{
+						ToolTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
+						return
+					}
+					Sleep, 100
+				}
 				CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 100)
 				merged++
 				craftStats["重鑄合成"] := merged
@@ -5063,20 +5078,21 @@ RunPoe2ReforgeBench()
 		}
 	}
 
-	if (scannedItems = 0)
+	if (scannedItems = 0 && skippedBad = 0)
 	{
 		ToolTip("⚠️ 未讀取到任何背包物品，請確認重鑄台與背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
 		return
 	}
+	skipNote := (skippedBad > 0) ? ("（已略過未鑑定／已汙染 " . skippedBad . " 件）") : ""
 	if (merged > 0)
 	{
 		SoundBeep, 750, 200
 		remNote := (batchCount > 0) ? ("（重鑄台尚餘 " . batchCount . " 件未滿 3 件）") : ""
-		ToolTip("🎉 PoE 2 重鑄台 3 合 1 完成！共獻祭 " . merged . " 次。" . remNote, 8000)
+		ToolTip("🎉 PoE 2 重鑄台 3 合 1 完成！共獻祭 " . merged . " 次。" . remNote . skipNote, 8000)
 	}
 	else
 	{
-		ToolTip("ℹ️ 已放入 " . batchCount . " 件物品至重鑄台，未滿 3 件因此不點擊獻祭。", 8000)
+		ToolTip("ℹ️ 已放入 " . batchCount . " 件物品至重鑄台，未滿 3 件因此不點擊獻祭。" . skipNote, 8000)
 	}
 }
 
