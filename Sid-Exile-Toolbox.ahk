@@ -265,14 +265,26 @@ SwitchActiveGameProfile(targetProfile, showTip := true) {
 	DialogValidOffsets := {1: "", 2: ""}
 
 	activeGameProfile := targetProfile
+	lastUISection := SanitizeSectionForProfile(lastUISection, activeGameProfile)
 	gosub, LoadActiveProfileSettings
 	gosub, 註冊動態連段熱鍵
 	UpdateStatusHud()
 	try {
 		neutron.wnd.syncDataFromAHK()
+		neutron.wnd.showSection(lastUISection)
 	}
 	if (showTip)
 		ToolTip("🔄 已切換至 【" . ((targetProfile = "PoE2") ? "PoE 2" : "PoE 1") . "】 專屬設定")
+}
+
+SanitizeSectionForProfile(sec, prof) {
+	if (sec = "")
+		return "intro"
+	if (prof = "PoE2" && (sec = "craft" || sec = "stash" || sec = "mine"))
+		return "intro"
+	if (prof = "PoE1" && sec = "poe2bench")
+		return "intro"
+	return sec
 }
 
 CheckGameProfileTimer:
@@ -297,9 +309,10 @@ return
 return
 
 OpenUISection(section) {
-	global neutron, lastUISection
+	global neutron, lastUISection, activeGameProfile
 	if (section != "")
 		lastUISection := section
+	lastUISection := SanitizeSectionForProfile(lastUISection, activeGameProfile)
 	SetTimer, 自動關閉起始視窗, Off
 	try {
 		neutron.wnd.hideStartupModal()
@@ -668,7 +681,7 @@ NeutronCancelStartupAutoHide(neutron) {
 			if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
 				gosub, 技能連段
 		}
-		if (地雷模式 = "開啟")
+		if (地雷模式 = "開啟" && activeGameProfile = "PoE1" && IsPoE1Active())
 		{
 			cfgMineKey := NormalizeSkillKeyName(地雷按鍵)
 			cfgSmokeKey := NormalizeSkillKeyName(煙霧地雷)
@@ -912,7 +925,7 @@ NeutronCancelStartupAutoHide(neutron) {
 		candidates := []
 		if (技能連段功能 = "開啟")
 			candidates.Push(NormalizeSkillKeyName(技1))
-		if (地雷模式 = "開啟")
+		if (地雷模式 = "開啟" && activeGameProfile = "PoE1")
 		{
 			candidates.Push(NormalizeSkillKeyName(地雷按鍵))
 			candidates.Push(NormalizeSkillKeyName(煙霧地雷))
@@ -1003,6 +1016,8 @@ NeutronCancelStartupAutoHide(neutron) {
 	return
 
 	快搜倉庫頁:
+		if (activeGameProfile != "PoE1" || !IsPoE1Active())
+			return
 		clipboard =
 		倉庫匹配狀態 = 倉庫匹配中
 		Send, ^c
@@ -1938,7 +1953,7 @@ Critical
 		msgbox,16,錯誤,尚未設定 [背包左上角第一格中心點] 與 [背包右下角最末格中心點]，請點擊右下角系統匣圖示開啟設定選單進行定位點抓取。
 		return
 	}
-	if (清包模式 != "變更顏色定位" && (補充傳送卷軸 = 1 || 補充傳送卷軸 = "1" || 補充傳送卷軸 = "true"))
+	if (activeGameProfile = "PoE1" && 清包模式 != "變更顏色定位" && (補充傳送卷軸 = 1 || 補充傳送卷軸 = "1" || 補充傳送卷軸 = "true"))
 	{
 		if (!RefillPortalScroll())
 			return
@@ -1962,7 +1977,7 @@ Critical
 		gosub,快速掃描並存倉
 		}
 	}
-	if (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁")
+	if (activeGameProfile = "PoE1" && (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁"))
 	{
 		if (背包初始顏色1 = "error" and 背包初始顏色2 = "error")
 		{
@@ -1993,7 +2008,7 @@ HK_WinF3_ModeLabel:
 		清包模式:= "自動式"
 	else if (清包模式 = "自動式")
 		清包模式:= "掃描式"
-	else if (清包模式 = "掃描式")
+	else if (清包模式 = "掃描式" && activeGameProfile = "PoE1")
 		清包模式:= "掃描快搜"
 	else
 		清包模式:= "按壓式"
@@ -2218,7 +2233,7 @@ global 存倉掃描顏色Array:= []
 				continue
 			if (!IsColorWithinTolerance(pcol2, 背包初始顏色%迴圈狀態%, 12))
 			{
-				if (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁")
+				if (activeGameProfile = "PoE1" && (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁"))
 				{
 				Gosub,返回首頁
 				Mousemove, % PosX, % PosY,0
@@ -3210,7 +3225,7 @@ Iniread, 快捷鍵_Space, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Space, ~*s
 Iniread, 快捷鍵_Insert, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Insert, *Insert
 Iniread, 快捷鍵_End, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_End, End
 Iniread, 快捷鍵_Inspect, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Inspect, F4
-Iniread, 快捷鍵_Poe2Craft, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Craft, F8
+Iniread, 快捷鍵_Poe2Craft, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Craft, F6
 Return
 
 註冊動態熱鍵:
@@ -3280,7 +3295,7 @@ Loop, parse, keysList, % ","
 Hotkey, IfWinActive
 Return
 
-NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F8") {
+NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6") {
 	global
 	gosub, 解開動態熱鍵
 	快捷鍵_F1:= hkF1

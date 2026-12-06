@@ -245,13 +245,13 @@ function syncDataFromAHK() {
     }
 }
 
-function toggleOtherProfileNav(id, isOther) {
+var poe1OnlySections = ['craft', 'stash', 'mine'];
+var poe2OnlySections = ['poe2bench'];
+
+function setElementVisible(id, visible, displayVal) {
     var el = document.getElementById(id);
     if (!el) return;
-    el.className = el.className.replace(/\bis-other-profile\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-    if (isOther) {
-        el.className += ' is-other-profile';
-    }
+    el.style.display = visible ? (displayVal || '') : 'none';
 }
 
 function updateSystemStatusUI(data) {
@@ -262,8 +262,28 @@ function updateSystemStatusUI(data) {
         btnP1.className = isP2 ? 'btn btn-outline-secondary' : 'btn btn-primary';
         btnP2.className = isP2 ? 'btn btn-primary' : 'btn btn-outline-secondary';
     }
-    toggleOtherProfileNav('navCraft', isP2);
-    toggleOtherProfileNav('navPoe2', !isP2);
+
+    // 互斥隱藏 PoE 1 / PoE 2 專屬分頁、卡片與快捷鍵
+    setElementVisible('navCraft', !isP2, 'flex');
+    setElementVisible('navStash', !isP2, 'flex');
+    setElementVisible('navMine', !isP2, 'flex');
+    setElementVisible('hkF6Wrap', !isP2, '');
+    setElementVisible('tujenInfoCard', !isP2, '');
+    setElementVisible('tujenAnchorCard', !isP2, '');
+    setElementVisible('clearBagPortalCard', !isP2, '');
+    setElementVisible('navPoe2', isP2, 'flex');
+    setElementVisible('hkPoe2CraftWrap', isP2, '');
+
+    var optFastSearch = document.getElementById('optClearBagFastSearch');
+    if (optFastSearch) {
+        optFastSearch.disabled = isP2;
+        optFastSearch.style.display = isP2 ? 'none' : '';
+    }
+
+    if ((isP2 && poe1OnlySections.indexOf(currentUISection) !== -1) || (!isP2 && poe2OnlySections.indexOf(currentUISection) !== -1)) {
+        showSection('intro');
+    }
+
     var modeBadge = document.getElementById('statusModeBadge');
     var adminBadge = document.getElementById('statusAdminBadge');
     var btnAdmin = document.getElementById('btnRestartAdmin');
@@ -296,7 +316,8 @@ function updateSystemStatusUI(data) {
         var flaskTxt = '喝水: ' + (safeValue(data.flaskMode) || '無');
         var bagTxt = '清包: ' + (safeValue(data.clearBagMode) || '未設定');
         var wasdTxt = (data.wasdMode === '1' || data.wasdMode === 1 || data.wasdMode === 'true') ? 'WASD保護: 開' : 'WASD保護: 關';
-        summaryEl.textContent = [comboTxt, loopTxt, mineTxt, flaskTxt, bagTxt, wasdTxt].join(' ｜ ');
+        var parts = isP2 ? [comboTxt, loopTxt, flaskTxt, bagTxt, wasdTxt] : [comboTxt, loopTxt, mineTxt, flaskTxt, bagTxt, wasdTxt];
+        summaryEl.textContent = parts.join(' ｜ ');
     }
 }
 
@@ -341,7 +362,7 @@ var defaultHotkeys = {
     hk_Insert: '*Insert',
     hk_End: 'End',
     hk_Inspect: 'F4',
-    hk_Poe2Craft: 'F8'
+    hk_Poe2Craft: 'F6'
 };
 
 function parseAHKHotkeyToDisplay(ahkStr) {

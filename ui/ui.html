@@ -34,8 +34,10 @@
       <div class="sidebar-header">菜單設置區</div>
       <div class="px-2 py-2 border-bottom border-secondary-subtle">
         <div class="btn-group btn-group-sm w-100" role="group" aria-label="遊戲設定檔切換">
-          <button type="button" id="btnProfPoE1" class="btn btn-primary" onclick="switchGameProfile('PoE1')">PoE 1 設定</button>
-          <button type="button" id="btnProfPoE2" class="btn btn-outline-secondary" onclick="switchGameProfile('PoE2')">PoE 2 設定</button>
+          <button type="button" id="btnProfPoE1" class="btn btn-primary" onclick="switchGameProfile('PoE1')">PoE 1
+            設定</button>
+          <button type="button" id="btnProfPoE2" class="btn btn-outline-secondary"
+            onclick="switchGameProfile('PoE2')">PoE 2 設定</button>
         </div>
       </div>
       <div class="sidebar-menu">
@@ -58,14 +60,14 @@
         <div class="menu-item" onclick="showSection('loop')">
           <span class="icon">🔄</span> 循環技能設置
         </div>
-        <div class="menu-item" onclick="showSection('stash')">
-          <span class="icon">📦</span> 快搜倉庫設置
+        <div class="menu-item" id="navStash" onclick="showSection('stash')">
+          <span class="icon">📦</span> 快搜倉庫設置 <span class="sidebar-badge-exclusive">僅 PoE 1</span>
         </div>
         <div class="menu-item" onclick="showSection('clicker')">
           <span class="icon">🖱️</span> 滑鼠連點設置
         </div>
-        <div class="menu-item" onclick="showSection('mine')">
-          <span class="icon">💣</span> 自動引爆地雷
+        <div class="menu-item" id="navMine" onclick="showSection('mine')">
+          <span class="icon">💣</span> 自動引爆地雷 <span class="sidebar-badge-exclusive">僅 PoE 1</span>
         </div>
         <div class="menu-item" id="navCraft" onclick="showSection('craft')">
           <span class="icon">🔮</span> 自動洗詞 <span class="sidebar-badge-exclusive" id="navTagCraft">僅 PoE 1</span>
@@ -101,8 +103,10 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
               <div class="d-flex flex-wrap align-items-center gap-2 small">
                 <span class="text-secondary fw-bold">系統狀態：</span>
-                <span id="statusModeBadge" class="badge bg-success-subtle text-success border border-success-subtle">🟢 遊戲模式</span>
-                <span id="statusAdminBadge" class="badge bg-success-subtle text-success border border-success-subtle">🛡️ 權限正常</span>
+                <span id="statusModeBadge" class="badge bg-success-subtle text-success border border-success-subtle">🟢
+                  遊戲模式</span>
+                <span id="statusAdminBadge"
+                  class="badge bg-success-subtle text-success border border-success-subtle">🛡️ 權限正常</span>
               </div>
               <button type="button" id="btnRestartAdmin" class="btn btn-danger btn-sm py-0 px-2" style="display: none;"
                 onclick="restartAsAdmin()">🛡️ 以管理員重啟</button>
@@ -151,17 +155,19 @@
                 <label class="form-label mb-1 small text-secondary">快速申請組隊</label>
                 <input type="text" class="form-control form-control-sm hotkey-input" id="hk_End" placeholder="點擊按下新按鍵">
               </div>
-              <div class="col-md-6">
+              <div class="col-md-6" id="hkF6Wrap">
                 <label class="form-label mb-1 small text-secondary">啟動 / 停止自動洗詞 (PoE 1)</label>
                 <input type="text" class="form-control form-control-sm hotkey-input" id="hk_F6" placeholder="點擊按下新按鍵">
               </div>
               <div class="col-md-6">
-                <label class="form-label mb-1 small text-secondary">一鍵裝備數值 / DPS 快檢 (PoE 1 &amp; 2)</label>
-                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Inspect" placeholder="點擊按下新按鍵">
+                <label class="form-label mb-1 small text-secondary">一鍵裝備數值 / DPS 快檢</label>
+                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Inspect"
+                  placeholder="點擊按下新按鍵">
               </div>
-              <div class="col-md-6">
+              <div class="col-md-6" id="hkPoe2CraftWrap">
                 <label class="form-label mb-1 small text-secondary">啟動 / 停止 PoE 2 工作台與做裝</label>
-                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Poe2Craft" placeholder="點擊按下新按鍵">
+                <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Poe2Craft"
+                  placeholder="點擊按下新按鍵">
               </div>
               <!-- 系統固定按鍵 (保持不能自訂) -->
               <div class="col-md-4">
@@ -194,7 +200,7 @@
         </div>
 
         <!-- 探險討價還價 (Tujen Haggle) 快捷鍵說明 -->
-        <div class="card mb-3 shadow-sm border-warning-subtle">
+        <div id="tujenInfoCard" class="card mb-3 shadow-sm border-warning-subtle">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-warning mb-0">🪙 探險討價還價 (圖貞 Haggle) 快捷鍵</h6>
@@ -406,7 +412,7 @@
         </div>
 
         <!-- 探險討價還價按鈕座標定位 -->
-        <div class="card mb-3 shadow-sm">
+        <div id="tujenAnchorCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">探險討價還價座標定位</h6>
@@ -495,7 +501,9 @@
       <!-- Panel: 清包設置 -->
       <div id="clearbag" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">清包設置 <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
+          <div class="panel-title mb-1">清包設置 <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
           <div class="panel-subtitle">設定按下清包熱鍵 (預設 F3) 時的動作模式與保留格子，所有變更均即時自動儲存。</div>
         </div>
         <div class="card mb-3 shadow-sm">
@@ -508,26 +516,29 @@
                   <option value="按壓式">按壓式清包</option>
                   <option value="自動式">自動式清包</option>
                   <option value="掃描式">掃描式清包</option>
-                  <option value="掃描快搜">掃描快搜清包</option>
+                  <option value="掃描快搜" id="optClearBagFastSearch">掃描快搜清包</option>
                 </select>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="card mb-3 shadow-sm">
+        <div id="clearBagPortalCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-2">補充傳送卷軸設置</h6>
             <label class="custom-check-row mb-2" for="clearBagRefillPortal">
               <input type="checkbox" id="clearBagRefillPortal" onchange="saveClearBagConfig(true)">
               <span>清倉前自動補充傳送卷軸（請先手動切換至通貨頁，建議於保留格預留捲軸疊或空位以免滿包無法放入；按 F3 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
             </label>
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
+            <div
+              class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
               <div class="small">
                 <span class="text-light fw-bold">📜 傳送卷軸座標：</span>
-                <span class="text-secondary">X: <code id="portalScroll1_x" class="text-info">未設定</code> / Y: <code id="portalScroll1_y" class="text-info">未設定</code></span>
+                <span class="text-secondary">X: <code id="portalScroll1_x" class="text-info">未設定</code> / Y: <code
+                    id="portalScroll1_y" class="text-info">未設定</code></span>
               </div>
-              <button type="button" class="btn btn-outline-warning btn-sm" onclick="captureAnchorPoint('portalScroll', 1)">🎯 抓取座標</button>
+              <button type="button" class="btn btn-outline-warning btn-sm"
+                onclick="captureAnchorPoint('portalScroll', 1)">🎯 抓取座標</button>
             </div>
             <div class="text-secondary small mt-2">
               💡 提示：請在下方 60 格矩陣中<strong class="text-warning">勾選保留</strong>放置傳送卷軸的格子，避免剛拿進背包的卷軸在清倉時又被丟回倉庫。
@@ -886,7 +897,9 @@
       <!-- Panel 3: 藥劑觸發設置 -->
       <div id="flask" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">藥劑觸發設置 <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
+          <div class="panel-title mb-1">藥劑觸發設置 <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
           <div class="panel-subtitle">設定藥劑觸發模式、防呆鎖定及使用技能時自動喝水（所有變更均即時自動儲存）。</div>
         </div>
 
@@ -964,8 +977,11 @@
       <!-- Panel 5: 技能連段設置 -->
       <div id="combo" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">技能連段設置 <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
-          <div class="panel-subtitle">設定按壓技能時自動依序發放的連線招式；支援 Q/W/E/R/T、其他字母鍵與 RButton / MButton / XButton1 / XButton2 / Space，填入 Off 即停用該段（所有變更均即時自動儲存）。</div>
+          <div class="panel-title mb-1">技能連段設置 <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
+          <div class="panel-subtitle">設定按壓技能時自動依序發放的連線招式；支援 Q/W/E/R/T、其他字母鍵與 RButton / MButton / XButton1 / XButton2 /
+            Space，填入 Off 即停用該段（所有變更均即時自動儲存）。</div>
         </div>
 
         <div class="card mb-3 shadow-sm">
@@ -1018,14 +1034,17 @@
       <!-- Panel 6: 循環技能設置 -->
       <div id="loop" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">循環技能設置 (Insert 開關) <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
+          <div class="panel-title mb-1">循環技能設置 (Insert 開關) <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
           <div class="panel-subtitle">定時自動施放輔助技能或BUFF（所有變更均即時自動儲存）。</div>
         </div>
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-2">
             <label class="custom-check-row mb-0" for="hideoutAutoPause">
-              <input type="checkbox" id="hideoutAutoPause" data-custom-autosave="1" onchange="saveHideoutAutoPauseConfig()">
+              <input type="checkbox" id="hideoutAutoPause" data-custom-autosave="1"
+                onchange="saveHideoutAutoPauseConfig()">
               <span>🏕️ 進入藏身處時自動暫停循環技能與讀秒喝水（取消勾選則可在藏身處照常測試／使用，進戰鬥地圖自動恢復）</span>
             </label>
           </div>
@@ -1060,7 +1079,9 @@
       <!-- Panel 7: 快搜倉庫設置 -->
       <div id="stash" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">快搜倉庫設置 <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
+          <div class="panel-title mb-1">快搜倉庫設置 <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
           <div class="panel-subtitle">倉庫快速搜尋與頁面自動翻頁功能（所有變更均即時自動儲存）。</div>
         </div>
 
@@ -1170,7 +1191,9 @@
       <!-- Panel 8: 滑鼠連點設置 -->
       <div id="clicker" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">滑鼠連點設置 <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
+          <div class="panel-title mb-1">滑鼠連點設置 <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
           <div class="panel-subtitle">自動連續點擊滑鼠左鍵（左鍵組合模式需長按超過 0.1 秒啟動；所有變更均即時自動儲存）。</div>
         </div>
 
@@ -1197,7 +1220,9 @@
       <!-- Panel 9: 自動引爆地雷 -->
       <div id="mine" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">自動引爆地雷設置 <span class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">● 即時自動儲存</span></div>
+          <div class="panel-title mb-1">自動引爆地雷設置 <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
           <div class="panel-subtitle">地雷流派自動引爆與地雷杖輔助（所有變更均即時自動儲存）。</div>
         </div>
 
@@ -1254,7 +1279,8 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">1. 通貨頁與目標座標定位 (點擊抓取後按 F7)</h6>
-              <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('craft')">⚡ 連續抓取必填座標</button>
+              <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('craft')">⚡
+                連續抓取必填座標</button>
             </div>
             <div id="craftBatchHint" class="alert alert-info py-2 px-3 mb-3" style="display: none; font-size: 16px;">
               ℹ️ <strong>目前為批次洗背包地圖模式：</strong>將自動掃描「清包設置」中未勾選保留的 5×12 背包格子（自動跳過空格、非地圖與已汙染/二次汙染地圖），第 1 列「目標格」免設定。
@@ -1379,7 +1405,8 @@
               </div>
             </div>
 
-            <div id="craftSocketOptions" class="p-2 mb-3 rounded border border-info-subtle bg-dark bg-opacity-25" style="display: none;">
+            <div id="craftSocketOptions" class="p-2 mb-3 rounded border border-info-subtle bg-dark bg-opacity-25"
+              style="display: none;">
               <div id="craftSocketsGroup" style="display: none;">
                 <label for="craftTargetSockets" class="form-label text-info">🎯 目標插槽數 (1 ~ 6)</label>
                 <input type="number" id="craftTargetSockets" class="form-control" min="1" max="6" placeholder="6"
@@ -1492,16 +1519,18 @@
         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary-subtle">
           <div>
             <div class="panel-title mb-1">🔧 PoE 2 工作台 ＆ 做裝自動化 (僅限 PoE 2)</div>
-            <div class="panel-subtitle">支援回收台（僅回收帶洞／品質裝）、3合1重鑄台、換界石加工與白/藍底材篩選；按熱鍵（預設 F8）啟動，Esc 隨時停止。</div>
+            <div class="panel-subtitle">支援回收台（僅回收帶洞／品質裝）、3合1重鑄台、換界石加工與白/藍底材篩選；按熱鍵（預設 F6）啟動，Esc 隨時停止。</div>
           </div>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="font-size: 14px;">● 即時自動儲存</span>
+          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
+            style="font-size: 14px;">● 即時自動儲存</span>
         </div>
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">1. 工作台與通貨座標定位 (點擊抓取後回遊戲按 F7)</h6>
-              <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('poe2Bench')">⚡ 連續抓取必填座標</button>
+              <button type="button" class="btn btn-outline-info btn-sm" onclick="startBatchCapture('poe2Bench')">⚡
+                連續抓取必填座標</button>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-sm table-bordered align-middle mb-0">
@@ -1514,18 +1543,90 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr id="poe2Row1"><td>回收台【回收按鈕】<span class="badge-required" id="poe2Req1"></span></td><td id="poe2b1_x" class="text-info">未設定</td><td id="poe2b1_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row2"><td>重鑄台【投入格 1】<span class="badge-required" id="poe2Req2"></span></td><td id="poe2b2_x" class="text-info">未設定</td><td id="poe2b2_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 2)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row3"><td>重鑄台【投入格 2】<span class="badge-required" id="poe2Req3"></span></td><td id="poe2b3_x" class="text-info">未設定</td><td id="poe2b3_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 3)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row4"><td>重鑄台【投入格 3】<span class="badge-required" id="poe2Req4"></span></td><td id="poe2b4_x" class="text-info">未設定</td><td id="poe2b4_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 4)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row5"><td>重鑄台【獻祭按鈕】<span class="badge-required" id="poe2Req5"></span></td><td id="poe2b5_x" class="text-info">未設定</td><td id="poe2b5_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row6"><td>重鑄台【結果格】<span class="badge-required" id="poe2Req6"></span></td><td id="poe2b6_x" class="text-info">未設定</td><td id="poe2b6_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row7"><td>蛻變石 (Orb of Transmutation)<span class="badge-required" id="poe2Req7"></span></td><td id="poe2b7_x" class="text-info">未設定</td><td id="poe2b7_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 7)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row8"><td>增幅石 (Orb of Augmentation)<span class="badge-required" id="poe2Req8"></span></td><td id="poe2b8_x" class="text-info">未設定</td><td id="poe2b8_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 8)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row9"><td>點金石 (Orb of Alchemy)<span class="badge-required" id="poe2Req9"></span></td><td id="poe2b9_x" class="text-info">未設定</td><td id="poe2b9_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 9)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row10"><td>富豪石 (Regal Orb)<span class="badge-required" id="poe2Req10"></span></td><td id="poe2b10_x" class="text-info">未設定</td><td id="poe2b10_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 10)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row11"><td>崇高石 (Exalted Orb)<span class="badge-required" id="poe2Req11"></span></td><td id="poe2b11_x" class="text-info">未設定</td><td id="poe2b11_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 11)">📍 抓取</button></td></tr>
-                  <tr id="poe2Row12"><td>瓦爾寶珠 (Vaal Orb)<span class="badge-required" id="poe2Req12"></span></td><td id="poe2b12_x" class="text-info">未設定</td><td id="poe2b12_y" class="text-info">未設定</td><td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture" onclick="captureAnchorPoint('poe2Bench', 12)">📍 抓取</button></td></tr>
+                  <tr id="poe2Row1">
+                    <td>回收台【回收按鈕】<span class="badge-required" id="poe2Req1"></span></td>
+                    <td id="poe2b1_x" class="text-info">未設定</td>
+                    <td id="poe2b1_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row2">
+                    <td>重鑄台【投入格 1】<span class="badge-required" id="poe2Req2"></span></td>
+                    <td id="poe2b2_x" class="text-info">未設定</td>
+                    <td id="poe2b2_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 2)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row3">
+                    <td>重鑄台【投入格 2】<span class="badge-required" id="poe2Req3"></span></td>
+                    <td id="poe2b3_x" class="text-info">未設定</td>
+                    <td id="poe2b3_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 3)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row4">
+                    <td>重鑄台【投入格 3】<span class="badge-required" id="poe2Req4"></span></td>
+                    <td id="poe2b4_x" class="text-info">未設定</td>
+                    <td id="poe2b4_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 4)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row5">
+                    <td>重鑄台【獻祭按鈕】<span class="badge-required" id="poe2Req5"></span></td>
+                    <td id="poe2b5_x" class="text-info">未設定</td>
+                    <td id="poe2b5_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row6">
+                    <td>重鑄台【結果格】<span class="badge-required" id="poe2Req6"></span></td>
+                    <td id="poe2b6_x" class="text-info">未設定</td>
+                    <td id="poe2b6_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row7">
+                    <td>蛻變石 (Orb of Transmutation)<span class="badge-required" id="poe2Req7"></span></td>
+                    <td id="poe2b7_x" class="text-info">未設定</td>
+                    <td id="poe2b7_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 7)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row8">
+                    <td>增幅石 (Orb of Augmentation)<span class="badge-required" id="poe2Req8"></span></td>
+                    <td id="poe2b8_x" class="text-info">未設定</td>
+                    <td id="poe2b8_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 8)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row9">
+                    <td>點金石 (Orb of Alchemy)<span class="badge-required" id="poe2Req9"></span></td>
+                    <td id="poe2b9_x" class="text-info">未設定</td>
+                    <td id="poe2b9_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 9)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row10">
+                    <td>富豪石 (Regal Orb)<span class="badge-required" id="poe2Req10"></span></td>
+                    <td id="poe2b10_x" class="text-info">未設定</td>
+                    <td id="poe2b10_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 10)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row11">
+                    <td>崇高石 (Exalted Orb)<span class="badge-required" id="poe2Req11"></span></td>
+                    <td id="poe2b11_x" class="text-info">未設定</td>
+                    <td id="poe2b11_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 11)">📍 抓取</button></td>
+                  </tr>
+                  <tr id="poe2Row12">
+                    <td>瓦爾寶珠 (Vaal Orb)<span class="badge-required" id="poe2Req12"></span></td>
+                    <td id="poe2b12_x" class="text-info">未設定</td>
+                    <td id="poe2b12_y" class="text-info">未設定</td>
+                    <td class="text-center"><button type="button" class="btn btn-outline-warning btn-capture"
+                        onclick="captureAnchorPoint('poe2Bench', 12)">📍 抓取</button></td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -1547,11 +1648,13 @@
               </div>
               <div class="craft-col" id="poe2MinTierWrap">
                 <label for="poe2MinTier" class="form-label">最小換界石階級 (Tier)</label>
-                <input type="number" id="poe2MinTier" class="form-control" min="1" max="16" placeholder="1" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+                <input type="number" id="poe2MinTier" class="form-control" min="1" max="16" placeholder="1"
+                  oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
               </div>
               <div class="craft-col" id="poe2TargetModsWrap">
                 <label for="poe2TargetMods" class="form-label">補詞目標總詞數 (2~6)</label>
-                <input type="number" id="poe2TargetMods" class="form-control" min="2" max="6" placeholder="4" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+                <input type="number" id="poe2TargetMods" class="form-control" min="2" max="6" placeholder="4"
+                  oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
               </div>
             </div>
 
@@ -1565,11 +1668,13 @@
               </div>
               <div class="craft-col" id="poe2MaxTriesWrap">
                 <label for="poe2MaxTries" class="form-label">最大通貨操作上限</label>
-                <input type="number" id="poe2MaxTries" class="form-control" placeholder="120" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+                <input type="number" id="poe2MaxTries" class="form-control" placeholder="120"
+                  oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
               </div>
               <div class="craft-col" id="poe2DelayWrap">
                 <label for="poe2Delay" class="form-label">操作延遲 (ms)</label>
-                <input type="number" id="poe2Delay" class="form-control" placeholder="120" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
+                <input type="number" id="poe2Delay" class="form-control" placeholder="120" oninput="onPoe2TextChange()"
+                  onchange="onPoe2OptionChange()">
               </div>
             </div>
 
@@ -1597,11 +1702,15 @@
             <div class="craft-grid-2" style="margin-bottom: 0;">
               <div class="craft-col-top">
                 <label for="poe2Whitelist" class="form-label text-success">✅ 目標詞綴（白名單，留空＝無黑名單即通過）</label>
-                <textarea id="poe2Whitelist" class="form-control" rows="5" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()" placeholder="每行一項，支援數字門檻 (>25) 或正則&#10;例如：&#10;移動速度提高 (>=25)&#10;技能等級"></textarea>
+                <textarea id="poe2Whitelist" class="form-control" rows="5" oninput="onPoe2TextChange()"
+                  onchange="onPoe2OptionChange()"
+                  placeholder="每行一項，支援數字門檻 (>25) 或正則&#10;例如：&#10;移動速度提高 (>=25)&#10;技能等級"></textarea>
               </div>
               <div class="craft-col-top">
                 <label for="poe2Blacklist" class="form-label text-danger">🚫 危險過濾詞（黑名單，命中跳過）</label>
-                <textarea id="poe2Blacklist" class="form-control" rows="5" oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()" placeholder="每行一項（換界石命中即跳過留給重鑄台）&#10;例如：&#10;減少.*最大抗性&#10;時空鎖鍊&#10;恢復率"></textarea>
+                <textarea id="poe2Blacklist" class="form-control" rows="5" oninput="onPoe2TextChange()"
+                  onchange="onPoe2OptionChange()"
+                  placeholder="每行一項（換界石命中即跳過留給重鑄台）&#10;例如：&#10;減少.*最大抗性&#10;時空鎖鍊&#10;恢復率"></textarea>
               </div>
             </div>
           </div>

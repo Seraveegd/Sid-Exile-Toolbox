@@ -892,7 +892,7 @@ select,
     border: 1px solid #2d3446;
 }
 
-/* 側邊欄代別提示標籤與柔化狀態 */
+/* 側邊欄代別提示標籤 */
 .sidebar-badge-exclusive {
     display: inline-block;
     margin-left: auto;
@@ -903,15 +903,6 @@ select,
     background-color: rgba(148, 163, 184, 0.14);
     color: #94a3b8;
     border: 1px solid rgba(148, 163, 184, 0.3);
-}
-
-.menu-item.is-other-profile {
-    opacity: 0.58;
-}
-
-.menu-item.is-other-profile:hover,
-.menu-item.active.is-other-profile {
-    opacity: 1;
 }
 
 /* 自訂快捷鍵未儲存提示與自動儲存 Toast */
