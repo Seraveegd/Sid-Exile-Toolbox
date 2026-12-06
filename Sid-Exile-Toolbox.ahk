@@ -1,4 +1,4 @@
-﻿#NoEnv
+#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -4046,24 +4046,24 @@ FormatCraftStats(stats)
 
 IsNormalRarityText(itemText)
 {
-	return (InStr(itemText, "稀有度: 普通") || InStr(itemText, "稀有度: 中") || InStr(itemText, "Rarity: Normal"))
+	return (InStr(itemText, "稀有度: 普通") || InStr(itemText, "稀有度: 中") || InStr(itemText, "稀有度：普通") || InStr(itemText, "稀有度：中") || RegExMatch(itemText, "im)^(?:稀有度|Rarity)\s*[:：]\s*(?:普通|中|一般|Normal)\s*$"))
 }
 
 ParsePoEItemInfo(itemText)
 {
-	info := {rarity: "", isCorrupted: false, isUnidentified: false, isMap: false, isWaystone: false, waystoneTier: 0, itemLevel: 0, hasQuality: false, isGem: false, isCurrency: false, isFlaskOrCharm: false, baseName: "", itemTitle: "", modText: "", modLineCount: 0, modCount: 0, socketCount: 0, maxLink: 0, colors: {R:0, G:0, B:0, W:0, S:0}}
+	info := {rarity: "", rawRarity: "", rawItemClass: "", isCorrupted: false, isUnidentified: false, isMap: false, isWaystone: false, waystoneTier: 0, itemLevel: 0, hasQuality: false, isGem: false, isCurrency: false, isFlaskOrCharm: false, baseName: "", itemTitle: "", modText: "", modLineCount: 0, modCount: 0, socketCount: 0, maxLink: 0, colors: {R:0, G:0, B:0, W:0, S:0}}
 	if IsNormalRarityText(itemText)
 		info.rarity := "Normal"
-	else if InStr(itemText, "稀有度: 魔法") || InStr(itemText, "Rarity: Magic")
+	else if RegExMatch(itemText, "im)^(?:稀有度|Rarity)\s*[:：]\s*(?:魔法|Magic)\s*$")
 		info.rarity := "Magic"
-	else if InStr(itemText, "稀有度: 稀有") || InStr(itemText, "Rarity: Rare")
+	else if RegExMatch(itemText, "im)^(?:稀有度|Rarity)\s*[:：]\s*(?:稀有|Rare)\s*$")
 		info.rarity := "Rare"
-	else if InStr(itemText, "稀有度: 傳奇") || InStr(itemText, "Rarity: Unique")
+	else if RegExMatch(itemText, "im)^(?:稀有度|Rarity)\s*[:：]\s*(?:傳奇|Unique)\s*$")
 		info.rarity := "Unique"
 
 	if InStr(itemText, "物品種類: 地圖") || InStr(itemText, "Item Class: Maps")
 		info.isMap := true
-	if InStr(itemText, "物品種類: 換界石") || InStr(itemText, "Item Class: Waystones")
+	if RegExMatch(itemText, "im)^(?:物品種類|Item Class)\s*[:：]\s*.*(?:換界石|引路石|界石|Waystones?)")
 		info.isWaystone := true
 	if InStr(itemText, "物品種類: 技能寶石") || InStr(itemText, "物品種類: 輔助寶石") || InStr(itemText, "Item Class: Skill Gems") || InStr(itemText, "Item Class: Support Gems") || InStr(itemText, "Uncut")
 		info.isGem := true
@@ -4072,7 +4072,7 @@ ParsePoEItemInfo(itemText)
 	if InStr(itemText, "物品種類: 藥劑") || InStr(itemText, "物品種類: 護符") || InStr(itemText, "Item Class: Life Flasks") || InStr(itemText, "Item Class: Mana Flasks") || InStr(itemText, "Item Class: Charms")
 		info.isFlaskOrCharm := true
 
-	; 逐行 Trim 正規化檢查不可洗狀態（已汙染/二次汙染/已腐化/已複製/未鑑定），避免換行或空白影響正則
+	; 逐行 Trim 正規化檢查不可洗狀態與基本欄位
 	normalized := StrReplace(itemText, "`r", "")
 	Loop, Parse, normalized, `n
 	{
@@ -4081,13 +4081,26 @@ ParsePoEItemInfo(itemText)
 			info.isCorrupted := true
 		else if (chkLn = "未鑑定" || chkLn = "Unidentified")
 			info.isUnidentified := true
-		else if (RegExMatch(chkLn, "i)^(?:Quality|品質):\s*\+\d+"))
+		else if (RegExMatch(chkLn, "i)^(?:物品種類|Item Class)\s*[:：]\s*(.+)$", icm))
+			info.rawItemClass := Trim(icm1)
+		else if (RegExMatch(chkLn, "i)^(?:稀有度|Rarity)\s*[:：]\s*(.+)$", rm))
+			info.rawRarity := Trim(rm1)
+		else if (RegExMatch(chkLn, "i)^(?:Quality|品質)\s*[:：]\s*\+\d+"))
 			info.hasQuality := true
-		else if (RegExMatch(chkLn, "i)^(?:Item Level|物品等級):\s*(\d+)", im))
+		else if (RegExMatch(chkLn, "i)^(?:Item Level|物品等級)\s*[:：]\s*(\d+)", im))
 			info.itemLevel := im1 + 0
-		else if (RegExMatch(chkLn, "i)^(?:Waystone Tier|換界石階級):\s*(\d+)", wm))
+		else if (RegExMatch(chkLn, "i)^(?:Waystone Tier|Map Tier|換界石階級|換界石等階|換界石級別|換界石等級|地圖階級|階級)\s*[:：]\s*(\d+)", wm))
+		{
+			info.isWaystone := true
 			info.waystoneTier := wm1 + 0
-		else if (RegExMatch(chkLn, "i)^(?:插槽|Sockets):\s*(.+)$", sm))
+		}
+		else if (RegExMatch(chkLn, "i)(?:換界石|Waystone)\s*[（(]\s*(?:階級|Tier|T)\s*[:：]?\s*(\d+)\s*[)）]", wtm))
+		{
+			info.isWaystone := true
+			if (info.waystoneTier <= 0)
+				info.waystoneTier := wtm1 + 0
+		}
+		else if (RegExMatch(chkLn, "i)^(?:插槽|Sockets)\s*[:：]\s*(.+)$", sm))
 		{
 			sockStr := Trim(sm1)
 			Loop, Parse, sockStr, %A_Space%
@@ -4153,13 +4166,13 @@ ParsePoEItemInfo(itemText)
 		blk := Trim(blocks[A_Index], " `n`t")
 		if (blk = "" || blk = "已腐化" || blk = "Corrupted" || blk = "未鑑定" || blk = "Unidentified")
 			continue
-		if InStr(blk, "Note:") || InStr(blk, "分裂之物") || InStr(blk, "Synthesised")
+		if InStr(blk, "Note:") || InStr(blk, "備註:") || InStr(blk, "備註：") || InStr(blk, "分裂之物") || InStr(blk, "Synthesised")
 			continue
-		if InStr(blk, "換界石階級:") || InStr(blk, "Waystone Tier:") || InStr(blk, "需求:") || InStr(blk, "Requirements:") || InStr(blk, "插槽:") || InStr(blk, "Sockets:")
+		if InStr(blk, "換界石階級:") || InStr(blk, "Waystone Tier:") || InStr(blk, "可用的復活數:") || InStr(blk, "Revives Available:") || InStr(blk, "需求:") || InStr(blk, "Requirements:") || InStr(blk, "插槽:") || InStr(blk, "Sockets:")
 			continue
-		if InStr(blk, "將這顆換界石") || InStr(blk, "Place this Waystone") || InStr(blk, "Waystones can only be used") || InStr(blk, "換界石只能使用")
+		if InStr(blk, "將這顆換界石") || InStr(blk, "Place this Waystone") || InStr(blk, "Waystones can only be used") || InStr(blk, "換界石只能使用") || InStr(blk, "可用於地圖裝置") || InStr(blk, "只能被使用一次")
 			continue
-		isImplicitBlk := (InStr(blk, "(implicit)") || InStr(blk, "(enchant)") || InStr(blk, "(rune)"))
+		isImplicitBlk := (InStr(blk, "(implicit)") || InStr(blk, "(enchant)") || InStr(blk, "(rune)") || InStr(blk, "{ 固定詞綴") || InStr(blk, "{ Implicit") || InStr(blk, "{ Enchant") || InStr(blk, "{ Rune"))
 		explicitLinesInBlk := 0
 		Loop, Parse, blk, `n
 		{
@@ -4168,7 +4181,7 @@ ParsePoEItemInfo(itemText)
 				continue
 			if (SubStr(ln, 1, 1) = "{")
 			{
-				if (!isImplicitBlk && RegExMatch(ln, "i)^\{(Prefix|Suffix|前綴|後綴)"))
+				if (!isImplicitBlk && RegExMatch(ln, "i)^\{(Prefix|Suffix|前綴|後綴|Unique|傳奇詞綴)"))
 					advModCount++
 				continue
 			}
@@ -4633,6 +4646,18 @@ HK_Inspect_Label:
 	SetTimer, RemoveToolTip, -6000
 return
 
+SumDamageRangesAvg(textVal)
+{
+	avg := 0.0
+	pos := 1
+	while (pos := RegExMatch(textVal, "i)(\d+)\s*(?:到|至|-|~|to)\s*(\d+)", m, pos))
+	{
+		avg += (m1 + m2) / 2.0
+		pos += StrLen(m)
+	}
+	return avg
+}
+
 AnalyzeItemQuickSummary(itemText)
 {
 	info := ParsePoEItemInfo(itemText)
@@ -4640,7 +4665,7 @@ AnalyzeItemQuickSummary(itemText)
 	t1Count := 0
 	t2Count := 0
 	pos := 1
-	while (pos := RegExMatch(normalized, "i)\((?:Tier|階級)\s*:\s*(\d+)\)", tm, pos))
+	while (pos := RegExMatch(normalized, "i)\((?:Tier|階級|階層)\s*[:：]\s*(\d+)\)", tm, pos))
 	{
 		tNum := tm1 + 0
 		if (tNum = 1)
@@ -4650,25 +4675,22 @@ AnalyzeItemQuickSummary(itemText)
 		pos += StrLen(tm)
 	}
 
-	; 武器 DPS 計算
+	; 武器 DPS 計算（僅解析物品等級前的屬性段落，支援 PoE 1 "-" 與 PoE 2 "到"）
 	pDmgAvg := 0.0
 	eDmgAvg := 0.0
+	cDmgAvg := 0.0
 	aps := 0.0
-	Loop, Parse, normalized, `n
+	propsSection := RegExMatch(normalized, "im)^(?:物品等級|Item Level)\s*[:：]", ilvlPos) ? SubStr(normalized, 1, ilvlPos - 1) : normalized
+	Loop, Parse, propsSection, `n
 	{
 		ln := Trim(A_LoopField, " `t")
-		if (RegExMatch(ln, "i)^(?:Physical Damage|物理傷害):\s*(\d+)\s*-\s*(\d+)", pm))
-			pDmgAvg := (pm1 + pm2) / 2.0
-		else if (RegExMatch(ln, "i)^(?:Elemental Damage|元素傷害):\s*(.+)$", em))
-		{
-			ePos := 1
-			while (ePos := RegExMatch(em1, "(\d+)\s*-\s*(\d+)", ep, ePos))
-			{
-				eDmgAvg += (ep1 + ep2) / 2.0
-				ePos += StrLen(ep)
-			}
-		}
-		else if (RegExMatch(ln, "i)^(?:Attacks per Second|每秒攻擊次數):\s*(\d+(?:\.\d+)?)", am))
+		if (RegExMatch(ln, "i)^(?:Physical Damage|物理傷害)\s*[:：]\s*(.+)$", pm))
+			pDmgAvg += SumDamageRangesAvg(pm1)
+		else if (RegExMatch(ln, "i)^(?:Elemental Damage|元素傷害|Fire Damage|火焰傷害|Cold Damage|冰冷傷害|Lightning Damage|閃電傷害)\s*[:：]\s*(.+)$", em))
+			eDmgAvg += SumDamageRangesAvg(em1)
+		else if (RegExMatch(ln, "i)^(?:Chaos Damage|混沌傷害)\s*[:：]\s*(.+)$", cm))
+			cDmgAvg += SumDamageRangesAvg(cm1)
+		else if (RegExMatch(ln, "i)^(?:Attacks per Second|每秒攻擊次數)\s*[:：]\s*(\d+(?:\.\d+)?)", am))
 			aps := am1 + 0.0
 	}
 
@@ -4724,12 +4746,14 @@ AnalyzeItemQuickSummary(itemText)
 	if (info.waystoneTier > 0)
 		out .= "  [T" . info.waystoneTier . "]"
 
-	if (aps > 0 && (pDmgAvg > 0 || eDmgAvg > 0))
+	if (aps > 0 && (pDmgAvg > 0 || eDmgAvg > 0 || cDmgAvg > 0))
 	{
 		pDps := Round(pDmgAvg * aps, 1)
 		eDps := Round(eDmgAvg * aps, 1)
-		totDps := Round((pDmgAvg + eDmgAvg) * aps, 1)
-		out .= "`n⚔️ 總 DPS: " . totDps . "  (pDPS: " . pDps . " / eDPS: " . eDps . " / APS: " . Round(aps, 2) . ")"
+		cDps := Round(cDmgAvg * aps, 1)
+		totDps := Round((pDmgAvg + eDmgAvg + cDmgAvg) * aps, 1)
+		dpsDetail := "pDPS: " . pDps . " / eDPS: " . eDps . (cDps > 0 ? (" / cDPS: " . cDps) : "") . " / APS: " . Round(aps, 2)
+		out .= "`n⚔️ 總 DPS: " . totDps . "  (" . dpsDetail . ")"
 	}
 	if (totalEleRes > 0 || chaosRes > 0)
 		out .= "`n🛡️ 總元素抗: " . totalEleRes . "% (火" . fireRes . "/冰" . coldRes . "/電" . lightRes . ")  混沌抗: " . chaosRes . "%"
@@ -4964,7 +4988,7 @@ RunPoe2SalvageBench()
 
 RunPoe2ReforgeBench()
 {
-	global PoE2重鑄鈕_X, PoE2重鑄鈕_Y, PoE2重鑄果_X, PoE2重鑄果_Y, PoE2延遲
+	global PoE2重鑄3_X, PoE2重鑄3_Y, PoE2重鑄鈕_X, PoE2重鑄鈕_Y, PoE2重鑄果_X, PoE2重鑄果_Y, PoE2延遲
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 	if (PoE2重鑄鈕_X <= 0 || PoE2重鑄果_X <= 0)
 	{
@@ -4972,19 +4996,20 @@ RunPoe2ReforgeBench()
 		return
 	}
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
-	groups := {}
 	scannedItems := 0
+	batchCount := 0
+	merged := 0
 
 	Loop, 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		ToolTip("🔍 重鑄台掃描中：第 " . colIdx . "/12 欄（已掃 " . scannedItems . " 件物品）", 3000)
+		ToolTip("🔍 重鑄台流水線：第 " . colIdx . "/12 欄（已投入 " . scannedItems . " / 已獻祭 " . merged . " 次）", 3000)
 		Loop, 5
 		{
 			if (IsPoe2CraftStopped())
 			{
-				ToolTip("🛑 已停止重鑄台掃描。", 5000)
+				ToolTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
 				return
 			}
 			rowIdx := A_Index
@@ -4996,19 +5021,44 @@ RunPoe2ReforgeBench()
 			if (itemText = "")
 				continue
 			scannedItems++
-			info := ParsePoEItemInfo(itemText)
-			if (info.isCorrupted || info.rarity = "Unique" || info.isCurrency || info.isGem)
-				continue
-			grpKey := ""
-			if (info.isWaystone && info.waystoneTier > 0)
-				grpKey := "WS_T" . info.waystoneTier . "_" . info.rarity
-			else if (info.baseName != "")
-				grpKey := "BASE_" . info.rarity . "_" . info.baseName
-			if (grpKey != "")
+			CtrlClickAt(slotX, slotY, 85)
+			if (CopyPoe2SlotQuick(slotX, slotY, false) != "")
 			{
-				if (!IsObject(groups[grpKey]))
-					groups[grpKey] := []
-				groups[grpKey].Push({x: slotX, y: slotY})
+				; 若一般 CtrlClickAt 未成功送入重鑄台，改用左 Ctrl + MouseClick 重試一次
+				ReleaseInputModifiers()
+				MouseMove, %slotX%, %slotY%, 0
+				Sleep, 65
+				Send, {LCtrl down}
+				Sleep, 70
+				MouseClick, Left, %slotX%, %slotY%, 1, 0
+				Sleep, 70
+				Send, {LCtrl up}
+				Sleep, 110
+				if (CopyPoe2SlotQuick(slotX, slotY, false) != "")
+				{
+					ToolTip("⚠️ Ctrl+點擊未能將物品放入重鑄台，請確認重鑄台視窗已開啟且該格物品可放入！", 8000)
+					return
+				}
+			}
+			batchCount++
+			if (batchCount >= 3)
+			{
+				if (PoE2重鑄3_X > 0 && PoE2重鑄3_Y > 0 && CopyPoe2SlotQuick(PoE2重鑄3_X, PoE2重鑄3_Y, false) = "")
+				{
+					ToolTip("⚠️ 偵測重鑄台第 3 格為空，已暫停點擊獻祭（已完成 " . merged . " 次）。", 8000)
+					return
+				}
+				ReleaseInputModifiers()
+				MouseMove, %PoE2重鑄鈕_X%, %PoE2重鑄鈕_Y%, 0
+				Sleep, 50
+				Click, Down
+				Sleep, 40
+				Click, Up
+				Sleep, % (delayMs + 160)
+				CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 100)
+				merged++
+				craftStats["重鑄合成"] := merged
+				batchCount := 0
 			}
 		}
 	}
@@ -5018,48 +5068,15 @@ RunPoe2ReforgeBench()
 		ToolTip("⚠️ 未讀取到任何背包物品，請確認重鑄台與背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
 		return
 	}
-
-	merged := 0
-	for grpKey, list in groups
-	{
-		while (list.Length() >= 3)
-		{
-			if (IsPoe2CraftStopped())
-			{
-				ToolTip("🛑 已停止 3 合 1 重鑄（已完成 " . merged . " 次）", 6000)
-				return
-			}
-			placed := 0
-			while (placed < 3 && list.Length() > 0)
-			{
-				cand := list.RemoveAt(1)
-				if (placed > 0 && CopyPoe2SlotQuick(cand.x, cand.y, false) = "")
-					continue
-				CtrlClickAt(cand.x, cand.y, 70)
-				placed++
-			}
-			if (placed < 3)
-				break
-			ReleaseInputModifiers()
-			MouseMove, %PoE2重鑄鈕_X%, %PoE2重鑄鈕_Y%, 0
-			Sleep, 50
-			Click, Down
-			Sleep, 40
-			Click, Up
-			Sleep, % (delayMs + 160)
-			CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 100)
-			merged++
-			craftStats["重鑄合成"] := merged
-		}
-	}
 	if (merged > 0)
 	{
 		SoundBeep, 750, 200
-		ToolTip("🎉 PoE 2 重鑄台 3 合 1 完成！共合成 " . merged . " 次。", 8000)
+		remNote := (batchCount > 0) ? ("（重鑄台尚餘 " . batchCount . " 件未滿 3 件）") : ""
+		ToolTip("🎉 PoE 2 重鑄台 3 合 1 完成！共獻祭 " . merged . " 次。" . remNote, 8000)
 	}
 	else
 	{
-		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可 3 合 1 的同階級／同稀有度底材 3 件組。", 8000)
+		ToolTip("ℹ️ 已放入 " . batchCount . " 件物品至重鑄台，未滿 3 件因此不點擊獻祭。", 8000)
 	}
 }
 
@@ -5105,7 +5122,9 @@ RunPoe2WaystoneCraft()
 	unidCnt := 0
 	wlMissCnt := 0
 	totalOps := 0
-	maxOps := (PoE2最大次數 > 0) ? PoE2最大次數 : 120
+	maxOps := (PoE2最大次數 + 0 > 0) ? (PoE2最大次數 + 0) : 120
+	minTierReq := (PoE2最小Tier + 0 >= 1) ? (PoE2最小Tier + 0) : 1
+	sampleDiag := ""
 
 	Loop, 12
 	{
@@ -5143,6 +5162,8 @@ RunPoe2WaystoneCraft()
 				if (A_Index = 1)
 				{
 					scannedItems++
+					if (sampleDiag = "")
+						sampleDiag := info.rawItemClass . "/" . info.rawRarity . "(WS=" . info.isWaystone . ",T=" . info.waystoneTier . ")"
 					if (!info.isWaystone)
 						break
 					foundWaystones++
@@ -5156,7 +5177,7 @@ RunPoe2WaystoneCraft()
 						unidCnt++
 						break
 					}
-					if (info.waystoneTier < PoE2最小Tier)
+					if (info.waystoneTier < minTierReq)
 					{
 						lowTierCnt++
 						break
@@ -5230,7 +5251,7 @@ RunPoe2WaystoneCraft()
 	}
 	if (foundWaystones = 0)
 	{
-		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可加工的換界石。", 8000)
+		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可加工的換界石（樣本：" . sampleDiag . "）。", 9000)
 		return
 	}
 	if (doneCnt > 0)
