@@ -529,9 +529,9 @@ function saveCustomHotkeys() {
         hk_Insert: '自動循環技能',
         hk_End: '快速申請組隊',
         hk_Inspect: '裝備數值快檢',
-        hk_Poe2Craft: 'PoE 2 換界石與底材做裝',
-        hk_Poe2Salvage: 'PoE 2 智慧回收台',
-        hk_Poe2Reforge: 'PoE 2 3合1重鑄台'
+        hk_Poe2Craft: '換界石與底材做裝',
+        hk_Poe2Salvage: '智慧回收台',
+        hk_Poe2Reforge: '3合1重鑄台'
     };
 
     var conflictFound = false;
