@@ -1093,6 +1093,15 @@
         </div>
 
         <div class="card mb-3 shadow-sm">
+          <div class="card-body py-2">
+            <label class="custom-check-row mb-0" for="enableOneKeyFlask">
+              <input type="checkbox" id="enableOneKeyFlask" data-custom-autosave="1" onchange="onOneKeyFlaskToggle()">
+              <span>🧪 啟用一鍵喝水功能（按 <span class="badge bg-primary text-white px-2 py-0" data-hk-mirror="hk_Space">Space</span> 觸發；PoE 2 中預設以 Space 翻滾閃避，建議取消勾選以免誤喝水）</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-2">觸發模式與主要按鍵</h6>
             <div class="row g-3 mb-2">
@@ -1123,7 +1132,7 @@
                 <input type="text" id="skillFlasks" class="form-control" placeholder="12345">
               </div>
               <div class="col-md-6">
-                <label for="spaceFlasks" class="form-label">一鍵喝水 (Space) 藥劑</label>
+                <label for="spaceFlasks" class="form-label">一鍵喝水 (<span data-hk-mirror="hk_Space">Space</span>) 藥劑</label>
                 <input type="text" id="spaceFlasks" class="form-control" placeholder="12345">
               </div>
             </div>

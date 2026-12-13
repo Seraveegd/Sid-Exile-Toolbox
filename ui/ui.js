@@ -81,6 +81,7 @@ function syncDataFromAHK() {
 
         var fieldMap = {
             flaskMode: 'flaskMode',
+            enableOneKeyFlask: 'enableOneKeyFlask',
             mainSkill: 'mainSkill',
             skillFlasks: 'skillFlasks',
             spaceFlasks: 'spaceFlasks',
@@ -211,6 +212,7 @@ function syncDataFromAHK() {
 
         updateCraftUIHints();
         updatePoe2UIHints();
+        updateFlaskUIState();
         setHotkeyDirty(false);
 
         var elGemSwap = document.getElementById('gemWeaponSwap');
@@ -300,7 +302,8 @@ function updateSystemStatusUI(data) {
         var comboTxt = (data.comboStatus === '開啟') ? ('連段: 開 (' + safeValue(data.comboKey1) + '→' + safeValue(data.comboKey2) + '→' + safeValue(data.comboKey3) + ')') : '連段: 關';
         var loopTxt = data.loopRunning ? '循環: 運行中' : '循環: 待機';
         var mineTxt = (data.mineMode === '開啟') ? ('地雷: 開 (引爆:' + (safeValue(data.detonateKey) || 'D') + ')') : '地雷: 關';
-        var flaskTxt = '喝水: ' + (safeValue(data.flaskMode) || '無');
+        var oneKeyOn = (data.enableOneKeyFlask === undefined || data.enableOneKeyFlask === '1' || data.enableOneKeyFlask === 1 || data.enableOneKeyFlask === true || data.enableOneKeyFlask === 'true');
+        var flaskTxt = '喝水: ' + (safeValue(data.flaskMode) || '無') + (oneKeyOn ? '' : ' (一鍵喝水關)');
         var bagTxt = '清包: ' + (safeValue(data.clearBagMode) || '未設定');
         var wasdTxt = (data.wasdMode === '1' || data.wasdMode === 1 || data.wasdMode === 'true') ? 'WASD保護: 開' : 'WASD保護: 關';
         var parts = isP2 ? [comboTxt, loopTxt, flaskTxt, bagTxt, wasdTxt] : [comboTxt, loopTxt, mineTxt, flaskTxt, bagTxt, wasdTxt];
@@ -673,9 +676,24 @@ function resetDefaultHotkeys() {
     setHotkeyDirty(true);
 }
 
+function updateFlaskUIState() {
+    var elChk = document.getElementById('enableOneKeyFlask');
+    var elSpace = document.getElementById('spaceFlasks');
+    if (!elChk || !elSpace) return;
+    elSpace.disabled = !elChk.checked;
+    elSpace.style.opacity = elChk.checked ? '1' : '0.5';
+}
+
+function onOneKeyFlaskToggle() {
+    updateFlaskUIState();
+    saveFlaskConfig(true);
+    showSaveToast();
+}
+
 //儲存喝水設定
 function saveFlaskConfig(silent) {
     if (typeof ahk === 'undefined') return;
+    var elOneKey = document.getElementById('enableOneKeyFlask');
     ahk.NeutronSaveFlaskConfig(
         document.getElementById('flaskMode').value,
         document.getElementById('mainSkill').value,
@@ -686,6 +704,7 @@ function saveFlaskConfig(silent) {
         document.getElementById('dur3').value,
         document.getElementById('dur4').value,
         document.getElementById('dur5').value,
+        elOneKey ? (elOneKey.checked ? 1 : 0) : 1,
         silent ? 1 : 0
     );
 }

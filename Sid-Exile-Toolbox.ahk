@@ -1,4 +1,4 @@
-﻿#NoEnv
+#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -204,6 +204,8 @@ ApplyProfileDefaults:
 		使用技能時觸發的藥劑 = 12345
 	if (一鍵喝水時觸發的藥劑 = "ERROR" || 一鍵喝水時觸發的藥劑 = "")
 		一鍵喝水時觸發的藥劑 := (activeGameProfile = "PoE2") ? "12" : "12345"
+	if (啟用一鍵喝水 != 0 && 啟用一鍵喝水 != 1)
+		啟用一鍵喝水 := (activeGameProfile = "PoE2") ? 0 : 1
 	if (主要技能 = "ERROR" || 主要技能 = "")
 		主要技能 = Q
 	Loop,5
@@ -473,11 +475,13 @@ NeutronCancelStartupAutoHide(neutron) {
 		IniWrite,% 藥劑持續時間5, sidtooldata.ini, %sec%, 藥劑持續時間5
 		IniWrite,% 使用技能時觸發的藥劑, sidtooldata.ini, %sec%, 使用技能時觸發的藥劑
 		IniWrite,% 一鍵喝水時觸發的藥劑, sidtooldata.ini, %sec%, 一鍵喝水時觸發的藥劑
+		IniWrite,% 啟用一鍵喝水, sidtooldata.ini, %sec%, 啟用一鍵喝水
 		gosub, 註冊動態連段熱鍵
 	Return
 
 	讀取藥劑觸發紀錄:
 		sec := GetProfileIniSection("藥劑觸發數據")
+		defOneKey := (activeGameProfile = "PoE2") ? 0 : 1
 		Iniread,	 主要技能,	sidtooldata.ini, %sec%, 主要技能
 		Iniread,	 藥劑觸發模式,	sidtooldata.ini, %sec%, 藥劑觸發模式
 		Iniread,	 藥劑持續時間1,	sidtooldata.ini, %sec%, 藥劑持續時間1
@@ -487,6 +491,8 @@ NeutronCancelStartupAutoHide(neutron) {
 		Iniread,	 藥劑持續時間5,	sidtooldata.ini, %sec%, 藥劑持續時間5
 		Iniread,	 使用技能時觸發的藥劑,	sidtooldata.ini, %sec%, 使用技能時觸發的藥劑
 		Iniread,	 一鍵喝水時觸發的藥劑,	sidtooldata.ini, %sec%, 一鍵喝水時觸發的藥劑
+		Iniread,	 啟用一鍵喝水,	sidtooldata.ini, %sec%, 啟用一鍵喝水, %defOneKey%
+		啟用一鍵喝水 := (啟用一鍵喝水 = 1 || 啟用一鍵喝水 = "1" || 啟用一鍵喝水 = "true") ? 1 : 0
 	Return
 
 	Return
@@ -1020,14 +1026,20 @@ NeutronCancelStartupAutoHide(neutron) {
 	HK_Space_Label:
 		if Toolbutton = 0
 		{
+			if (IsSkillTriggerConfigured("Space"))
+			{
+				dialogState := IsPoEDialogActive(20)
+				if (dialogState = 0)
+					HandleSkillKey("Space")
+			}
+			if (啟用一鍵喝水 != 1 && 啟用一鍵喝水 != "1")
+				return
 			dialogState := IsPoEDialogActive(20)
 			if (dialogState > 0)
 			{
 				ToolTip("偵測到對話框(" . dialogState . ")，略過本次 Space 喝水（未鎖定文字模式）")
 				return
 			}
-			if (IsSkillTriggerConfigured("Space"))
-				HandleSkillKey("Space")
 			ToolTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
 			if (一鍵喝水時觸發的藥劑 = "error" || 一鍵喝水時觸發的藥劑 = "")
 			{
@@ -2205,7 +2217,7 @@ NeutronRunLabel(neutron, labelName) {
 		gosub %labelName%
 }
 
-NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, silent:=0) {
+NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, enableOneKey := 1, silent := 0) {
 	global
 	藥劑觸發模式:= triggerMode
 	主要技能:= skillKey
@@ -2216,6 +2228,7 @@ NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks,
 	藥劑持續時間3:= dur3
 	藥劑持續時間4:= dur4
 	藥劑持續時間5:= dur5
+	啟用一鍵喝水 := (enableOneKey = 1 || enableOneKey = "1" || enableOneKey = "true") ? 1 : 0
 	gosub, 儲存藥劑觸發紀錄
 	gosub, 讀取藥劑觸發紀錄
 	if (!silent)
@@ -2529,7 +2542,7 @@ return
 BuildHudOverviewText() {
 	global Toolbutton, autoCraftActive, 技能連段功能, 技1, 技2, 技3
 	global StopUser, 地雷模式, 地雷引爆鍵, 清包模式, 藥劑觸發模式, isPoEElevatedWarning
-	global activeGameProfile, WASD模式, safeZonePausedLoop, safeZonePausedFlask
+	global activeGameProfile, WASD模式, safeZonePausedLoop, safeZonePausedFlask, 啟用一鍵喝水
 	profLabel := (activeGameProfile = "PoE2") ? "PoE 2" : "PoE 1"
 	if (WASD模式 = 1 || WASD模式 = "1" || WASD模式 = "true")
 		profLabel .= " (WASD保護)"
@@ -2537,6 +2550,7 @@ BuildHudOverviewText() {
 	comboLabel := (技能連段功能 = "開啟") ? ("開啟 (" . 技1 . " → " . 技2 . " → " . 技3 . ")") : "關閉"
 	loopLabel := (StopUser = 1) ? "運行中 (Ins)" : ((safeZonePausedLoop || safeZonePausedFlask) ? "安全區自動暫停中" : "待機 (Ins)")
 	mineLabel := (地雷模式 = "開啟") ? ("開啟 (引爆: " . 地雷引爆鍵 . ")") : "關閉"
+	oneKeyTxt := (啟用一鍵喝水 = 1 || 啟用一鍵喝水 = "1") ? "開啟" : "關閉"
 	permLabel := (isPoEElevatedWarning && !A_IsAdmin) ? "⚠️ 權限不對等（遊戲為系統管理員）" : "正常"
 	txt := "=== Sid 流亡工具箱狀態總覽 ==="
 	txt .= "`n設定檔位：" . profLabel
@@ -2544,7 +2558,7 @@ BuildHudOverviewText() {
 	txt .= "`n技能連段：" . comboLabel
 	txt .= "`n循環技能：" . loopLabel
 	txt .= "`n自動地雷：" . mineLabel
-	txt .= "`n喝水模式：" . 藥劑觸發模式
+	txt .= "`n喝水模式：" . 藥劑觸發模式 . " (一鍵喝水:" . oneKeyTxt . ")"
 	txt .= "`n清包模式：" . 清包模式
 	txt .= "`n執行權限：" . permLabel
 	return txt
@@ -2744,6 +2758,7 @@ NeutronGetSettings(neutron) {
 	global
 	json:= "{"
 	json .= """flaskMode"":""" . 藥劑觸發模式 . ""","
+	json .= """enableOneKeyFlask"":""" . 啟用一鍵喝水 . ""","
 	json .= """mainSkill"":""" . 主要技能 . ""","
 	json .= """skillFlasks"":""" . 使用技能時觸發的藥劑 . ""","
 	json .= """spaceFlasks"":""" . 一鍵喝水時觸發的藥劑 . ""","
@@ -3271,6 +3286,30 @@ IsPoEDialogActive(tolerance := 20)
 	return 0
 }
 
+ShowLayeredTransGui(guiName, hwnd, x, y, w, h, transColor := "FF00FF")
+{
+	prevHidden := A_DetectHiddenWindows
+	DetectHiddenWindows, On
+	Gui, %guiName%:Show, % "x" . x . " y" . y . " w" . w . " h" . h . " Hide"
+	WinSet, TransColor, %transColor%, ahk_id %hwnd%
+	DetectHiddenWindows, %prevHidden%
+	Gui, %guiName%:Show, NoActivate
+}
+
+MeasureTextRect(hWndCtrl, text, ByRef outW, ByRef outH)
+{
+	hFont := DllCall("SendMessage", "Ptr", hWndCtrl, "UInt", 0x31, "Ptr", 0, "Ptr", 0, "Ptr")
+	hdc := DllCall("GetDC", "Ptr", hWndCtrl, "Ptr")
+	oldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+	VarSetCapacity(rc, 16, 0)
+	DllCall("DrawText", "Ptr", hdc, "Str", text, "Int", -1, "Ptr", &rc, "UInt", 0x400 | 0x800 | 0x20)
+	if (oldFont)
+		DllCall("SelectObject", "Ptr", hdc, "Ptr", oldFont, "Ptr")
+	DllCall("ReleaseDC", "Ptr", hWndCtrl, "Ptr", hdc)
+	outW := NumGet(rc, 8, "Int") - NumGet(rc, 0, "Int")
+	outH := NumGet(rc, 12, "Int") - NumGet(rc, 4, "Int")
+}
+
 ShowCaptureOverlay(cx, cy, borderColor := "00FF88")
 {
 	static lastColor := "", overlayHwnd := 0
@@ -3283,15 +3322,14 @@ ShowCaptureOverlay(cx, cy, borderColor := "00FF88")
 	if (!overlayHwnd || !WinExist("ahk_id " . overlayHwnd) || lastColor != borderColor)
 	{
 		Gui, CaptureOverlay:Destroy
-		Gui, CaptureOverlay:+AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 -DPIScale +HwndoverlayHwnd
+		Gui, CaptureOverlay:+AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 +E0x80000 -DPIScale +HwndoverlayHwnd
 		Gui, CaptureOverlay:Color, FF00FF
 		Gui, CaptureOverlay:Margin, 0, 0
 		Gui, CaptureOverlay:Add, Progress, % "x0 y0 w" . w . " h" . b . " Background" . borderColor, 0
 		Gui, CaptureOverlay:Add, Progress, % "x0 y" . (h - b) . " w" . w . " h" . b . " Background" . borderColor, 0
 		Gui, CaptureOverlay:Add, Progress, % "x0 y0 w" . b . " h" . h . " Background" . borderColor, 0
 		Gui, CaptureOverlay:Add, Progress, % "x" . (w - b) . " y0 w" . b . " h" . h . " Background" . borderColor, 0
-		Gui, CaptureOverlay:Show, % "x" . x . " y" . y . " w" . w . " h" . h . " NoActivate"
-		WinSet, TransColor, FF00FF, ahk_id %overlayHwnd%
+		ShowLayeredTransGui("CaptureOverlay", overlayHwnd, x, y, w, h, "FF00FF")
 		lastColor := borderColor
 	}
 	else
@@ -3483,18 +3521,22 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 	}
 
 	Gui, AnchorPreview:Destroy
-	Gui, AnchorPreview:New, +AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 -DPIScale +HwndpreviewHwnd
+	Gui, AnchorPreview:New, +AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 +E0x80000 -DPIScale +HwndpreviewHwnd
 	Gui, AnchorPreview:Color, FF00FF
 	Gui, AnchorPreview:Margin, 0, 0
-	Gui, AnchorPreview:Font, s9 Bold cF8FAFC, Segoe UI
+	Gui, AnchorPreview:Font, s10 Bold cF8FAFC, Microsoft JhengHei UI
+	Gui, AnchorPreview:Add, Text, x-2000 y-2000 w10 h10 +HwndhMeasureCtrl, M
 
-	bannerW := 380
+	bannerTxt := "👁️ 定位點視覺預覽中（按 Esc 或 4.5 秒後自動返回）"
+	MeasureTextRect(hMeasureCtrl, bannerTxt, bw, bh)
+	bannerW := bw + 32
+	bannerH := bh + 14
 	bannerX := (vW - bannerW) // 2
 	if (bannerX < 10)
 		bannerX := 10
-	Gui, AnchorPreview:Add, Progress, % "x" . bannerX . " y16 w" . bannerW . " h28 Background38BDF8", 0
-	Gui, AnchorPreview:Add, Progress, % "x" . (bannerX + 1) . " y17 w" . (bannerW - 2) . " h26 Background0F172A", 0
-	Gui, AnchorPreview:Add, Text, % "x" . (bannerX + 8) . " y21 w" . (bannerW - 16) . " h18 Center c38BDF8 Background0F172A +0x80", 👁️ 定位點視覺預覽中（按 Esc 或 4.5 秒後自動返回）
+	Gui, AnchorPreview:Add, Progress, % "x" . bannerX . " y16 w" . bannerW . " h" . bannerH . " Background38BDF8", 0
+	Gui, AnchorPreview:Add, Progress, % "x" . (bannerX + 1) . " y17 w" . (bannerW - 2) . " h" . (bannerH - 2) . " Background0F172A", 0
+	Gui, AnchorPreview:Add, Text, % "x" . (bannerX + 14) . " y" . (16 + 7) . " w" . (bw + 4) . " h" . bh . " Center c38BDF8 Background0F172A +0x80", %bannerTxt%
 
 	for idx, m in markers
 	{
@@ -3511,20 +3553,18 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 		Gui, AnchorPreview:Add, Progress, % "x" . (lx - 2) . " y" . (ly - 2) . " w4 h4 BackgroundFACC15", 0
 
 		lblText := m.compact ? m.label : (m.label . " (" . m.x . ", " . m.y . ")")
-		lblW := StrLen(lblText) * 9 + 18
-		if (lblW < 84)
-			lblW := 84
-		if (lblW > 240)
-			lblW := 240
+		MeasureTextRect(hMeasureCtrl, lblText, tw, th)
+		lblW := tw + 24
+		lblH := th + 10
 		if (m.compact)
 		{
 			txtX := lx - (lblW // 2)
-			txtY := (Mod(idx, 2) = 1) ? (ly + 11) : (ly - 32)
+			txtY := (Mod(idx, 2) = 1) ? (ly + 11) : (ly - lblH - 10)
 		}
 		else
 		{
 			txtX := (lx + 14 + lblW > vW) ? (lx - lblW - 14) : (lx + 14)
-			txtY := ly - 11
+			txtY := ly - (lblH // 2)
 		}
 		if (txtX < 4)
 			txtX := 4
@@ -3532,13 +3572,14 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 			txtX := vW - lblW - 4
 		if (txtY < 4)
 			txtY := 4
-		Gui, AnchorPreview:Add, Progress, % "x" . txtX . " y" . txtY . " w" . lblW . " h22 Background" . ringBg, 0
-		Gui, AnchorPreview:Add, Progress, % "x" . (txtX + 1) . " y" . (txtY + 1) . " w" . (lblW - 2) . " h20 Background0F172A", 0
-		Gui, AnchorPreview:Add, Text, % "x" . (txtX + 6) . " y" . (txtY + 3) . " w" . (lblW - 12) . " h16 Center cF8FAFC Background0F172A +0x80", %lblText%
+		if (txtY + lblH > vH - 4)
+			txtY := vH - lblH - 4
+		Gui, AnchorPreview:Add, Progress, % "x" . txtX . " y" . txtY . " w" . lblW . " h" . lblH . " Background" . ringBg, 0
+		Gui, AnchorPreview:Add, Progress, % "x" . (txtX + 1) . " y" . (txtY + 1) . " w" . (lblW - 2) . " h" . (lblH - 2) . " Background0F172A", 0
+		Gui, AnchorPreview:Add, Text, % "x" . (txtX + 10) . " y" . (txtY + 5) . " w" . (tw + 4) . " h" . th . " Center cF8FAFC Background0F172A +0x80", %lblText%
 	}
 
-	Gui, AnchorPreview:Show, % "x" . vX . " y" . vY . " w" . vW . " h" . vH . " NoActivate"
-	WinSet, TransColor, FF00FF, ahk_id %previewHwnd%
+	ShowLayeredTransGui("AnchorPreview", previewHwnd, vX, vY, vW, vH, "FF00FF")
 	SetTimer, PreviewOverlayTimeout, % "-" . ((durationMs > 0) ? durationMs : 4500)
 }
 
