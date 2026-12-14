@@ -214,6 +214,7 @@ function syncDataFromAHK() {
         updatePoe2UIHints();
         updateFlaskUIState();
         updatePreviewAndClearButtons();
+        validateAllRuleTextareas();
         var elCraftSum = document.getElementById('craftLastSummaryText');
         if (elCraftSum) {
             elCraftSum.textContent = (data.lastPoe1CraftSummary !== undefined && data.lastPoe1CraftSummary !== '') ? data.lastPoe1CraftSummary : '尚無執行紀錄';
@@ -269,6 +270,11 @@ function updateSystemStatusUI(data) {
     setElementVisible('hkPoe2ReforgeWrap', isP2, '');
     setElementVisible('poe2BenchInfoCard', isP2, '');
     setElementVisible('poe2BenchAnchorCard', isP2, '');
+    setElementVisible('flaskPoe2Notice', isP2, 'block');
+    [3, 4, 5].forEach(function (idx) {
+        var elHint = document.getElementById('flaskDurHint' + idx);
+        if (elHint) elHint.textContent = isP2 ? ' (PoE 2 護符欄)' : '';
+    });
 
     if ((isP2 && poe1OnlySections.indexOf(currentUISection) !== -1) || (!isP2 && poe2OnlySections.indexOf(currentUISection) !== -1)) {
         showSection('intro');
@@ -377,10 +383,14 @@ function parseAHKHotkeyToDisplay(ahkStr) {
     if (str.indexOf('+') !== -1) mods.push('Shift');
 
     var key = str.replace(/[#^!+]/g, '');
-    if (key.toLowerCase() === 'space') key = 'Space';
-    if (key.toLowerCase() === 'pgup') key = 'PgUp';
-    if (key.toLowerCase() === 'pgdn') key = 'PgDn';
-    if (key.length === 1 && key >= 'a' && key <= 'z') key = key.toUpperCase();
+    var lowerKey = key.toLowerCase();
+    if (lowerKey === 'space') key = 'Space';
+    else if (lowerKey === 'pgup') key = 'PgUp';
+    else if (lowerKey === 'pgdn') key = 'PgDn';
+    else if (lowerKey === 'mbutton') key = '滑鼠中鍵';
+    else if (lowerKey === 'xbutton1') key = '滑鼠側鍵1';
+    else if (lowerKey === 'xbutton2') key = '滑鼠側鍵2';
+    else if (key.length === 1 && key >= 'a' && key <= 'z') key = key.toUpperCase();
 
     if (mods.length > 0) {
         return mods.join(' + ') + ' + ' + key;
@@ -455,6 +465,28 @@ function initHotkeyRecorder() {
         });
         input.addEventListener('blur', function () {
             input.setAttribute('placeholder', '點擊按下新按鍵');
+        });
+        input.addEventListener('mousedown', function (e) {
+            e = e || window.event;
+            var btn = e.button;
+            var mouseKey = '';
+            if (btn === 1) mouseKey = 'MButton';
+            else if (btn === 3) mouseKey = 'XButton1';
+            else if (btn === 4) mouseKey = 'XButton2';
+            if (!mouseKey) return;
+            if (e.preventDefault) e.preventDefault();
+            if (e.stopPropagation) e.stopPropagation();
+
+            var modifiers = [];
+            if (e.ctrlKey) modifiers.push('^');
+            if (e.altKey) modifiers.push('!');
+            if (e.shiftKey) modifiers.push('+');
+            if (e.metaKey) modifiers.push('#');
+
+            var ahkVal = modifiers.join('') + mouseKey;
+            input.value = parseAHKHotkeyToDisplay(ahkVal);
+            input.setAttribute('data-ahk', ahkVal);
+            setHotkeyDirty(true);
         });
         input.addEventListener('keydown', function (e) {
             e = e || window.event;
@@ -551,6 +583,25 @@ function saveCustomHotkeys() {
     });
 
     var conflictMsgs = [];
+    var openUiNorm = (values.hk_OpenUI || '').replace(/^[~*$]+/g, '');
+    if (!openUiNorm) {
+        showSaveToast('⚠️ 「開啟程式設定視窗」熱鍵不可留空，請設定有效按鍵或點擊恢復預設！', true);
+        return false;
+    }
+
+    var reservedMap = {
+        f9: 'F9 (暫停工具)',
+        f11: 'F11 (重新啟動)',
+        f12: 'F12 (結束工具)'
+    };
+    hkFields.forEach(function (id) {
+        var norm = (values[id] || '').replace(/^[~*$]+/g, '').toLowerCase();
+        if (reservedMap[norm]) {
+            conflictFound = true;
+            conflictMsgs.push('「' + labelMap[id] + '」不可使用系統保留鍵 [' + reservedMap[norm] + ']');
+        }
+    });
+
     Object.keys(keyIdsByNorm).forEach(function (k) {
         var idsForKey = keyIdsByNorm[k];
         if (idsForKey.length > 1) {
@@ -1045,6 +1096,88 @@ function updatePreviewAndClearButtons() {
         btn.disabled = !anyReady;
         btn.style.opacity = anyReady ? '1' : '0.4';
     });
+
+    updateCoordSummaryBadges();
+}
+
+function updateCoordSummaryBadges() {
+    var craftBadge = document.getElementById('craftCoordSummaryBadge');
+    if (craftBadge) {
+        var cReady = 0;
+        for (var ci = 1; ci <= 11; ci++) {
+            if (isAnchorCoordReady('craft' + ci + '_x')) cReady++;
+        }
+        craftBadge.textContent = cReady + '/11 已設定';
+        craftBadge.className = (cReady > 0)
+            ? 'badge bg-success-subtle text-success ms-1'
+            : 'badge bg-secondary-subtle text-secondary ms-1';
+    }
+    var p2Badge = document.getElementById('poe2CoordSummaryBadge');
+    if (p2Badge) {
+        var p2Ready = 0;
+        [7, 8, 9, 10, 11, 12].forEach(function (pi) {
+            if (isAnchorCoordReady('poe2b' + pi + '_x')) p2Ready++;
+        });
+        p2Badge.textContent = p2Ready + '/6 已設定';
+        p2Badge.className = (p2Ready > 0)
+            ? 'badge bg-success-subtle text-success ms-1'
+            : 'badge bg-secondary-subtle text-secondary ms-1';
+    }
+}
+
+function toggleCoordCard(bodyId, btnId) {
+    var body = document.getElementById(bodyId);
+    var btn = document.getElementById(btnId);
+    if (!body || !btn) return;
+    var isHidden = (body.style.display === 'none');
+    body.style.display = isHidden ? 'block' : 'none';
+    btn.textContent = isHidden ? '🔽 收合' : '▶️ 展開';
+}
+
+function validateRuleTextarea(textareaId, errId) {
+    var ta = document.getElementById(textareaId);
+    var errEl = document.getElementById(errId);
+    if (!ta || !errEl) return true;
+    var raw = ta.value || '';
+    var lines = raw.split(/\r?\n/);
+    var errs = [];
+    for (var i = 0; i < lines.length; i++) {
+        var ln = lines[i].replace(/^\s+|\s+$/g, '');
+        if (!ln) continue;
+        ln = ln.replace(/\(\s*(>=|<=|>|<|==|=)\s*[+-]?\d+(?:\.\d+)?\s*\)$/, '').replace(/^\s+|\s+$/g, '');
+        if (!ln) continue;
+        var rePattern = null;
+        if (ln.indexOf('re:') === 0) {
+            rePattern = ln.substring(3);
+        } else if (ln.indexOf('.*') !== -1 || ln.indexOf('|') !== -1 || ln.indexOf('\\d') !== -1) {
+            rePattern = ln;
+        }
+        if (rePattern !== null) {
+            try {
+                new RegExp(rePattern);
+            } catch (e) {
+                errs.push('第 ' + (i + 1) + ' 行正則語法異常');
+            }
+        }
+    }
+    var baseCls = (ta.className || '').replace(/\bis-regex-invalid\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (errs.length > 0) {
+        ta.className = baseCls + ' is-regex-invalid';
+        errEl.textContent = '⚠️ ' + errs.join('；');
+        errEl.className = 'regex-err-msg show';
+        return false;
+    }
+    ta.className = baseCls;
+    errEl.textContent = '';
+    errEl.className = 'regex-err-msg';
+    return true;
+}
+
+function validateAllRuleTextareas() {
+    validateRuleTextarea('craftWhitelist', 'craftWhitelistErr');
+    validateRuleTextarea('craftBlacklist', 'craftBlacklistErr');
+    validateRuleTextarea('poe2Whitelist', 'poe2WhitelistErr');
+    validateRuleTextarea('poe2Blacklist', 'poe2BlacklistErr');
 }
 
 //由 AHK 抓取完成後回呼更新 UI 表格項目
@@ -1166,10 +1299,14 @@ function updateCraftUIHints() {
 
 function onCraftOptionChange() {
     updateCraftUIHints();
+    validateRuleTextarea('craftWhitelist', 'craftWhitelistErr');
+    validateRuleTextarea('craftBlacklist', 'craftBlacklistErr');
     saveCraftConfig(true);
 }
 
 function onCraftTextChange() {
+    validateRuleTextarea('craftWhitelist', 'craftWhitelistErr');
+    validateRuleTextarea('craftBlacklist', 'craftBlacklistErr');
     if (craftSaveTimer) clearTimeout(craftSaveTimer);
     craftSaveTimer = setTimeout(function () {
         saveCraftConfig(true);
@@ -1213,6 +1350,8 @@ function onCraftPresetSelect() {
     if (elWL) elWL.value = p.wl || '';
     if (elBL) elBL.value = p.bl || '';
     if (elLogic && p.logic) elLogic.value = p.logic;
+    validateRuleTextarea('craftWhitelist', 'craftWhitelistErr');
+    validateRuleTextarea('craftBlacklist', 'craftBlacklistErr');
     saveCraftConfig(true);
 }
 
@@ -1391,10 +1530,14 @@ function savePoe2Config(silent) {
 
 function onPoe2OptionChange() {
     updatePoe2UIHints();
+    validateRuleTextarea('poe2Whitelist', 'poe2WhitelistErr');
+    validateRuleTextarea('poe2Blacklist', 'poe2BlacklistErr');
     savePoe2Config(true);
 }
 
 function onPoe2TextChange() {
+    validateRuleTextarea('poe2Whitelist', 'poe2WhitelistErr');
+    validateRuleTextarea('poe2Blacklist', 'poe2BlacklistErr');
     if (poe2SaveTimer) clearTimeout(poe2SaveTimer);
     poe2SaveTimer = setTimeout(function () {
         savePoe2Config(true);

@@ -200,7 +200,7 @@
               </div>
             </div>
             <div class="panel-actions mt-3 pt-3">
-              <div class="text-secondary small">💡 提示：點選欄位後按下新按鍵（按 Esc 取消輸入）；修改後請點擊「儲存自訂快捷鍵」進行衝突檢查並套用</div>
+              <div class="text-secondary small">💡 提示：點選欄位後按下新按鍵（支援鍵盤與滑鼠中／側鍵，按 Esc 取消；F9 / F11 / F12 為系統保留鍵）；修改後請點擊「儲存自訂快捷鍵」進行衝突檢查並套用</div>
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <span id="hotkeyDirtyBadge" class="hotkey-dirty-badge">⚠️ 修改尚未套用</span>
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetDefaultHotkeys()">🔄
@@ -1135,6 +1135,10 @@
           </div>
         </div>
 
+        <div id="flaskPoe2Notice" class="alert alert-info py-2 px-3 small mb-3" style="display: none;">
+          ℹ️ <strong>PoE 2 提示：</strong>PoE 2 主要僅有 1、2 號生命／魔力藥劑（3~5 號為自動觸發護符欄位），建議將藥劑 3~5 設為 <code>off</code>，並依需求切換上方 Space 一鍵喝水開關。
+        </div>
+
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-2">觸發模式與主要按鍵</h6>
@@ -1149,14 +1153,23 @@
                 </select>
               </div>
               <div class="col-md-6">
-                <label for="mainSkill" class="form-label">主要觸發技能 key</label>
-                <select id="mainSkill" class="form-select">
+                <label for="mainSkill" class="form-label">主要觸發技能 key <span class="text-muted small">(支援滑鼠／字母鍵)</span></label>
+                <input type="text" id="mainSkill" class="form-control" list="mainSkillOptions" placeholder="Q / RButton / MButton / XButton1">
+                <datalist id="mainSkillOptions">
                   <option value="Q">Q</option>
                   <option value="W">W</option>
                   <option value="E">E</option>
                   <option value="R">R</option>
                   <option value="T">T</option>
-                </select>
+                  <option value="RButton">RButton (滑鼠右鍵)</option>
+                  <option value="MButton">MButton (滑鼠中鍵)</option>
+                  <option value="XButton1">XButton1 (滑鼠側鍵1)</option>
+                  <option value="XButton2">XButton2 (滑鼠側鍵2)</option>
+                  <option value="Space">Space</option>
+                  <option value="D">D</option>
+                  <option value="F">F</option>
+                  <option value="S">S</option>
+                </datalist>
               </div>
             </div>
 
@@ -1188,17 +1201,17 @@
                 <input type="text" id="dur2" class="form-control" placeholder="4000">
               </div>
               <div class="col-md-4">
-                <label class="form-label">藥劑 3</label>
+                <label class="form-label">藥劑 3<span id="flaskDurHint3" class="poe2-charm-hint"></span></label>
                 <input type="text" id="dur3" class="form-control" placeholder="4000">
               </div>
             </div>
             <div class="row g-2">
               <div class="col-md-6">
-                <label class="form-label">藥劑 4</label>
+                <label class="form-label">藥劑 4<span id="flaskDurHint4" class="poe2-charm-hint"></span></label>
                 <input type="text" id="dur4" class="form-control" placeholder="4000">
               </div>
               <div class="col-md-6">
-                <label class="form-label">藥劑 5</label>
+                <label class="form-label">藥劑 5<span id="flaskDurHint5" class="poe2-charm-hint"></span></label>
                 <input type="text" id="dur5" class="form-control" placeholder="off">
               </div>
             </div>
@@ -1403,12 +1416,14 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">1. 通貨頁與目標座標定位 (點擊抓取後按 <span data-hk-mirror="hk_F7">F7</span>)</h6>
+              <h6 class="card-title text-light mb-0">1. 通貨座標定位 (按 <span data-hk-mirror="hk_F7">F7</span>) <span id="craftCoordSummaryBadge" class="badge bg-secondary-subtle text-secondary ms-1" style="font-size: 12px;">0/11</span></h6>
               <div class="d-flex align-items-center flex-nowrap">
                 <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" data-preview-group="craft:0" onclick="previewAnchorPoint('craft', 0)">👁️ 預覽全部</button>
-                <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="startBatchCapture('craft')">⚡ 連續抓取必填座標</button>
+                <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="startBatchCapture('craft')">⚡ 連續抓取</button>
+                <button type="button" id="btnToggleCraftCoords" class="btn btn-outline-secondary btn-sm text-nowrap" onclick="toggleCoordCard('craftCoordsBody', 'btnToggleCraftCoords')">🔽 收合</button>
               </div>
             </div>
+            <div id="craftCoordsBody">
             <div id="craftBatchHint" class="alert alert-info py-2 px-3 mb-3" style="display: none; font-size: 16px;">
               ℹ️ <strong>目前為批次洗背包地圖模式：</strong>將自動掃描「清包設置」中未勾選保留的 5×12 背包格子（自動跳過空格、非地圖與已汙染/二次汙染地圖），第 1 列「目標格」免設定。
             </div>
@@ -1524,6 +1539,7 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
             </div>
           </div>
         </div>
@@ -1645,12 +1661,14 @@
                 <textarea id="craftWhitelist" class="form-control" rows="5" oninput="onCraftTextChange()"
                   onchange="onCraftOptionChange()"
                   placeholder="每行一項（洗圖只過濾黑名單可留空）&#10;例如：&#10;攻擊速度提高 (>10)&#10;最大生命 (>=90)&#10;全部法術技能寶石等級 +1"></textarea>
+                <div id="craftWhitelistErr" class="regex-err-msg"></div>
               </div>
               <div class="craft-col-top">
                 <label for="craftBlacklist" class="form-label text-danger">🚫 過濾詞綴（黑名單，命中重洗）</label>
                 <textarea id="craftBlacklist" class="form-control" rows="5" oninput="onCraftTextChange()"
                   onchange="onCraftOptionChange()"
                   placeholder="每行一項（命中任一即強制重洗）&#10;例如：&#10;反射.*物理傷害&#10;反射.*元素傷害&#10;無法偷取&#10;物品數量 (<70)"></textarea>
+                <div id="craftBlacklistErr" class="regex-err-msg"></div>
               </div>
             </div>
 
@@ -1685,12 +1703,14 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">1. 做裝通貨座標定位 (點擊抓取後回遊戲按 <span data-hk-mirror="hk_F7">F7</span>)</h6>
+              <h6 class="card-title text-light mb-0">1. 做裝通貨定位 (按 <span data-hk-mirror="hk_F7">F7</span>) <span id="poe2CoordSummaryBadge" class="badge bg-secondary-subtle text-secondary ms-1" style="font-size: 12px;">0/6</span></h6>
               <div class="d-flex align-items-center flex-nowrap">
                 <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" data-preview-group="poe2Bench:0" onclick="previewAnchorPoint('poe2Bench', 0)">👁️ 預覽全部</button>
-                <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="startBatchCapture('poe2Bench')">⚡ 連續抓取必填座標</button>
+                <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="startBatchCapture('poe2Bench')">⚡ 連續抓取</button>
+                <button type="button" id="btnTogglePoe2Coords" class="btn btn-outline-secondary btn-sm text-nowrap" onclick="toggleCoordCard('poe2CoordsBody', 'btnTogglePoe2Coords')">🔽 收合</button>
               </div>
             </div>
+            <div id="poe2CoordsBody">
             <div class="table-responsive">
               <table class="table table-dark table-sm table-bordered align-middle mb-0">
                 <thead>
@@ -1758,6 +1778,7 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
             </div>
           </div>
         </div>
@@ -1832,12 +1853,14 @@
                 <textarea id="poe2Whitelist" class="form-control" rows="5" oninput="onPoe2TextChange()"
                   onchange="onPoe2OptionChange()"
                   placeholder="每行一項，支援數字門檻 (>25) 或正則&#10;例如：&#10;移動速度提高 (>=25)&#10;技能等級"></textarea>
+                <div id="poe2WhitelistErr" class="regex-err-msg"></div>
               </div>
               <div class="craft-col-top">
                 <label for="poe2Blacklist" class="form-label text-danger">🚫 危險過濾詞（黑名單，命中跳過）</label>
                 <textarea id="poe2Blacklist" class="form-control" rows="5" oninput="onPoe2TextChange()"
                   onchange="onPoe2OptionChange()"
                   placeholder="每行一項（換界石命中即跳過留給重鑄台）&#10;例如：&#10;減少.*最大抗性&#10;時空鎖鍊&#10;恢復率"></textarea>
+                <div id="poe2BlacklistErr" class="regex-err-msg"></div>
               </div>
             </div>
             <div class="craft-rule-hint mt-2">

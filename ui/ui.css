@@ -993,3 +993,26 @@ select,
 .poe2-check-list .custom-check-row:last-child {
     margin-bottom: 0;
 }
+
+.regex-err-msg {
+    display: none;
+    margin-top: 4px;
+    font-size: 13px;
+    color: #f87171;
+    font-weight: 600;
+}
+
+.regex-err-msg.show {
+    display: block;
+}
+
+.form-control.is-regex-invalid {
+    border-color: #ef4444 !important;
+}
+
+.poe2-charm-hint {
+    font-size: 12px;
+    color: #f59e0b;
+    font-weight: 400;
+    margin-left: 4px;
+}
