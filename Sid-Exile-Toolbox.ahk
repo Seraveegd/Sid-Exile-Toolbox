@@ -56,6 +56,7 @@ GroupAdd, DualWins, % "ahk_id " . neutron.hWnd
 activeGameProfile := "PoE1"
 WASD模式 := 0
 藏身處自動暫停循環 := 1
+靜默啟動 := 0
 
 gosub, LoadActiveProfileSettings
 gosub,讀取討價還價定位
@@ -80,6 +81,8 @@ previewOverlayActive := false
 previewRestoreUI := false
 pendingPartyInviteId := ""
 pendingPartyInviteTick := 0
+pendingExitApp := false
+lastMatchedCraftRule := ""
 StatusHudTextHwnd := 0
 lastPoe1CraftSummary := ""
 lastPoe2CraftSummary := ""
@@ -394,6 +397,7 @@ NeutronCancelStartupAutoHide(neutron) {
 	return
 
 	F12::
+		pendingExitApp := true
 		try {
 			neutron.wnd.showExitModal()
 		}
@@ -402,10 +406,21 @@ NeutronCancelStartupAutoHide(neutron) {
 	return
 
 	延遲結束工具:
-	ExitApp
+		pendingExitApp := false
+		ExitApp
 	return
 
 	~*esc::
+		if (pendingExitApp)
+		{
+			pendingExitApp := false
+			SetTimer, 延遲結束工具, Off
+			try {
+				neutron.wnd.hideExitModal()
+			}
+			ToolTip("🛑 已取消結束工具")
+			return
+		}
 		if (previewOverlayActive)
 		{
 			HidePointPreviewMarkers(true)
@@ -474,20 +489,46 @@ NeutronCancelStartupAutoHide(neutron) {
 
 	ToolTip(label, durationMs := 3000)
 	{
+		if (label = "")
+		{
+			ToolTip,,,, 1
+			return
+		}
+		isAlert := (durationMs >= 4500 || InStr(label, "⚠️") = 1 || InStr(label, "🛑") = 1 || InStr(label, "🎉") = 1)
 		CoordMode, ToolTip, Screen
-		ToolTip, %label%, 18, 42
-		CoordMode, ToolTip, Relative
-		SetTimer, RemoveToolTip, % "-" . ((durationMs > 0) ? durationMs : 3000)
+		if (isAlert)
+		{
+			ToolTip, %label%, 18, 92, 2
+			CoordMode, ToolTip, Relative
+			SetTimer, RemoveAlertToolTip, % "-" . ((durationMs > 0) ? durationMs : 5000)
+		}
+		else
+		{
+			ToolTip, %label%, 18, 42, 1
+			CoordMode, ToolTip, Relative
+			SetTimer, RemoveToolTip, % "-" . ((durationMs > 0) ? durationMs : 3000)
+		}
 		return
 
 		RemoveToolTip:
-		ToolTip
+		ToolTip,,,, 1
+		Return
+
+		RemoveAlertToolTip:
+		ToolTip,,,, 2
 		Return
 	}
 
 	;[跳程指令區]---------------------------------------------------------------------------------------------------
 
 	起始盒子:
+		if (靜默啟動 = 1 || 靜默啟動 = "1" || 靜默啟動 = "true")
+		{
+			try {
+				neutron.wnd.syncDataFromAHK()
+			}
+			return
+		}
 		try {
 			neutron.wnd.syncDataFromAHK()
 			neutron.wnd.showStartupModal()
@@ -1562,7 +1603,8 @@ else
 {
 	if (F1模式 = "error" || F1模式 = "")
 	{
-		ToolTip("ℹ️ 尚未選擇 F1 模式，請按 Win + F1 切換或於設定視窗調整。", 4000)
+		hkF1Disp := FormatHotkeyDisplay(快捷鍵_F1, "F1")
+		ToolTip("ℹ️ 尚未選擇返角模式，請按 Win + " . hkF1Disp . " 切換或於設定視窗調整。", 4000)
 		return
 	}
 	if F1模式 = 返角模式
@@ -1629,7 +1671,8 @@ else
 {
 	if (回復模式 = "error" || 回復模式 = "")
 	{
-		ToolTip("ℹ️ 尚未選擇 F2 回復模式，請按 Win + F2 切換或於設定視窗調整。", 4000)
+		hkF2Disp := FormatHotkeyDisplay(快捷鍵_F2, "F2")
+		ToolTip("ℹ️ 尚未選擇回復模式，請按 Win + " . hkF2Disp . " 切換或於設定視窗調整。", 4000)
 		return
 	}
 	if 回復模式 = 暫離
@@ -1642,7 +1685,8 @@ else
 	  {
 	  StopUser = 0
 	  Gosub,關閉循環技能_Label
-	  ToolTip("已關閉[Ins]技能循環，進入暫離狀態。 ")
+	  hkInsDisp := FormatHotkeyDisplay(快捷鍵_Insert, "Insert")
+	  ToolTip("已關閉 [" . hkInsDisp . "] 技能循環，進入暫離狀態。 ")
 	  Gosub,暫離
 	  }
 	}
@@ -2239,6 +2283,8 @@ HK_F7_Label:
 			stepNum := batchCaptureTotal - batchCaptureQueue.Length()
 			nextLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
 			hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
+			if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
+				SetTimer, UpdateCaptureOverlay, 30
 			ToolTip("✅ 已儲存【" . savedLabel . "】`r⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 [" . hkF7Disp . "] (Esc 取消)", 8000)
 			return
 		}
@@ -2421,7 +2467,14 @@ NeutronSaveProfileSettings(neutron, wasdEnabled, silent:=0) {
 讀取介面設定:
 	IniRead, 啟用狀態HUD, sidtooldata.ini, 介面設定, 啟用狀態HUD, 1
 	IniRead, 藏身處自動暫停循環, sidtooldata.ini, 介面設定, 藏身處自動暫停循環, 1
+	IniRead, 靜默啟動, sidtooldata.ini, 介面設定, 靜默啟動, 0
 return
+
+NeutronSaveSilentStartupConfig(neutron, enabled) {
+	global 靜默啟動
+	靜默啟動 := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
+	IniWrite, % 靜默啟動, sidtooldata.ini, 介面設定, 靜默啟動
+}
 
 NeutronSaveHudConfig(neutron, enabled) {
 	global 啟用狀態HUD
@@ -2944,6 +2997,8 @@ StartBatchAnchorCapture(neutron, type, idsStr) {
 	FocusGameForOverlay()
 	firstLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
 	hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
+	if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
+		SetTimer, UpdateCaptureOverlay, 30
 	ToolTip("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)", 8000)
 }
 
@@ -3056,6 +3111,7 @@ NeutronGetSettings(neutron) {
 	json .= """clearBagIgnoreSlots"":""" . 清包保留格 . ""","
 	json .= """clearBagRefillPortal"":""" . 補充傳送卷軸 . ""","
 	json .= """enableStatusHud"":""" . 啟用狀態HUD . ""","
+	json .= """silentStartup"":""" . 靜默啟動 . ""","
 	json .= """hideoutAutoPause"":""" . 藏身處自動暫停循環 . ""","
 	json .= """activeProfile"":""" . activeGameProfile . ""","
 	json .= """wasdMode"":""" . WASD模式 . ""","
@@ -4261,7 +4317,8 @@ return
 		if (res = "SUCCESS")
 		{
 			SoundBeep, 750, 200
-			ToolTip("🎉 自動洗詞達標完成！" . FormatCraftStats(craftStats), 8000)
+			hitNote := (lastMatchedCraftRule != "") ? ("【命中：" . lastMatchedCraftRule . "】") : ""
+			ToolTip("🎉 自動洗詞達標完成！" . hitNote . FormatCraftStats(craftStats), 8000)
 		}
 	}
 
@@ -4270,7 +4327,7 @@ return
 	if (洗詞範圍 = "批次洗背包地圖")
 		summaryStatus := stoppedEarly ? ("已中止（完成 " . craftedCount . " / 跳過 " . skippedCount . "）") : ("已完成 " . craftedCount . " 張地圖（跳過 " . skippedCount . "）")
 	else
-		summaryStatus := (res = "SUCCESS") ? "達標完成" : "已停止 / 未達標"
+		summaryStatus := (res = "SUCCESS") ? ("達標完成" . ((lastMatchedCraftRule != "") ? ("【" . lastMatchedCraftRule . "】") : "")) : "已停止 / 未達標"
 	lastPoe1CraftSummary := "[" . finishTs . "] " . 洗詞模式 . " — " . summaryStatus . ((statsPart != "") ? statsPart : "（無通貨消耗）")
 
 	Clipboard := ClipSaved
@@ -4581,14 +4638,18 @@ CraftKeywordMatch(text, pattern)
 	return CraftLineMatchesBase(text, pat)
 }
 
-MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic)
+MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic, ByRef matchedRule := "")
 {
+	matchedRule := ""
 	; 1. 黑名單優先過濾（命中任一不要的詞立即重洗）
 	Loop, Parse, blacklistStr, `n, `r
 	{
 		kw := Trim(A_LoopField)
 		if (kw != "" && CraftKeywordMatch(modText, kw))
+		{
+			matchedRule := kw
 			return "BLACKLIST"
+		}
 	}
 
 	; 2. 白名單檢查（若白名單留空，代表僅需無黑名單即可停手）
@@ -4600,7 +4661,10 @@ MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic)
 			wlItems.Push(kw)
 	}
 	if (wlItems.Length() = 0)
+	{
+		matchedRule := "無黑名單即通過"
 		return "MATCH"
+	}
 
 	if (matchLogic = "AND")
 	{
@@ -4609,6 +4673,7 @@ MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic)
 			if !CraftKeywordMatch(modText, kw)
 				return "NOMATCH"
 		}
+		matchedRule := "全部 " . wlItems.Length() . " 條白名單"
 		return "MATCH"
 	}
 	else
@@ -4616,7 +4681,10 @@ MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic)
 		for _, kw in wlItems
 		{
 			if CraftKeywordMatch(modText, kw)
+			{
+				matchedRule := kw
 				return "MATCH"
+			}
 		}
 		return "NOMATCH"
 	}
@@ -4798,7 +4866,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				tries++
 				continue
 			}
-			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
 			if (ruleRes = "BLACKLIST")
 			{
 				UseCurrencyOnTarget(洗詞改造_X, 洗詞改造_Y, tgtX, tgtY, delayMs, "改造")
@@ -4820,6 +4888,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 						tries++
 						continue
 					}
+					lastMatchedCraftRule := matchedRule
 					if (useVaal)
 						UseCurrencyOnTarget(洗詞瓦爾_X, 洗詞瓦爾_Y, tgtX, tgtY, delayMs, "瓦爾")
 					return "SUCCESS"
@@ -4843,6 +4912,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				}
 				if (ruleRes = "MATCH")
 				{
+					lastMatchedCraftRule := matchedRule
 					if (useVaal)
 						UseCurrencyOnTarget(洗詞瓦爾_X, 洗詞瓦爾_Y, tgtX, tgtY, delayMs, "瓦爾")
 					return "SUCCESS"
@@ -4868,9 +4938,10 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				tries++
 				continue
 			}
-			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
 			if (ruleRes = "MATCH")
 			{
+				lastMatchedCraftRule := matchedRule
 				if (useVaal)
 					UseCurrencyOnTarget(洗詞瓦爾_X, 洗詞瓦爾_Y, tgtX, tgtY, delayMs, "瓦爾")
 				return "SUCCESS"
@@ -4903,9 +4974,10 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				ToolTip("⚠️ 混沌石模式遇藍裝需設定【重鑄石】與【點金石】座標。" . FormatCraftStats(craftStats))
 				return "STOP"
 			}
-			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
 			if (ruleRes = "MATCH")
 			{
+				lastMatchedCraftRule := matchedRule
 				if (useVaal)
 					UseCurrencyOnTarget(洗詞瓦爾_X, 洗詞瓦爾_Y, tgtX, tgtY, delayMs, "瓦爾")
 				return "SUCCESS"
@@ -5699,11 +5771,11 @@ RunPoe2BaseFilterCraft()
 						craftedCnt++
 					break
 				}
-				if (hasWhitelist && MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯) = "MATCH")
+				if (hasWhitelist && MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, matchedRule) = "MATCH")
 				{
 					SoundBeep, 750, 250
 					MouseMove, %slotX%, %slotY%, 0
-					ToolTip("🎉 底材命中白名單！位置：第 " . colIdx . " 欄 第 " . rowIdx . " 列" . FormatCraftStats(craftStats), 8000)
+					ToolTip("🎉 底材命中白名單【" . matchedRule . "】！位置：第 " . colIdx . " 欄 第 " . rowIdx . " 列" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				if (info.modCount < 2 && !augTried && PoE2增幅_X > 0)
@@ -5741,5 +5813,172 @@ RunPoe2BaseFilterCraft()
 		return
 	}
 	ToolTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . augNote . FormatCraftStats(craftStats), 8000)
+}
+
+NeutronDryRunCraftRules(neutron, scopeMode) {
+	global autoCraftActive, autoCraftStopRequested
+	global 洗詞範圍, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, 洗詞目標_X, 洗詞目標_Y, lastPoe1CraftSummary
+	global PoE2模式, PoE2最小Tier, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, lastPoe2CraftSummary
+	global 背包左上_X, 背包右下_X, 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array
+
+	if (scopeMode = "poe1")
+	{
+		if (洗詞範圍 = "單一目標格" && (洗詞目標_X <= 0 || 洗詞目標_Y <= 0))
+		{
+			ToolTip("⚠️ 請先設定【目標裝備/地圖格】座標再進行試掃！", 4500)
+			OpenUISection("craft")
+			return
+		}
+		if (洗詞範圍 = "批次洗背包地圖" && (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0))
+		{
+			ToolTip("⚠️ 批次掃描需先完成背包首末格定位！", 4500)
+			OpenUISection("anchor")
+			return
+		}
+	}
+	else
+	{
+		if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
+		{
+			ToolTip("⚠️ 請先至 PoE 2「📍 座標定位」完成背包首末格定位再進行試掃！", 4500)
+			OpenUISection("anchor")
+			return
+		}
+	}
+
+	neutron.Hide()
+	FocusGameForOverlay()
+	Sleep, 120
+	if ((scopeMode = "poe1" && !IsPoE1Active()) || (scopeMode = "poe2" && !IsPoE2Active()))
+	{
+		ToolTip("⚠️ 未偵測到對應代別的遊戲視窗在前景，無法進行規則試掃！", 4500)
+		return
+	}
+
+	autoCraftActive := true
+	autoCraftStopRequested := false
+	UpdateStatusHud()
+	ClipSaved := ClipboardAll
+
+	matchCnt := 0
+	blCnt := 0
+	missCnt := 0
+	skipCnt := 0
+	scannedCnt := 0
+	firstMatchInfo := ""
+	firstBlInfo := ""
+
+	if (scopeMode = "poe1" && 洗詞範圍 != "批次洗背包地圖")
+	{
+		itemText := CopyPoEItemAt(洗詞目標_X, 洗詞目標_Y)
+		if (itemText = "")
+		{
+			ToolTip("⚠️ 無法讀取目標格物品資訊，請確認貨幣頁與目標物品已擺放正確。", 6000)
+		}
+		else
+		{
+			info := ParsePoEItemInfo(itemText)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
+			titleTag := (info.itemTitle != "") ? info.itemTitle : "目標物品"
+			if (ruleRes = "BLACKLIST")
+				resTxt := "🚫 命中黑名單【" . matchedRule . "】"
+			else if (ruleRes = "MATCH")
+				resTxt := "🎉 命中白名單【" . matchedRule . "】"
+			else
+				resTxt := "ℹ️ 未達白名單"
+			ToolTip("🧪 試掃完成（未消耗通貨）｜" . titleTag . " → " . resTxt, 8000)
+			FormatTime, ts,, HH:mm:ss
+			lastPoe1CraftSummary := "[" . ts . "] 規則試掃 — " . resTxt
+		}
+	}
+	else
+	{
+		minTierReq := (PoE2最小Tier + 0 > 0) ? (PoE2最小Tier + 0) : 1
+		Loop, 12
+		{
+			colIdx := A_Index
+			slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
+			ToolTip("🧪 規則試掃中（不點通貨）：第 " . colIdx . "/12 欄 (Esc 中止)...", 3000)
+			Loop, 5
+			{
+				if (autoCraftStopRequested || GetKeyState("Esc", "P") || GetKeyState("Esc"))
+					break 2
+				rowIdx := A_Index
+				slotIdx := (colIdx - 1) * 5 + rowIdx
+				if (清包保留Array[slotIdx])
+					continue
+				slotY := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
+				itemText := (scopeMode = "poe2") ? CopyPoe2SlotQuick(slotX, slotY, false) : CopyPoEItemAt(slotX, slotY)
+				if (itemText = "")
+					continue
+				scannedCnt++
+				info := ParsePoEItemInfo(itemText)
+				if (scopeMode = "poe1")
+				{
+					if (!info.isMap || info.isCorrupted || info.isUnidentified)
+					{
+						skipCnt++
+						continue
+					}
+					res := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, mRule)
+				}
+				else
+				{
+					if (PoE2模式 = "底材蛻變增幅篩選")
+					{
+						if (info.rarity = "" || info.rarity = "Unique" || info.rarity = "Rare" || info.isCorrupted || info.isUnidentified || info.isWaystone || info.isGem || info.isCurrency || info.isFlaskOrCharm)
+						{
+							skipCnt++
+							continue
+						}
+					}
+					else
+					{
+						if (!info.isWaystone || info.isCorrupted || info.isUnidentified || info.waystoneTier < minTierReq)
+						{
+							skipCnt++
+							continue
+						}
+					}
+					res := MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, mRule)
+				}
+				if (res = "BLACKLIST")
+				{
+					blCnt++
+					if (firstBlInfo = "")
+						firstBlInfo := "第" . colIdx . "欄" . rowIdx . "列【" . mRule . "】"
+				}
+				else if (res = "MATCH")
+				{
+					matchCnt++
+					if (firstMatchInfo = "")
+						firstMatchInfo := "第" . colIdx . "欄" . rowIdx . "列【" . mRule . "】"
+				}
+				else
+					missCnt++
+			}
+		}
+		summaryMsg := "掃描 " . scannedCnt . " 件｜達標 " . matchCnt . " / 黑名單 " . blCnt . " / 未達標 " . missCnt . " / 略過 " . skipCnt
+		detailNote := ""
+		if (firstMatchInfo != "")
+			detailNote .= "`r✅ 首個達標：" . firstMatchInfo
+		if (firstBlInfo != "")
+			detailNote .= "`r🚫 首個黑名單：" . firstBlInfo
+		ToolTip("🧪 試掃完成（未消耗通貨）｜" . summaryMsg . detailNote, 9000)
+		FormatTime, ts,, HH:mm:ss
+		if (scopeMode = "poe1")
+			lastPoe1CraftSummary := "[" . ts . "] 規則試掃 — " . summaryMsg
+		else
+			lastPoe2CraftSummary := "[" . ts . "] 規則試掃 — " . summaryMsg
+	}
+
+	Clipboard := ClipSaved
+	ClipSaved := ""
+	autoCraftActive := false
+	autoCraftStopRequested := false
+	UpdateStatusHud()
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
 }
 

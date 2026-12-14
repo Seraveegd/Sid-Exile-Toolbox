@@ -100,21 +100,17 @@ After extracting, double-click `Sid-Exile-Toolbox.ahk` to start.
 
 ---
 
-## 🔍 Detection Point Settings (Win + C)
+## 🔍 Anchor & Color Setup (F7)
 
-| # | Description |
-|---|-------------|
-| 1 | HP bar above character (color when out of HP) |
-| 2 | Logout point on HP bar above character (color when out of HP) |
-| 3 | Bottom-right mana orb (color when full) |
-| 4 | Scene detection point (black time area above flask bar) |
-| 5 | Enter dialog box (1) black area |
-| 6 | Enter dialog box (2) black area |
-| 7 | HP detection point for chaos damage penetrating ES |
-| 8 | Logout point for chaos damage penetrating ES |
-| 9 | Bottom-left life pool (color when full) |
+Press **F7** (or click **📍 Capture** in UI → **📍 座標與顏色定位設置**) to capture screen positions and preview them visually via **👁️**:
 
-Settings are stored in `sidtooldata.ini`, with support for up to three character profiles.
+| # / Group | Description |
+|-----------|-------------|
+| 5 & 6 | Enter dialog box (1)(2) black background (auto-detects chat/typing mode) |
+| Bag 1 & 2 | Inventory top-left & bottom-right slots (builds the 5×12 grid) |
+| PoE 1 / PoE 2 Benches | Tujen Haggle, Gem Swap, PoE 1 Currency/Crafting, PoE 2 Salvage / Reforge / Waystone currencies |
+
+Settings are stored in `sidtooldata.ini`, with automatic separate sections for **PoE 1** and **PoE 2**.
 
 ---
 
@@ -247,21 +243,17 @@ git clone https://github.com/Sid-1996/Sid-Exile-Toolbox.git
 
 ---
 
-## 🔍 偵測點設定 (Win + C)
+## 🔍 基礎座標與定位設定 (F7)
 
-| 代號 | 說明 |
-|------|------|
-| 1 | 人物頭上血條（沒血時的顏色） |
-| 2 | 人物頭上血條返角點（沒血時的顏色） |
-| 3 | 右下魔力球（滿魔時的顏色） |
-| 4 | 場景偵測點（藥劑欄上方黑色時間區域） |
-| 5 | Enter 對話框 (1) 黑色區域（一般聊天列底色） |
-| 6 | Enter 對話框 (2) 黑色區域（開啟背包或面板位移後的聊天列底色） |
-| 7 | 混傷穿透 ES 的血條偵測點 |
-| 8 | 混傷穿透 ES 的血條返角點 |
-| 9 | 左下血球池（滿血時的顏色） |
+在設定面板的「📍 **座標與顏色定位設置**」按下 **📍 抓取** 後回遊戲對準位置按 **F7** 即可完成定位，並可隨時點擊 **👁️ 預覽**於畫面檢查對準狀況：
 
-設定儲存於 `sidtooldata.ini`。
+| 定位項目 | 說明 |
+|----------|------|
+| 對話框黑幕 (代號 5、6) | Enter 對話框一般列與開包位移列底色，用於自動切換遊戲／文字模式 |
+| 背包首末格 (代號 1、2) | 背包左上第一格與右下最後一格中心點，用於計算 5×12 背包格座標 |
+| PoE 1 / PoE 2 專屬座標 | 討價還價、交換寶石、自動洗詞通貨、PoE 2 智慧回收台與 3 合 1 重鑄台按鈕 |
+
+設定自動儲存於 `sidtooldata.ini`，並依 **PoE 1** 與 **PoE 2** 自動分開存檔管理。
 
 ---
 

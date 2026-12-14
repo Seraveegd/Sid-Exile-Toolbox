@@ -107,6 +107,7 @@ function syncDataFromAHK() {
             clearBagMode: 'clearBagMode',
             clearBagRefillPortal: 'clearBagRefillPortal',
             enableStatusHud: 'enableStatusHud',
+            silentStartup: 'silentStartup',
             mineMode: 'mineMode',
             mineStaffMode: 'mineStaffMode',
             mineKey: 'mineKey',
@@ -213,8 +214,12 @@ function syncDataFromAHK() {
         updateCraftUIHints();
         updatePoe2UIHints();
         updateFlaskUIState();
+        updateClearBagHint();
         updatePreviewAndClearButtons();
         validateAllRuleTextareas();
+        var elSilent = document.getElementById('silentStartup');
+        var elSilentModal = document.getElementById('silentStartupModalCheck');
+        if (elSilent && elSilentModal) elSilentModal.checked = !!elSilent.checked;
         var elCraftSum = document.getElementById('craftLastSummaryText');
         if (elCraftSum) {
             elCraftSum.textContent = (data.lastPoe1CraftSummary !== undefined && data.lastPoe1CraftSummary !== '') ? data.lastPoe1CraftSummary : '尚無執行紀錄';
@@ -775,15 +780,25 @@ function saveFlaskConfig(silent) {
     );
 }
 
+function clampNumericValue(rawVal, minVal, maxVal, defVal) {
+    var n = parseInt(String(rawVal), 10);
+    if (isNaN(n)) return defVal;
+    if (n < minVal) return minVal;
+    if (maxVal !== null && maxVal !== undefined && n > maxVal) return maxVal;
+    return n;
+}
+
 //儲存技能連段設定
 function saveComboConfig(silent) {
     if (typeof ahk === 'undefined') return;
+    var d1 = clampNumericValue(document.getElementById('comboDelay1').value, 0, 10000, 100);
+    var d2 = clampNumericValue(document.getElementById('comboDelay2').value, 0, 10000, 100);
     ahk.NeutronSaveSkillComboConfig(
         document.getElementById('comboStatus').value,
         document.getElementById('comboKey1').value,
-        document.getElementById('comboDelay1').value,
+        d1,
         document.getElementById('comboKey2').value,
-        document.getElementById('comboDelay2').value,
+        d2,
         document.getElementById('comboKey3').value,
         silent ? 1 : 0
     );
@@ -801,6 +816,20 @@ function saveLoopConfig(silent) {
         document.getElementById('loopT3').value,
         silent ? 1 : 0
     );
+}
+
+function updateClearBagHint() {
+    var modeEl = document.getElementById('clearBagMode');
+    var hintEl = document.getElementById('clearBagModeHint');
+    if (!modeEl || !hintEl) return;
+    var m = modeEl.value || '';
+    if (m.indexOf('掃描') !== -1) {
+        hintEl.textContent = '💡 掃描式：比對空背包背景色後只點擊有物品的格子；若更改遊戲解析度、UI 縮放或跨代遊玩，請清空背包後重新擷取背景色。';
+    } else if (m.indexOf('按壓') !== -1) {
+        hintEl.textContent = '💡 按壓式：開啟背包後按住清包鍵依序快速存倉／移動物品（適合只清部分區域或搭配手動控制節奏）。';
+    } else {
+        hintEl.textContent = '💡 自動式：按一下清包熱鍵即自動依序 Ctrl+點擊 全部非保留格（建議一般日常刷圖清倉使用）。';
+    }
 }
 
 //儲存清包模式與保留格子設定
@@ -904,9 +933,10 @@ function clearBagSelectPreset(preset) {
 //儲存滑鼠連點設定
 function saveClickerConfig(silent) {
     if (typeof ahk === 'undefined') return;
+    var spd = clampNumericValue(document.getElementById('clickSpeed').value, 20, 2000, 50);
     ahk.NeutronSaveClickerConfig(
         document.getElementById('clickMode').value,
-        document.getElementById('clickSpeed').value,
+        spd,
         silent ? 1 : 0
     );
 }
@@ -915,13 +945,15 @@ function saveClickerConfig(silent) {
 function saveMineConfig(silent) {
     if (typeof ahk === 'undefined') return;
     var detEl = document.getElementById('detonateKey');
+    var md1 = clampNumericValue(document.getElementById('mineDelay1').value, 10, 5000, 300);
+    var md2 = clampNumericValue(document.getElementById('mineDelay2').value, 10, 5000, 300);
     ahk.NeutronSaveMineConfig(
         document.getElementById('mineMode').value,
         document.getElementById('mineStaffMode').value,
         document.getElementById('mineKey').value,
-        document.getElementById('mineDelay1').value,
+        md1,
         document.getElementById('smokeKey').value,
-        document.getElementById('mineDelay2').value,
+        md2,
         silent ? 1 : 0,
         detEl ? detEl.value : 'D'
     );
@@ -934,6 +966,19 @@ function saveHudConfig() {
     if (!el || typeof ahk === 'undefined') return;
     ahk.NeutronSaveHudConfig(el.checked ? 1 : 0);
     showSaveToast();
+}
+
+function saveSilentStartupConfig(fromModal) {
+    var elMain = document.getElementById('silentStartup');
+    var elModal = document.getElementById('silentStartupModalCheck');
+    var isOn = fromModal ? (elModal ? elModal.checked : false) : (elMain ? elMain.checked : false);
+    if (elMain) elMain.checked = isOn;
+    if (elModal) elModal.checked = isOn;
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronSaveSilentStartupConfig(isOn ? 1 : 0);
+        showSaveToast();
+    } catch (e) {}
 }
 
 var autoSaveTimers = {};
@@ -1218,13 +1263,15 @@ function saveCraftConfig(silent) {
     var elR = document.getElementById('craftColorR');
     var elG = document.getElementById('craftColorG');
     var elB = document.getElementById('craftColorB');
+    var maxTries = clampNumericValue(document.getElementById('craftMaxTries').value, 1, 99999, 200);
+    var craftDel = clampNumericValue(document.getElementById('craftDelay').value, 40, 5000, 120);
     ahk.NeutronSaveCraftConfig(
         document.getElementById('craftScope').value,
         document.getElementById('craftMode').value,
         document.getElementById('craftMatchLogic').value,
         document.getElementById('craftUseVaal').checked ? 1 : 0,
-        document.getElementById('craftMaxTries').value,
-        document.getElementById('craftDelay').value,
+        maxTries,
+        craftDel,
         document.getElementById('craftWhitelist').value,
         document.getElementById('craftBlacklist').value,
         silent ? 1 : 0,
@@ -1423,6 +1470,37 @@ function showExitModal() {
     }
 }
 
+function hideExitModal() {
+    var el = document.getElementById('exitModal');
+    if (el) {
+        el.classList.remove('show');
+        el.style.display = 'none';
+    }
+}
+
+function dryRunCraftRules(scopeMode) {
+    if (typeof ahk === 'undefined') return;
+    var ok = true;
+    if (scopeMode === 'poe1') {
+        ok = validateRuleTextarea('craftWhitelist', 'craftWhitelistErr') && validateRuleTextarea('craftBlacklist', 'craftBlacklistErr');
+        if (!ok) {
+            showSaveToast('⚠️ 請先修正白名單／黑名單內的紅色正則語法錯誤！', true);
+            return;
+        }
+        saveCraftConfig(true);
+    } else {
+        ok = validateRuleTextarea('poe2Whitelist', 'poe2WhitelistErr') && validateRuleTextarea('poe2Blacklist', 'poe2BlacklistErr');
+        if (!ok) {
+            showSaveToast('⚠️ 請先修正白名單／黑名單內的紅色正則語法錯誤！', true);
+            return;
+        }
+        savePoe2Config(true);
+    }
+    try {
+        ahk.NeutronDryRunCraftRules(scopeMode);
+    } catch (e) {}
+}
+
 var poe2SaveTimer = null;
 
 function setDisplay(id, visible, displayVal) {
@@ -1510,6 +1588,8 @@ function startBatchCapture(type) {
 function savePoe2Config(silent) {
     if (typeof ahk === 'undefined') return;
     try {
+        var p2Tries = clampNumericValue(document.getElementById('poe2MaxTries').value, 1, 99999, 120);
+        var p2Delay = clampNumericValue(document.getElementById('poe2Delay').value, 40, 5000, 120);
         ahk.NeutronSavePoe2Config(
             document.getElementById('poe2Mode').value,
             document.getElementById('poe2MinTier').value,
@@ -1517,8 +1597,8 @@ function savePoe2Config(silent) {
             document.getElementById('poe2AddRegalExalt').checked ? 1 : 0,
             document.getElementById('poe2TargetMods').value,
             document.getElementById('poe2UseVaal').checked ? 1 : 0,
-            document.getElementById('poe2MaxTries').value,
-            document.getElementById('poe2Delay').value,
+            p2Tries,
+            p2Delay,
             document.getElementById('poe2MatchLogic').value,
             document.getElementById('poe2Whitelist').value,
             document.getElementById('poe2Blacklist').value,

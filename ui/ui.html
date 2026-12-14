@@ -217,7 +217,7 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">🎛️ 快速指令與開關模式 <span class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size: 12px;">● 即時同步</span></h6>
-              <small class="text-secondary">亦可於遊戲內使用 Win + F1 / F2 / End 快速切換</small>
+              <small class="text-secondary">亦可於遊戲內使用 Win + <span data-hk-mirror="hk_F1">F1</span> / <span data-hk-mirror="hk_F2">F2</span> / <span data-hk-mirror="hk_End">End</span> 快速切換</small>
             </div>
             <div class="row g-2">
               <div class="col-md-4">
@@ -413,7 +413,11 @@
           <div class="card-body py-2">
             <label class="custom-check-row" for="enableStatusHud">
               <input type="checkbox" id="enableStatusHud" onchange="saveHudConfig()">
-              <span>啟用遊戲／文字模式「微型狀態指示點 HUD」（於遊戲左上角顯示 🟢 遊戲模式 / 🟠 文字模式 / 🔵 洗詞中）</span>
+              <span>啟用遊戲／文字模式「膠囊狀態 HUD」（於遊戲左上角顯示 PoE1/PoE2 遊戲、文字｜Esc返、作業中，滑鼠懸停展開總覽）</span>
+            </label>
+            <label class="custom-check-row mt-2 mb-0" for="silentStartup">
+              <input type="checkbox" id="silentStartup" onchange="saveSilentStartupConfig(false)">
+              <span>🔕 靜默啟動（啟動時直接常駐右下角系統匣，不彈出起始通知視窗）</span>
             </label>
           </div>
         </div>
@@ -423,7 +427,10 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">畫面與人物偵測點</h6>
-              <button type="button" class="btn btn-outline-secondary btn-sm" data-preview-group="color:0" onclick="previewAnchorPoint('color', 0)">👁️ 預覽全部</button>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" data-preview-group="color:0" onclick="previewAnchorPoint('color', 0)">👁️ 預覽全部</button>
+                <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="ahk.StartBatchAnchorCapture('color', '5,6')">⚡ 連續抓取(5→6)</button>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
@@ -434,7 +441,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 215px;" class="text-center">操作</th>
+                    <th style="width: 230px;" class="text-center text-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -495,7 +502,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 215px;" class="text-center">操作</th>
+                    <th style="width: 230px;" class="text-center text-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -556,7 +563,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 215px;" class="text-center">操作</th>
+                    <th style="width: 230px;" class="text-center text-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -607,7 +614,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 215px;" class="text-center">操作</th>
+                    <th style="width: 230px;" class="text-center text-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -662,7 +669,7 @@
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
                     <th style="width: 140px;">顏色色碼 / 預覽</th>
-                    <th style="width: 215px;" class="text-center">操作</th>
+                    <th style="width: 230px;" class="text-center text-nowrap">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -721,7 +728,7 @@
             <div class="row g-3 align-items-end">
               <div class="col-md-6">
                 <label for="clearBagMode" class="form-label mb-1 small text-secondary">清包模式 (選擇即可自動切換並儲存)</label>
-                <select id="clearBagMode" class="form-select form-select-sm" onchange="saveClearBagConfig(true)">
+                <select id="clearBagMode" class="form-select form-select-sm" onchange="updateClearBagHint(); saveClearBagConfig(true);">
                   <option value="自動式">自動式清包</option>
                   <option value="按壓式">按壓式清包</option>
                   <option value="掃描式">掃描式清包 (只點非空包格)</option>
@@ -734,6 +741,7 @@
                 </div>
               </div>
             </div>
+            <div id="clearBagModeHint" class="text-info small mt-2"></div>
           </div>
         </div>
 
@@ -745,7 +753,7 @@
             </div>
             <label class="custom-check-row mb-2" for="clearBagRefillPortal">
               <input type="checkbox" id="clearBagRefillPortal" onchange="saveClearBagConfig(true)">
-              <span>清倉前自動補充傳送卷軸（請先手動切換至通貨頁，建議於保留格預留捲軸疊或空位以免滿包無法放入；按 F3 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
+              <span>清倉前自動補充傳送卷軸（請先手動切換至通貨頁，建議於保留格預留捲軸疊或空位以免滿包無法放入；按 <span data-hk-mirror="hk_F3">F3</span> 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
             </label>
             <div
               class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
@@ -1252,28 +1260,28 @@
             <div class="row g-2 mb-2">
               <div class="col-md-6">
                 <label for="comboKey1" class="form-label">技能 1</label>
-                <input type="text" id="comboKey1" class="form-control" placeholder="Q">
+                <input type="text" id="comboKey1" class="form-control" list="mainSkillOptions" placeholder="Q (或滑鼠鍵/Off)">
               </div>
               <div class="col-md-6">
                 <label for="comboDelay1" class="form-label">延遲 1 (ms)</label>
-                <input type="number" id="comboDelay1" class="form-control" placeholder="100">
+                <input type="number" id="comboDelay1" class="form-control" min="0" max="10000" placeholder="100">
               </div>
             </div>
 
             <div class="row g-2 mb-2">
               <div class="col-md-6">
                 <label for="comboKey2" class="form-label">技能 2</label>
-                <input type="text" id="comboKey2" class="form-control" placeholder="W">
+                <input type="text" id="comboKey2" class="form-control" list="mainSkillOptions" placeholder="W (或滑鼠鍵/Off)">
               </div>
               <div class="col-md-6">
                 <label for="comboDelay2" class="form-label">延遲 2 (ms)</label>
-                <input type="number" id="comboDelay2" class="form-control" placeholder="100">
+                <input type="number" id="comboDelay2" class="form-control" min="0" max="10000" placeholder="100">
               </div>
             </div>
 
             <div class="mb-2">
               <label for="comboKey3" class="form-label">技能 3</label>
-              <input type="text" id="comboKey3" class="form-control" placeholder="E">
+              <input type="text" id="comboKey3" class="form-control" list="mainSkillOptions" placeholder="E (填 Off 停用)">
             </div>
           </div>
         </div>
@@ -1300,23 +1308,23 @@
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">技能循環 (1 ~ 3)</h6>
+            <h6 class="card-title text-light mb-2">技能循環 (1 ~ 3) <small class="text-muted fw-normal">(時間填 off 或留空即停用)</small></h6>
 
             <div class="row g-2 mb-2">
               <div class="col-md-6"><label class="form-label">循環技能 1 key</label><input type="text" id="loop1"
-                  class="form-control" placeholder="T"></div>
+                  class="form-control" list="mainSkillOptions" placeholder="T"></div>
               <div class="col-md-6"><label class="form-label">間隔時間 1 (ms / off)</label><input type="text" id="loopT1"
                   class="form-control" placeholder="5000"></div>
             </div>
             <div class="row g-2 mb-2">
               <div class="col-md-6"><label class="form-label">循環技能 2 key</label><input type="text" id="loop2"
-                  class="form-control" placeholder="r"></div>
+                  class="form-control" list="mainSkillOptions" placeholder="r"></div>
               <div class="col-md-6"><label class="form-label">間隔時間 2 (ms / off)</label><input type="text" id="loopT2"
                   class="form-control" placeholder="off"></div>
             </div>
             <div class="row g-2">
               <div class="col-md-6"><label class="form-label">循環技能 3 key</label><input type="text" id="loop3"
-                  class="form-control" placeholder="e"></div>
+                  class="form-control" list="mainSkillOptions" placeholder="e"></div>
               <div class="col-md-6"><label class="form-label">間隔時間 3 (ms / off)</label><input type="text" id="loopT3"
                   class="form-control" placeholder="off"></div>
             </div>
@@ -1346,8 +1354,8 @@
               </select>
             </div>
             <div class="mb-1">
-              <label for="clickSpeed" class="form-label">連點間隔速度 (ms)</label>
-              <input type="number" id="clickSpeed" class="form-control" placeholder="50">
+              <label for="clickSpeed" class="form-label">連點間隔速度 (ms，建議 20 ~ 200)</label>
+              <input type="number" id="clickSpeed" class="form-control" min="20" max="2000" placeholder="50">
             </div>
           </div>
         </div>
@@ -1385,17 +1393,17 @@
 
             <div class="row g-2 mb-2">
               <div class="col-md-4"><label class="form-label">地雷 Key</label><input type="text" id="mineKey"
-                  class="form-control" placeholder="Q (支援任意技能鍵)"></div>
+                  class="form-control" list="mainSkillOptions" placeholder="Q (支援任意技能鍵)"></div>
               <div class="col-md-4"><label class="form-label">引爆延遲 1 (ms)</label><input type="number" id="mineDelay1"
-                  class="form-control" placeholder="300"></div>
+                  class="form-control" min="10" max="5000" placeholder="300"></div>
               <div class="col-md-4"><label class="form-label">引爆技能 Key</label><input type="text" id="detonateKey"
-                  class="form-control" placeholder="D"></div>
+                  class="form-control" list="mainSkillOptions" placeholder="D"></div>
             </div>
             <div class="row g-2">
               <div class="col-md-6"><label class="form-label">煙霧地雷 Key</label><input type="text" id="smokeKey"
-                  class="form-control" placeholder="W (支援任意技能鍵)"></div>
+                  class="form-control" list="mainSkillOptions" placeholder="W (支援任意技能鍵)"></div>
               <div class="col-md-6"><label class="form-label">引爆延遲 2 (ms)</label><input type="number" id="mineDelay2"
-                  class="form-control" placeholder="300"></div>
+                  class="form-control" min="10" max="5000" placeholder="300"></div>
             </div>
           </div>
         </div>
@@ -1614,12 +1622,12 @@
               </div>
               <div class="craft-col">
                 <label for="craftMaxTries" class="form-label">最大洗詞次數上限</label>
-                <input type="number" id="craftMaxTries" class="form-control" placeholder="200"
+                <input type="number" id="craftMaxTries" class="form-control" min="1" max="99999" placeholder="200"
                   oninput="onCraftTextChange()" onchange="onCraftOptionChange()">
               </div>
               <div class="craft-col">
-                <label for="craftDelay" class="form-label">洗詞操作延遲 (ms)</label>
-                <input type="number" id="craftDelay" class="form-control" placeholder="120"
+                <label for="craftDelay" class="form-label">洗詞操作延遲 (ms，最小 40)</label>
+                <input type="number" id="craftDelay" class="form-control" min="40" max="5000" placeholder="120"
                   oninput="onCraftTextChange()" onchange="onCraftOptionChange()">
               </div>
             </div>
@@ -1633,7 +1641,10 @@
 
         <div id="craftRulesCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-3">3. 詞綴群組與過濾規則</h6>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="card-title text-light mb-0">3. 詞綴群組與過濾規則</h6>
+              <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="dryRunCraftRules('poe1')">🧪 試掃目前規則 (不消耗通貨)</button>
+            </div>
 
             <div class="craft-preset-box">
               <div class="craft-grid-2" style="margin-bottom: 0;">
@@ -1816,12 +1827,12 @@
               </div>
               <div class="craft-col" id="poe2MaxTriesWrap">
                 <label for="poe2MaxTries" class="form-label">最大通貨操作上限</label>
-                <input type="number" id="poe2MaxTries" class="form-control" placeholder="120"
+                <input type="number" id="poe2MaxTries" class="form-control" min="1" max="99999" placeholder="120"
                   oninput="onPoe2TextChange()" onchange="onPoe2OptionChange()">
               </div>
               <div class="craft-col" id="poe2DelayWrap">
-                <label for="poe2Delay" class="form-label">操作延遲 (ms)</label>
-                <input type="number" id="poe2Delay" class="form-control" placeholder="120" oninput="onPoe2TextChange()"
+                <label for="poe2Delay" class="form-label">操作延遲 (ms，最小 40)</label>
+                <input type="number" id="poe2Delay" class="form-control" min="40" max="5000" placeholder="120" oninput="onPoe2TextChange()"
                   onchange="onPoe2OptionChange()">
               </div>
             </div>
@@ -1846,7 +1857,10 @@
 
         <div id="poe2RulesCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-3">3. 換界石 / 底材詞綴過濾規則</h6>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="card-title text-light mb-0">3. 換界石 / 底材詞綴過濾規則</h6>
+              <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="dryRunCraftRules('poe2')">🧪 試掃目前規則 (不消耗通貨)</button>
+            </div>
             <div class="craft-grid-2" style="margin-bottom: 0;">
               <div class="craft-col-top">
                 <label for="poe2Whitelist" class="form-label text-success">✅ 目標詞綴（白名單，留空＝無黑名單即通過）</label>
@@ -1935,7 +1949,11 @@
           <p class="mb-2">使用自訂快捷鍵（目前為 <span class="kbd-badge" style="min-width: unset; padding: 2px 10px;" data-hk-mirror="hk_OpenUI">`</span>）可隨時開啟
             / 關閉本菜單。</p>
           <p class="text-secondary small mb-1">點擊任意處或下方按鈕即可保留視窗；若無操作將於 <strong>3 秒後自動縮小至右下角系統匣</strong>。</p>
-          <p class="text-secondary small mb-0">本版本已完全開源，所有功能均可免費使用。</p>
+          <p class="text-secondary small mb-2">本版本已完全開源，所有功能均可免費使用。</p>
+          <div class="form-check d-inline-flex align-items-center gap-2 small text-light">
+            <input class="form-check-input mt-0" type="checkbox" id="silentStartupModalCheck" onchange="saveSilentStartupConfig(true)">
+            <label class="form-check-label" for="silentStartupModalCheck">下次啟動直接常駐系統匣（不彈出此視窗）</label>
+          </div>
         </div>
         <div class="modal-footer justify-content-center py-2">
           <button type="button" class="btn btn-primary btn-sm px-4 py-2" onclick="hideStartupModal()">我知道了</button>
@@ -1953,8 +1971,9 @@
         </div>
         <div class="modal-body text-center py-4">
           <div class="mb-2 fs-1">👋</div>
-          <h4 class="fw-bold mb-3 text-light">工具已結束</h4>
-          <p class="mb-0 text-secondary">ლ(・ω・ლ) 摸摸，感謝使用！</p>
+          <h4 class="fw-bold mb-3 text-light">工具將於 3 秒後結束</h4>
+          <p class="mb-2 text-secondary">ლ(・ω・ლ) 摸摸，感謝使用！</p>
+          <p class="mb-0 text-warning small">⚠️ 誤觸嗎？3 秒內按下 <kbd>Esc</kbd> 可立即取消離開</p>
         </div>
       </div>
     </div>

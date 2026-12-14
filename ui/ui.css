@@ -743,6 +743,8 @@ select,
     padding: 10px 12px;
 }
 
+#anchor .table th:last-child,
+#anchor .table td:last-child,
 #craft .table th:last-child,
 #craft .table td:last-child,
 #poe2bench .table th:last-child,
@@ -753,6 +755,7 @@ select,
     text-align: center;
 }
 
+#anchor .table td:last-child .btn-capture,
 #craft .table td:last-child .btn-capture,
 #poe2bench .table td:last-child .btn-capture {
     padding: 4px 10px;
