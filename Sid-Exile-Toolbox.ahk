@@ -1,4 +1,4 @@
-#NoEnv
+﻿#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -78,6 +78,8 @@ OnExit("OnToolboxExit")
 
 previewOverlayActive := false
 previewRestoreUI := false
+lastPoe1CraftSummary := ""
+lastPoe2CraftSummary := ""
 
 聲明顯示 = 0
 clickStop = false
@@ -371,11 +373,6 @@ NeutronCancelStartupAutoHide(neutron) {
 			ToolTip("🛑 已關閉定位預覽")
 			return
 		}
-		if (autoCraftActive)
-		{
-			autoCraftStopRequested := true
-			ToolTip((activeGameProfile = "PoE2") ? "🛑 偵測到 Esc，正在停止 PoE 2 自動作業..." : "🛑 偵測到 Esc，正在停止自動洗詞...")
-		}
 		if (捕捉模式 = 1)
 		{
 			捕捉模式:= 0
@@ -383,7 +380,15 @@ NeutronCancelStartupAutoHide(neutron) {
 			batchCaptureTotal := 0
 			SetTimer, UpdateCaptureOverlay, Off
 			HideCaptureOverlay()
+			DisarmOverlayCancelEsc()
 			ToolTip("🛑 已取消座標抓取")
+			OpenUISection(lastUISection != "" ? lastUISection : "intro")
+			return
+		}
+		if (autoCraftActive)
+		{
+			autoCraftStopRequested := true
+			ToolTip((activeGameProfile = "PoE2") ? "🛑 偵測到 Esc，正在停止 PoE 2 自動作業..." : "🛑 偵測到 Esc，正在停止自動洗詞...")
 		}
 		openI:= 0
 		Toolbutton:= 0
@@ -1313,7 +1318,7 @@ NeutronCancelStartupAutoHide(neutron) {
 if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error" or 循環技能時間1 = "error" or 循環技能時間2 = "error" or 循環技能時間3 = "error")
 {
   StopUser = 0
-  msgbox,16,錯誤,尚未設定循環技能設置! 即將前往設置!
+  ToolTip("⚠️ 尚未完成循環技能設置，已為您開啟「🔄 循環技能設置」...", 4000)
   OpenUISection("loop")
   return
 }
@@ -1420,6 +1425,13 @@ if (快速組隊提醒 = "關閉")
 {
 	ClipSaved := ClipboardAll
 	Gosub,獲取對方id
+	if (移除後完好的ID = "")
+	{
+		Clipboard := ClipSaved
+		ClipSaved := ""
+		ToolTip("⚠️ 未偵測到可邀請的密語玩家 ID", 3500)
+		return
+	}
 	WinActivate, ahk_group PoEGames
 	WinWaitActive, ahk_group PoEGames, , 1
 	SendChatSlashCommand("/invite " . 移除後完好的ID)
@@ -1430,6 +1442,13 @@ if (快速組隊提醒 != "關閉")
 {
    ClipSaved := ClipboardAll
    Gosub,獲取對方id
+   if (移除後完好的ID = "")
+   {
+	Clipboard := ClipSaved
+	ClipSaved := ""
+	ToolTip("⚠️ 未偵測到可邀請的密語玩家 ID", 3500)
+	return
+   }
    msgbox,4,提醒,即將組隊的玩家是" %移除後完好的ID% " 確定嗎?`r按鍵[ Enter ] 立即組隊，按鍵[ N ]取消。`r可於設定面板或按 [Win + End] 關閉提醒。
    IfMsgBox Yes
 	{
@@ -1448,20 +1467,18 @@ if (快速組隊提醒 != "關閉")
 Return
 
 獲取對方id:
+Clipboard := ""
 Send ^{enter}
-sleep 1
-Send ^{A}
-sleep 1
-Send ^{C}
-sleep 1
+sleep 25
+Send ^{a}
+sleep 20
+Send ^{c}
+ClipWait, 0.25
+copiedChat := Clipboard
 Send {enter}
-暫存對方ID = %Clipboard%
-對方ID = %暫存對方ID%
-gosub,清除目標ID前面@
-return
-
-清除目標ID前面@:
-移除後完好的ID:= Trim(對方ID, OmitChars:= "@")
+移除後完好的ID := ""
+if (RegExMatch(copiedChat, "^@([^\s]+)", mId))
+	移除後完好的ID := Trim(mId1)
 return
 
 HK_WinEnd_ModeLabel:
@@ -1672,7 +1689,8 @@ else
 Critical
 	if (背包左上_X = "error" or 背包右下_X = "error" or 背包左上_X = "ERROR" or 背包右下_X = "ERROR" or 背包左上_X = "" or 背包右下_X = "" or 背包左上_X = "未設定" or 背包右下_X = "未設定" or !RegExMatch(背包左上_X, "^\d+$") or !RegExMatch(背包右下_X, "^\d+$"))
 	{
-		msgbox,16,錯誤,尚未設定 [背包左上角第一格中心點] 與 [背包右下角最末格中心點]，請點擊右下角系統匣圖示開啟設定選單進行定位點抓取。
+		ToolTip("⚠️ 尚未設定背包首末格座標，已為您開啟「📍 座標與顏色定位設置」...", 4500)
+		OpenUISection("anchor")
 		return
 	}
 	if (activeGameProfile = "PoE1" && 清包模式 != "變更顏色定位" && (補充傳送卷軸 = 1 || 補充傳送卷軸 = "1" || 補充傳送卷軸 = "true"))
@@ -1975,7 +1993,7 @@ return
 ;[F7座標定位區]------------------------------------------------------------------------------------------------------
 
 HK_WinF7_ModeLabel:
-Msgbox,16,提醒,本工具的 [Win + F7] 沒有多功能切換哦~ ^0^
+	ToolTip("ℹ️ 目前的抓取座標熱鍵固定直接按 F7 觸發（無 Win 組合切換模式）。", 3000)
 return
 
 HK_F7_Label:
@@ -2154,6 +2172,7 @@ HK_F7_Label:
 		}
 		batchCaptureQueue := []
 		batchCaptureTotal := 0
+		DisarmOverlayCancelEsc()
 		neutron.Show()
 		捕捉模式:= 0
 	}
@@ -2687,6 +2706,32 @@ GetTextModeExitHint() {
 }
 
 GetAnchorDisplayName(type, id) {
+	if (type = "color")
+	{
+		colorNames := {5: "Enter 對話框(1)", 6: "Enter 對話框(2)"}
+		name := colorNames[id]
+		return (name != "") ? name : ("對話框偵測 #" . id)
+	}
+	if (type = "bag")
+	{
+		bagNames := ["背包左上第一格", "背包右下最末格"]
+		name := bagNames[id]
+		return (name != "") ? name : ("背包定位 #" . id)
+	}
+	if (type = "haggle")
+	{
+		hagNames := ["討價還價確認按鈕", "討價還價重骰按鈕"]
+		name := hagNames[id]
+		return (name != "") ? name : ("討價還價 #" . id)
+	}
+	if (type = "gemSwap")
+	{
+		gemNames := ["交換寶石1 (插槽)", "交換寶石2 (背包)"]
+		name := gemNames[id]
+		return (name != "") ? name : ("交換寶石 #" . id)
+	}
+	if (type = "portalScroll")
+		return "傳送卷軸座標"
 	if (type = "craft")
 	{
 		craftNames := ["目標裝備/地圖格", "改造石", "增幅石", "蛻變石", "重鑄石", "混沌石", "點金石", "瓦爾寶珠", "工匠石", "連結石", "幻色石"]
@@ -2701,6 +2746,47 @@ GetAnchorDisplayName(type, id) {
 	}
 	return type . " #" . id
 }
+
+FocusGameForOverlay() {
+	if (WinExist("ahk_group PoEGames"))
+	{
+		WinActivate, ahk_group PoEGames
+		WinWaitActive, ahk_group PoEGames,, 0.6
+	}
+}
+
+ArmOverlayCancelEsc() {
+	Hotkey, IfWinActive
+	try {
+		Hotkey, ~*Esc, CancelOverlayOrCapture_Label, On
+	}
+}
+
+DisarmOverlayCancelEsc() {
+	Hotkey, IfWinActive
+	try {
+		Hotkey, ~*Esc, Off
+	}
+}
+
+CancelOverlayOrCapture_Label:
+	if (previewOverlayActive)
+	{
+		HidePointPreviewMarkers(true)
+		ToolTip("🛑 已關閉定位預覽")
+	}
+	else if (捕捉模式 = 1)
+	{
+		捕捉模式 := 0
+		batchCaptureQueue := []
+		batchCaptureTotal := 0
+		SetTimer, UpdateCaptureOverlay, Off
+		HideCaptureOverlay()
+		DisarmOverlayCancelEsc()
+		ToolTip("🛑 已取消座標抓取")
+		OpenUISection(lastUISection != "" ? lastUISection : "intro")
+	}
+return
 
 ArmAnchorCaptureHotkey() {
 	global 快捷鍵_F7
@@ -2720,15 +2806,17 @@ StartAnchorCapture(neutron, type, id) {
 	捕捉代號:= id
 	捕捉模式:= 1
 	ArmAnchorCaptureHotkey()
+	ArmOverlayCancelEsc()
 	neutron.Hide()
+	FocusGameForOverlay()
 	if (type = "color" && (id = 5 || id = 6))
 	{
 		SetTimer, UpdateCaptureOverlay, 30
-		ToolTip("📍 請將滑鼠框對準對話框黑幕（綠框=安全、紅框=貼邊），按 F7 完成抓取")
+		ToolTip("📍 請將滑鼠框對準對話框黑幕（綠框=安全、紅框=貼邊），按 F7 完成抓取 (Esc 取消)")
 	}
 	else
 	{
-		ToolTip("📍 請將滑鼠游標移至目標位置，按下 F7 完成抓取與儲存")
+		ToolTip("📍 請將滑鼠游標移至【" . GetAnchorDisplayName(type, id) . "】，按 F7 完成抓取 (Esc 取消)")
 	}
 }
 
@@ -2749,9 +2837,82 @@ StartBatchAnchorCapture(neutron, type, idsStr) {
 	捕捉代號 := firstItem.id
 	捕捉模式 := 1
 	ArmAnchorCaptureHotkey()
+	ArmOverlayCancelEsc()
 	neutron.Hide()
+	FocusGameForOverlay()
 	firstLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
 	ToolTip("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 F7 完成抓取 (Esc 取消)", 8000)
+}
+
+NeutronClearAnchorPoint(neutron, type, id) {
+	global
+	if (type = "color" && (id = 5 || id = 6))
+	{
+		sec := GetProfileIniSection("顏色座標")
+		IniWrite, % "", sidtooldata.ini, %sec%, 顏色%id%_X
+		IniWrite, % "", sidtooldata.ini, %sec%, 顏色%id%_Y
+		IniWrite, % "", sidtooldata.ini, %sec%, 顏色%id%_C
+		DialogValidOffsets[id - 4] := ""
+		gosub, 座標顏色讀取
+	}
+	else if (type = "bag" && (id = 1 || id = 2))
+	{
+		sec := GetProfileIniSection("背包定位")
+		keyBase := (id = 1) ? "背包左上" : "背包右下"
+		IniWrite, % "", sidtooldata.ini, %sec%, %keyBase%_X
+		IniWrite, % "", sidtooldata.ini, %sec%, %keyBase%_Y
+		IniWrite, % "", sidtooldata.ini, %sec%, %keyBase%_C
+		gosub, 讀取F7背包定位內容
+		gosub, 背包運算作業
+	}
+	else if (type = "haggle" && (id = 1 || id = 2))
+	{
+		keyBase := (id = 1) ? "確認按鈕" : "重骰按鈕"
+		IniWrite, 0, sidtooldata.ini, 討價還價定位, %keyBase%_X
+		IniWrite, 0, sidtooldata.ini, 討價還價定位, %keyBase%_Y
+		gosub, 讀取討價還價定位
+	}
+	else if (type = "gemSwap" && (id = 1 || id = 2))
+	{
+		secGem := GetProfileIniSection("交換寶石定位")
+		IniWrite, 0, sidtooldata.ini, %secGem%, 寶石%id%_X
+		IniWrite, 0, sidtooldata.ini, %secGem%, 寶石%id%_Y
+		gosub, 讀取交換寶石定位
+	}
+	else if (type = "portalScroll")
+	{
+		secBag := GetProfileIniSection("清包設置")
+		IniWrite, 0, sidtooldata.ini, %secBag%, 傳送卷軸_X
+		IniWrite, 0, sidtooldata.ini, %secBag%, 傳送卷軸_Y
+		gosub, 讀取補充傳送卷軸設置
+	}
+	else if (type = "craft")
+	{
+		craftKeys := ["洗詞目標", "洗詞改造", "洗詞增幅", "洗詞蛻變", "洗詞重鑄", "洗詞混沌", "洗詞點金", "洗詞瓦爾", "洗詞工匠", "洗詞連結", "洗詞幻色"]
+		cKey := craftKeys[id]
+		if (cKey != "")
+		{
+			IniWrite, 0, sidtooldata.ini, 自動洗詞定位, %cKey%_X
+			IniWrite, 0, sidtooldata.ini, 自動洗詞定位, %cKey%_Y
+			gosub, 讀取洗詞設置
+		}
+	}
+	else if (type = "poe2Bench")
+	{
+		p2Keys := {1: "PoE2拆解", 5: "PoE2重鑄鈕", 6: "PoE2重鑄果", 7: "PoE2蛻變", 8: "PoE2增幅", 9: "PoE2點金", 10: "PoE2富豪", 11: "PoE2崇高", 12: "PoE2瓦爾"}
+		p2K := p2Keys[id]
+		if (p2K != "")
+		{
+			IniWrite, 0, sidtooldata.ini, PoE2_工作台定位, %p2K%_X
+			IniWrite, 0, sidtooldata.ini, PoE2_工作台定位, %p2K%_Y
+			gosub, 讀取PoE2設置
+		}
+	}
+	try {
+		neutron.wnd.updateAnchorPoint(type, id, 0, 0, "")
+		neutron.wnd.syncDataFromAHK()
+	}
+	ToolTip("🗑️ 已清除【" . GetAnchorDisplayName(type, id) . "】座標")
 }
 
 NeutronGetSettings(neutron) {
@@ -2905,6 +3066,8 @@ NeutronGetSettings(neutron) {
 	json .= """quickPartyConfirm"":""" . EscapeJsonStr(快速組隊提醒) . ""","
 	bagCalOk := (背包初始顏色1 != "" && 背包初始顏色1 != "error" && 背包初始顏色2 != "" && 背包初始顏色2 != "error")
 	json .= """bagScanCalibrated"":" . (bagCalOk ? "true" : "false") . ","
+	json .= """lastPoe1CraftSummary"":""" . EscapeJsonStr(lastPoe1CraftSummary) . ""","
+	json .= """lastPoe2CraftSummary"":""" . EscapeJsonStr(lastPoe2CraftSummary) . ""","
 	json .= """craftPresets"":" . BuildCraftPresetsJson()
 	json .= "}"
 	return json
@@ -3013,13 +3176,14 @@ Loop, parse, keysList, % ","
 Hotkey, IfWinActive
 Return
 
-NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6", hkPoe2Salvage := "F5", hkPoe2Reforge := "F8") {
+NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6", hkPoe2Salvage := "F5", hkPoe2Reforge := "F8", hkF7 := "*F7") {
 	global
 	gosub, 解開動態熱鍵
 	快捷鍵_F1:= hkF1
 	快捷鍵_F2:= hkF2
 	快捷鍵_F3:= hkF3
 	快捷鍵_F6:= hkF6
+	快捷鍵_F7:= hkF7
 	快捷鍵_OpenUI:= hkOpenUI
 	快捷鍵_Space:= hkSpace
 	快捷鍵_Insert:= hkInsert
@@ -3029,7 +3193,7 @@ NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hk
 	快捷鍵_Poe2Salvage:= hkPoe2Salvage
 	快捷鍵_Poe2Reforge:= hkPoe2Reforge
 
-	keysList:= "F1,F2,F3,F6,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
+	keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
 	Loop, parse, keysList, % ","
 	{
 		kName:= A_LoopField
@@ -3364,6 +3528,7 @@ UpdateCaptureOverlay:
 return
 
 OnToolboxExit(ExitReason, ExitCode) {
+	DisarmOverlayCancelEsc()
 	ReleaseHeldDetonateKey()
 	ReleaseInputModifiers()
 	HideCaptureOverlay()
@@ -3506,7 +3671,9 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 	SetTimer, PreviewOverlayTimeout, Off
 	previewOverlayActive := true
 	previewRestoreUI := restoreUI
+	ArmOverlayCancelEsc()
 	neutron.Hide()
+	FocusGameForOverlay()
 
 	SysGet, vX, 76
 	SysGet, vY, 77
@@ -3586,6 +3753,7 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 HidePointPreviewMarkers(restore := false) {
 	global previewOverlayActive, previewRestoreUI, lastUISection
 	SetTimer, PreviewOverlayTimeout, Off
+	DisarmOverlayCancelEsc()
 	wasRestore := (restore && previewOverlayActive && previewRestoreUI)
 	previewOverlayActive := false
 	previewRestoreUI := false
@@ -3985,11 +4153,22 @@ return
 		}
 	}
 
+	FormatTime, finishTs,, HH:mm:ss
+	statsPart := FormatCraftStats(craftStats)
+	if (洗詞範圍 = "批次洗背包地圖")
+		summaryStatus := stoppedEarly ? ("已中止（完成 " . craftedCount . " / 跳過 " . skippedCount . "）") : ("已完成 " . craftedCount . " 張地圖（跳過 " . skippedCount . "）")
+	else
+		summaryStatus := (res = "SUCCESS") ? "達標完成" : "已停止 / 未達標"
+	lastPoe1CraftSummary := "[" . finishTs . "] " . 洗詞模式 . " — " . summaryStatus . ((statsPart != "") ? statsPart : "（無通貨消耗）")
+
 	Clipboard := ClipSaved
 	ClipSaved := ""
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
 return
 
 CopyPoEItemAt(tgtX, tgtY)
@@ -4947,11 +5126,19 @@ ExecutePoe2BenchTask(taskMode)
 	else
 		RunPoe2WaystoneCraft()
 
+	FormatTime, finishTs,, HH:mm:ss
+	statsPart := FormatCraftStats(craftStats)
+	wasStopped := (autoCraftStopRequested || GetKeyState("Esc", "P") || GetKeyState("Esc"))
+	lastPoe2CraftSummary := "[" . finishTs . "] " . taskMode . (wasStopped ? "（已停止）" : "（已結束）") . ((statsPart != "") ? statsPart : "（無通貨／作業紀錄）")
+
 	Clipboard := ClipSaved
 	ClipSaved := ""
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
 }
 
 RunPoe2SalvageBench()

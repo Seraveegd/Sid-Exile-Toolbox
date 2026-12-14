@@ -3,16 +3,16 @@ var currentUISection = 'intro';
 var startupAutoHideArmed = false;
 var saveToastTimer = null;
 
-function showSaveToast(msg) {
+function showSaveToast(msg, isError) {
     var toast = document.getElementById('saveToast');
     if (!toast) return;
     toast.textContent = msg || '✓ 已即時自動儲存';
-    toast.className = 'show';
+    toast.className = 'show' + (isError ? ' toast-error' : '');
     if (saveToastTimer) clearTimeout(saveToastTimer);
     saveToastTimer = setTimeout(function () {
         toast.className = '';
         saveToastTimer = null;
-    }, 1400);
+    }, isError ? 3200 : 1400);
 }
 
 function cancelStartupAutoHide() {
@@ -166,7 +166,7 @@ function syncDataFromAHK() {
             loadClearBagIgnoreSlots(data.clearBagIgnoreSlots);
         }
 
-        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'];
+        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_F7', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'];
         hkFields.forEach(function (id) {
             var el = document.getElementById(id);
             if (el && data[id]) {
@@ -213,6 +213,15 @@ function syncDataFromAHK() {
         updateCraftUIHints();
         updatePoe2UIHints();
         updateFlaskUIState();
+        updatePreviewAndClearButtons();
+        var elCraftSum = document.getElementById('craftLastSummaryText');
+        if (elCraftSum) {
+            elCraftSum.textContent = (data.lastPoe1CraftSummary !== undefined && data.lastPoe1CraftSummary !== '') ? data.lastPoe1CraftSummary : '尚無執行紀錄';
+        }
+        var elPoe2Sum = document.getElementById('poe2LastSummaryText');
+        if (elPoe2Sum) {
+            elPoe2Sum.textContent = (data.lastPoe2CraftSummary !== undefined && data.lastPoe2CraftSummary !== '') ? data.lastPoe2CraftSummary : '尚無執行紀錄';
+        }
         setHotkeyDirty(false);
 
         var elGemSwap = document.getElementById('gemWeaponSwap');
@@ -313,7 +322,7 @@ function updateSystemStatusUI(data) {
 
 function switchGameProfile(prof) {
     if (typeof ahk !== 'undefined') {
-        flushPendingSaves();
+        if (flushPendingSaves() === false) return;
         try { ahk.NeutronSwitchProfile(prof); } catch (e) {}
     }
 }
@@ -347,6 +356,7 @@ var defaultHotkeys = {
     hk_F2: 'F2',
     hk_F3: 'F3',
     hk_F6: 'F6',
+    hk_F7: '*F7',
     hk_OpenUI: '`',
     hk_Space: '~*space',
     hk_Insert: '*Insert',
@@ -427,7 +437,9 @@ function getRawKeyNameFromEvent(e) {
     return '';
 }
 
+var isHotkeyDirtyState = false;
 function setHotkeyDirty(isDirty) {
+    isHotkeyDirtyState = !!isDirty;
     var badge = document.getElementById('hotkeyDirtyBadge');
     if (!badge) return;
     badge.className = isDirty ? 'hotkey-dirty-badge visible' : 'hotkey-dirty-badge';
@@ -493,10 +505,10 @@ function initHotkeyRecorder() {
 }
 
 function saveCustomHotkeys() {
-    if (typeof ahk === 'undefined') return;
+    if (typeof ahk === 'undefined') return false;
 
     var hkFields = [
-        'hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_OpenUI',
+        'hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_F7', 'hk_OpenUI',
         'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'
     ];
 
@@ -508,6 +520,7 @@ function saveCustomHotkeys() {
         hk_F2: '暫離 / 勿擾',
         hk_F3: '清包切換',
         hk_F6: '自動洗詞',
+        hk_F7: '座標與顏色抓取',
         hk_OpenUI: '開啟程式設定視窗',
         hk_Space: '一鍵喝水',
         hk_Insert: '自動循環技能',
@@ -551,18 +564,20 @@ function saveCustomHotkeys() {
     });
 
     if (conflictFound) {
-        alert('⚠️ 按鍵衝突，無法儲存！\n\n' + conflictMsgs.join('\n'));
-        return;
+        showSaveToast('⚠️ 按鍵衝突，無法儲存：' + conflictMsgs.join('；'), true);
+        return false;
     }
 
     ahk.NeutronSaveCustomHotkeys(
         values.hk_F1, values.hk_F2, values.hk_F3,
         values.hk_Space, values.hk_Insert, values.hk_End, values.hk_F6, values.hk_OpenUI,
-        values.hk_Inspect, values.hk_Poe2Craft, values.hk_Poe2Salvage, values.hk_Poe2Reforge
+        values.hk_Inspect, values.hk_Poe2Craft, values.hk_Poe2Salvage, values.hk_Poe2Reforge,
+        values.hk_F7
     );
     setHotkeyDirty(false);
     updateHotkeyMirrors(values);
     showSaveToast('✓ 自訂快捷鍵已套用並儲存');
+    return true;
 }
 
 function updateHotkeyMirrors(sourceMap) {
@@ -892,6 +907,13 @@ function bindAutoSavePanel(panelId, saveFn) {
 }
 
 function flushPendingSaves() {
+    var hotkeysOk = true;
+    if (isHotkeyDirtyState) {
+        hotkeysOk = saveCustomHotkeys();
+        if (!hotkeysOk && typeof showSection === 'function') {
+            showSection('intro');
+        }
+    }
     var map = {
         flask: saveFlaskConfig,
         combo: saveComboConfig,
@@ -921,6 +943,7 @@ function flushPendingSaves() {
         quickModeSaveTimer = null;
         saveQuickModeConfig(true);
     }
+    return hotkeysOk;
 }
 
 function closeWindowSafely() {
@@ -958,6 +981,16 @@ function captureAnchorPoint(type, id) {
     ahk.StartAnchorCapture(type, id);
 }
 
+function getAnchorDomPrefix(type) {
+    if (type === 'color') return 'c';
+    if (type === 'bag') return 'b';
+    if (type === 'haggle') return 'h';
+    if (type === 'craft') return 'craft';
+    if (type === 'portalScroll') return 'portalScroll';
+    if (type === 'poe2Bench') return 'poe2b';
+    return 'gem';
+}
+
 //觸發視覺化定位點預覽 (在畫面上繪製圓點與標籤)
 function previewAnchorPoint(type, id) {
     if (typeof ahk === 'undefined') return;
@@ -966,9 +999,57 @@ function previewAnchorPoint(type, id) {
     } catch (e) {}
 }
 
+//清除單一定位點座標
+function clearAnchorPoint(type, id) {
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronClearAnchorPoint(type, id);
+        showSaveToast('✓ 已清除定位座標');
+    } catch (e) {}
+}
+
+//根據座標是否已設定，更新預覽與清除按鈕狀態
+function updatePreviewAndClearButtons() {
+    var singleBtns = document.querySelectorAll('[data-preview-btn], [data-clear-btn]');
+    Array.prototype.forEach.call(singleBtns, function (btn) {
+        var attr = btn.getAttribute('data-preview-btn') || btn.getAttribute('data-clear-btn') || '';
+        var parts = attr.split(':');
+        if (parts.length !== 2) return;
+        var elId = getAnchorDomPrefix(parts[0]) + parts[1] + '_x';
+        var ready = isAnchorCoordReady(elId);
+        btn.disabled = !ready;
+        btn.style.opacity = ready ? '1' : '0.4';
+    });
+
+    var groupMap = {
+        'color:0': ['c', [5, 6]],
+        'bag:0': ['b', [1, 2]],
+        'haggle:0': ['h', [1, 2]],
+        'gemSwap:0': ['gem', [1, 2]],
+        'poe2Bench:-1': ['poe2b', [1, 5, 6]],
+        'poe2Bench:0': ['poe2b', [7, 8, 9, 10, 11, 12]],
+        'craft:0': ['craft', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]
+    };
+    var groupBtns = document.querySelectorAll('[data-preview-group]');
+    Array.prototype.forEach.call(groupBtns, function (btn) {
+        var key = btn.getAttribute('data-preview-group') || '';
+        var spec = groupMap[key];
+        if (!spec) return;
+        var anyReady = false;
+        for (var i = 0; i < spec[1].length; i++) {
+            if (isAnchorCoordReady(spec[0] + spec[1][i] + '_x')) {
+                anyReady = true;
+                break;
+            }
+        }
+        btn.disabled = !anyReady;
+        btn.style.opacity = anyReady ? '1' : '0.4';
+    });
+}
+
 //由 AHK 抓取完成後回呼更新 UI 表格項目
 function updateAnchorPoint(type, id, x, y, color) {
-    var prefix = (type === 'color') ? 'c' : ((type === 'bag') ? 'b' : ((type === 'haggle') ? 'h' : ((type === 'craft') ? 'craft' : ((type === 'portalScroll') ? 'portalScroll' : ((type === 'poe2Bench') ? 'poe2b' : 'gem')))));
+    var prefix = getAnchorDomPrefix(type);
     var elX = document.getElementById(prefix + id + '_x');
     var elY = document.getElementById(prefix + id + '_y');
     var elC = document.getElementById(prefix + id + '_c');
@@ -983,6 +1064,7 @@ function updateAnchorPoint(type, id, x, y, color) {
     if (elC) elC.textContent = valC;
     if (elBox) elBox.style.backgroundColor = formatHexColor(valC);
     updateAnchorHealthUI();
+    updatePreviewAndClearButtons();
 }
 
 // 儲存寶石副手切換設定
@@ -1150,7 +1232,7 @@ function saveCraftPreset() {
     var nameInput = document.getElementById('craftPresetName');
     var name = nameInput ? nameInput.value.trim() : '';
     if (!name) {
-        alert('請先輸入群組名稱！');
+        showSaveToast('⚠️ 請先輸入群組名稱！', true);
         return;
     }
     ahk.NeutronSaveCraftPreset(
@@ -1167,7 +1249,7 @@ function deleteCraftPreset() {
     var nameInput = document.getElementById('craftPresetName');
     var name = (sel && sel.value) ? sel.value : (nameInput ? nameInput.value.trim() : '');
     if (!name) {
-        alert('請先選擇或輸入要刪除的群組名稱！');
+        showSaveToast('⚠️ 請先選擇或輸入要刪除的群組名稱！', true);
         return;
     }
     ahk.NeutronDeleteCraftPreset(name);
@@ -1278,7 +1360,7 @@ function startBatchCapture(type) {
         }
     });
     if (ids.length === 0) {
-        alert('目前選擇的模式沒有需要連續抓取的必填座標項目！');
+        showSaveToast('⚠️ 目前選擇的模式沒有需要連續抓取的必填座標項目！', true);
         return;
     }
     try {
