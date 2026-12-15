@@ -27,6 +27,14 @@ function cancelStartupAutoHide() {
 
 //顯示選單內容
 function showSection(sectionId) {
+    var scrollTargetId = '';
+    if (sectionId === 'loop') {
+        sectionId = 'combo';
+        scrollTargetId = 'loopCard';
+    } else if (sectionId === 'mine') {
+        sectionId = 'clicker';
+        scrollTargetId = 'mine';
+    }
     currentUISection = sectionId || 'intro';
     try {
         if (typeof ahk !== 'undefined') {
@@ -53,6 +61,13 @@ function showSection(sectionId) {
         var onclickAttr = items[k].getAttribute('onclick') || '';
         if (onclickAttr.indexOf("'" + sectionId + "'") !== -1 || onclickAttr.indexOf('"' + sectionId + '"') !== -1) {
             items[k].className += ' active';
+        }
+    }
+
+    if (scrollTargetId) {
+        var subEl = document.getElementById(scrollTargetId);
+        if (subEl && subEl.scrollIntoView) {
+            try { subEl.scrollIntoView(true); } catch (e) {}
         }
     }
 
@@ -151,7 +166,7 @@ function syncDataFromAHK() {
             var el = document.getElementById(fieldMap[key]);
             if (!el) return;
             if (el.type === 'checkbox') {
-                el.checked = safeValue(data[key]) === '+checked' || safeValue(data[key]) === '+Checked' || safeValue(data[key]) === '1';
+                el.checked = safeValue(data[key]) === '+checked' || safeValue(data[key]) === '+Checked' || safeValue(data[key]) === '1' || safeValue(data[key]) === '開啟';
             } else if (key === 'clearBagMode') {
                 var val = safeValue(data[key]);
                 el.value = (val && (val.indexOf('快搜') !== -1 || val.indexOf('翻頁') !== -1)) ? '掃描式' : val;
@@ -242,7 +257,7 @@ function syncDataFromAHK() {
     }
 }
 
-var poe1OnlySections = ['craft', 'mine'];
+var poe1OnlySections = ['craft'];
 var poe2OnlySections = ['poe2bench'];
 
 function setElementVisible(id, visible, displayVal) {
@@ -262,7 +277,13 @@ function updateSystemStatusUI(data) {
 
     // 互斥隱藏 PoE 1 / PoE 2 專屬分頁、卡片與快捷鍵
     setElementVisible('navCraft', !isP2, 'flex');
-    setElementVisible('navMine', !isP2, 'flex');
+    setElementVisible('navTagMine', !isP2, 'inline-block');
+    var clickerLbl = document.getElementById('navClickerLabel');
+    if (clickerLbl) clickerLbl.textContent = isP2 ? '滑鼠連點設置' : '連點與地雷輔助';
+    setElementVisible('mine', !isP2, '');
+    setElementVisible('masterMineWrap', !isP2, 'inline-block');
+    setElementVisible('masterMineStaffWrap', !isP2, 'inline-block');
+    setElementVisible('masterGemSwapWrap', !isP2, 'inline-block');
     setElementVisible('hkF6Wrap', !isP2, '');
     setElementVisible('tujenInfoCard', !isP2, '');
     setElementVisible('tujenAnchorCard', !isP2, '');
@@ -280,6 +301,7 @@ function updateSystemStatusUI(data) {
         var elHint = document.getElementById('flaskDurHint' + idx);
         if (elHint) elHint.textContent = isP2 ? ' (PoE 2 護符欄)' : '';
     });
+    syncMasterSwitches();
 
     if ((isP2 && poe1OnlySections.indexOf(currentUISection) !== -1) || (!isP2 && poe2OnlySections.indexOf(currentUISection) !== -1)) {
         showSection('intro');
@@ -698,6 +720,53 @@ function updateAnchorHealthUI(isP2Override) {
     }
 }
 
+function syncMasterSwitches() {
+    var pairs = [
+        ['enableOneKeyFlask', 'masterOneKeyFlask'],
+        ['comboStatus', 'masterComboStatus'],
+        ['mineMode', 'masterMineMode'],
+        ['mineStaffMode', 'masterMineStaff'],
+        ['gemWeaponSwap', 'masterGemSwap']
+    ];
+    for (var i = 0; i < pairs.length; i++) {
+        var src = document.getElementById(pairs[i][0]);
+        var dst = document.getElementById(pairs[i][1]);
+        if (src && dst) dst.checked = !!src.checked;
+    }
+    var f1Sel = document.getElementById('f1ModeSelect');
+    var mF1 = document.getElementById('masterF1Exit');
+    if (f1Sel && mF1) mF1.checked = (f1Sel.value === '返角模式');
+}
+
+function onMasterSwitchToggle(which) {
+    var m;
+    if (which === 'flask') {
+        m = document.getElementById('masterOneKeyFlask');
+        var el = document.getElementById('enableOneKeyFlask');
+        if (m && el) { el.checked = !!m.checked; onOneKeyFlaskToggle(); }
+    } else if (which === 'combo') {
+        m = document.getElementById('masterComboStatus');
+        var cEl = document.getElementById('comboStatus');
+        if (m && cEl) { cEl.checked = !!m.checked; saveComboConfig(true); showSaveToast(); }
+    } else if (which === 'mine') {
+        m = document.getElementById('masterMineMode');
+        var mmEl = document.getElementById('mineMode');
+        if (m && mmEl) { mmEl.checked = !!m.checked; saveMineConfig(true); showSaveToast(); }
+    } else if (which === 'mineStaff') {
+        m = document.getElementById('masterMineStaff');
+        var msEl = document.getElementById('mineStaffMode');
+        if (m && msEl) { msEl.checked = !!m.checked; saveMineConfig(true); showSaveToast(); }
+    } else if (which === 'gemSwap') {
+        m = document.getElementById('masterGemSwap');
+        var gEl = document.getElementById('gemWeaponSwap');
+        if (m && gEl) { gEl.checked = !!m.checked; saveGemSwapConfig(); }
+    } else if (which === 'f1Exit') {
+        m = document.getElementById('masterF1Exit');
+        var f1El = document.getElementById('f1ModeSelect');
+        if (m && f1El) { f1El.value = m.checked ? '返角模式' : '原始鍵盤模式'; onQuickModeChange(); }
+    }
+}
+
 var quickModeSaveTimer = null;
 function saveQuickModeConfig(silent) {
     if (typeof ahk === 'undefined') return;
@@ -706,13 +775,15 @@ function saveQuickModeConfig(silent) {
     var elReply = document.getElementById('autoReplyTextInput');
     var elParty = document.getElementById('quickPartyConfirmSelect');
     if (!elF1 || !elF2 || !elReply || !elParty) return;
+    var partyVal = (elParty.type === 'checkbox') ? (elParty.checked ? '開啟' : '關閉') : elParty.value;
     try {
-        ahk.NeutronSaveQuickModeConfig(elF1.value, elF2.value, elReply.value, elParty.value, silent ? 1 : 0);
+        ahk.NeutronSaveQuickModeConfig(elF1.value, elF2.value, elReply.value, partyVal, silent ? 1 : 0);
         if (silent) showSaveToast();
     } catch (e) {}
 }
 
 function onQuickModeChange() {
+    syncMasterSwitches();
     if (quickModeSaveTimer) {
         clearTimeout(quickModeSaveTimer);
         quickModeSaveTimer = null;
@@ -757,6 +828,7 @@ function updateFlaskUIState() {
 
 function onOneKeyFlaskToggle() {
     updateFlaskUIState();
+    syncMasterSwitches();
     saveFlaskConfig(true);
     showSaveToast();
 }
@@ -793,8 +865,10 @@ function saveComboConfig(silent) {
     if (typeof ahk === 'undefined') return;
     var d1 = clampNumericValue(document.getElementById('comboDelay1').value, 0, 10000, 100);
     var d2 = clampNumericValue(document.getElementById('comboDelay2').value, 0, 10000, 100);
+    var elCombo = document.getElementById('comboStatus');
+    var comboVal = (elCombo && elCombo.type === 'checkbox') ? (elCombo.checked ? '開啟' : '關閉') : (elCombo ? elCombo.value : '關閉');
     ahk.NeutronSaveSkillComboConfig(
-        document.getElementById('comboStatus').value,
+        comboVal,
         document.getElementById('comboKey1').value,
         d1,
         document.getElementById('comboKey2').value,
@@ -802,6 +876,7 @@ function saveComboConfig(silent) {
         document.getElementById('comboKey3').value,
         silent ? 1 : 0
     );
+    syncMasterSwitches();
 }
 
 //儲存循環技能設定
@@ -947,9 +1022,13 @@ function saveMineConfig(silent) {
     var detEl = document.getElementById('detonateKey');
     var md1 = clampNumericValue(document.getElementById('mineDelay1').value, 10, 5000, 300);
     var md2 = clampNumericValue(document.getElementById('mineDelay2').value, 10, 5000, 300);
+    var elMm = document.getElementById('mineMode');
+    var elMs = document.getElementById('mineStaffMode');
+    var mmVal = (elMm && elMm.type === 'checkbox') ? (elMm.checked ? '開啟' : '關閉') : (elMm ? elMm.value : '關閉');
+    var msVal = (elMs && elMs.type === 'checkbox') ? (elMs.checked ? '開啟' : '關閉') : (elMs ? elMs.value : '關閉');
     ahk.NeutronSaveMineConfig(
-        document.getElementById('mineMode').value,
-        document.getElementById('mineStaffMode').value,
+        mmVal,
+        msVal,
         document.getElementById('mineKey').value,
         md1,
         document.getElementById('smokeKey').value,
@@ -957,6 +1036,7 @@ function saveMineConfig(silent) {
         silent ? 1 : 0,
         detEl ? detEl.value : 'D'
     );
+    syncMasterSwitches();
 }
 
 
@@ -1007,14 +1087,17 @@ function flushPendingSaves() {
     if (isHotkeyDirtyState) {
         hotkeysOk = saveCustomHotkeys();
         if (!hotkeysOk && typeof showSection === 'function') {
-            showSection('intro');
+            showSection('hotkeys');
         }
     }
     var map = {
         flask: saveFlaskConfig,
         combo: saveComboConfig,
+        comboCard: saveComboConfig,
         loop: saveLoopConfig,
+        loopCard: saveLoopConfig,
         clicker: saveClickerConfig,
+        clickerCard: saveClickerConfig,
         mine: saveMineConfig
     };
     Object.keys(autoSaveTimers).forEach(function (panelId) {
@@ -1052,9 +1135,9 @@ function closeWindowSafely() {
 if (window.addEventListener) {
     window.addEventListener('DOMContentLoaded', function () {
         bindAutoSavePanel('flask', saveFlaskConfig);
-        bindAutoSavePanel('combo', saveComboConfig);
-        bindAutoSavePanel('loop', saveLoopConfig);
-        bindAutoSavePanel('clicker', saveClickerConfig);
+        bindAutoSavePanel('comboCard', saveComboConfig);
+        bindAutoSavePanel('loopCard', saveLoopConfig);
+        bindAutoSavePanel('clickerCard', saveClickerConfig);
         bindAutoSavePanel('mine', saveMineConfig);
         document.addEventListener('mousedown', cancelStartupAutoHide, true);
         document.addEventListener('keydown', cancelStartupAutoHide, true);

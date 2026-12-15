@@ -300,7 +300,9 @@ SwitchActiveGameProfile(targetProfile, showTip := true) {
 SanitizeSectionForProfile(sec, prof) {
 	if (sec = "")
 		return "intro"
-	if (prof = "PoE2" && (sec = "craft" || sec = "mine"))
+	if (prof = "PoE2" && sec = "mine")
+		return "clicker"
+	if (prof = "PoE2" && sec = "craft")
 		return "intro"
 	if (prof = "PoE1" && sec = "poe2bench")
 		return "intro"
