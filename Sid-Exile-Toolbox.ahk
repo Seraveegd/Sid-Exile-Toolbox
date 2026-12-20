@@ -57,6 +57,7 @@ activeGameProfile := "PoE1"
 WASD模式 := 0
 藏身處自動暫停循環 := 1
 靜默啟動 := 0
+狀態HUD顯示模式 := "icon_text"
 
 gosub, LoadActiveProfileSettings
 gosub,讀取討價還價定位
@@ -1713,20 +1714,15 @@ else
 return
 
 SendChatSlashCommand(cmdText) {
-	ClipSaved := ClipboardAll
-	Clipboard := ""
-	Clipboard := cmdText
-	ClipWait, 0.2
+	cleanCmd := RegExReplace(cmdText, "[\r\n]+", " ")
+	ReleaseInputModifiers()
 	BlockInput On
 	Send {Enter}
-	Sleep 35
-	Send ^{v}
-	Sleep 35
+	Sleep 55
+	Send, {Text}%cleanCmd%
+	Sleep 45
 	Send {Enter}
 	BlockInput Off
-	Sleep 40
-	Clipboard := ClipSaved
-	ClipSaved := ""
 }
 
 暫離:
@@ -2468,6 +2464,9 @@ NeutronSaveProfileSettings(neutron, wasdEnabled, silent:=0) {
 
 讀取介面設定:
 	IniRead, 啟用狀態HUD, sidtooldata.ini, 介面設定, 啟用狀態HUD, 1
+	IniRead, 狀態HUD顯示模式, sidtooldata.ini, 介面設定, 狀態HUD顯示模式, icon_text
+	if (狀態HUD顯示模式 != "icon" && 狀態HUD顯示模式 != "icon_text")
+		狀態HUD顯示模式 := "icon_text"
 	IniRead, 藏身處自動暫停循環, sidtooldata.ini, 介面設定, 藏身處自動暫停循環, 1
 	IniRead, 靜默啟動, sidtooldata.ini, 介面設定, 靜默啟動, 0
 return
@@ -2478,10 +2477,15 @@ NeutronSaveSilentStartupConfig(neutron, enabled) {
 	IniWrite, % 靜默啟動, sidtooldata.ini, 介面設定, 靜默啟動
 }
 
-NeutronSaveHudConfig(neutron, enabled) {
-	global 啟用狀態HUD
+NeutronSaveHudConfig(neutron, enabled, hudMode := "") {
+	global 啟用狀態HUD, 狀態HUD顯示模式
 	啟用狀態HUD := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
 	IniWrite, % 啟用狀態HUD, sidtooldata.ini, 介面設定, 啟用狀態HUD
+	if (hudMode = "icon" || hudMode = "icon_text")
+	{
+		狀態HUD顯示模式 := hudMode
+		IniWrite, % 狀態HUD顯示模式, sidtooldata.ini, 介面設定, 狀態HUD顯示模式
+	}
 	UpdateStatusHud()
 }
 
@@ -2675,13 +2679,34 @@ HandleZoneChanged(zoneName) {
 
 InitStatusHud() {
 	global StatusHudHwnd, StatusHudTextHwnd
-	Gui, StatusHud:New, +AlwaysOnTop -Caption +ToolWindow +E0x20 +HwndStatusHudHwnd
+	dpiScale := A_ScreenDPI / 96.0
+	if (dpiScale < 1)
+		dpiScale := 1.0
+	initW := Round(140 * dpiScale)
+	initH := Round(26 * dpiScale)
+	r := Round(13 * dpiScale)
+	Gui, StatusHud:New, +AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20 +HwndStatusHudHwnd
 	Gui, StatusHud:Margin, 0, 0
-	Gui, StatusHud:Font, s8 Bold cFFFFFF, Microsoft JhengHei
-	Gui, StatusHud:Add, Text, x0 y0 w104 h22 Center +0x200 HwndStatusHudTextHwnd, PoE1 遊戲
+	Gui, StatusHud:Font, s9 Bold cFFFFFF, Microsoft JhengHei
+	Gui, StatusHud:Add, Text, x0 y0 w%initW% h%initH% Center +0x200 HwndStatusHudTextHwnd, ● PoE 1 遊戲
 	Gui, StatusHud:Color, 22C55E
-	Gui, StatusHud:Show, x12 y12 w104 h22 Hide NoActivate
-	WinSet, Region, 0-0 W104 H22 R11-11, ahk_id %StatusHudHwnd%
+	Gui, StatusHud:Show, x12 y12 w%initW% h%initH% Hide NoActivate
+	WinSet, Region, 0-0 W%initW% H%initH% R%r%-%r%, ahk_id %StatusHudHwnd%
+}
+
+MeasureHudTextWidth(hCtrl, txt) {
+	hdc := DllCall("GetDC", "Ptr", hCtrl, "Ptr")
+	if (!hdc)
+		return 0
+	hFont := DllCall("SendMessage", "Ptr", hCtrl, "UInt", 0x0031, "Ptr", 0, "Ptr", 0, "Ptr")
+	hOldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+	VarSetCapacity(sz, 8, 0)
+	DllCall("GetTextExtentPoint32W", "Ptr", hdc, "WStr", txt, "Int", StrLen(txt), "Ptr", &sz)
+	w := NumGet(sz, 0, "Int")
+	if (hOldFont)
+		DllCall("SelectObject", "Ptr", hdc, "Ptr", hOldFont, "Ptr")
+	DllCall("ReleaseDC", "Ptr", hCtrl, "Ptr", hdc)
+	return w
 }
 
 UpdateStatusHudTimer:
@@ -2714,9 +2739,9 @@ BuildHudOverviewText() {
 }
 
 UpdateStatusHud() {
-	global 啟用狀態HUD, Toolbutton, autoCraftActive, StatusHudHwnd, StatusHudTextHwnd
+	global 啟用狀態HUD, 狀態HUD顯示模式, Toolbutton, autoCraftActive, StatusHudHwnd, StatusHudTextHwnd
 	global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask
-	static lastState := "", hudHoverShown := false
+	static lastState := "", hudHoverShown := false, curHudW := 140, curHudH := 26
 	enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
 	if (!enabled || !WinActive("ahk_group PoEGames"))
 	{
@@ -2737,43 +2762,69 @@ UpdateStatusHud() {
 		ReleaseHeldDetonateKey()
 	isPausedSafe := (safeZonePausedLoop || safeZonePausedFlask)
 	profShort := (activeGameProfile = "PoE2") ? "P2" : "P1"
+	hudMode := (狀態HUD顯示模式 = "icon") ? "icon" : "icon_text"
 	if (autoCraftActive)
 	{
-		state := "CRAFT|" . profShort
+		stateKey := "CRAFT|" . profShort . "|" . hudMode
 		color := "3B82F6"
-		hudLabel := profShort . " 作業中"
+		hudLabel := (hudMode = "icon") ? "⚙" : ("⚙ " . profShort . " 作業中")
 	}
 	else if (Toolbutton = 1)
 	{
-		state := "TEXT|" . profShort
+		stateKey := "TEXT|" . profShort . "|" . hudMode
 		color := "F59E0B"
-		hudLabel := "文字｜Esc返"
+		hudLabel := (hudMode = "icon") ? "✎" : "✎ 文字｜Esc返"
 	}
 	else if (isPausedSafe)
 	{
-		state := "PAUSE|" . profShort
+		stateKey := "PAUSE|" . profShort . "|" . hudMode
 		color := "64748B"
-		hudLabel := profShort . " 暫停"
+		hudLabel := (hudMode = "icon") ? "⏸" : ("⏸ " . profShort . " 暫停")
 	}
 	else
 	{
-		state := "GAME|" . profShort
+		stateKey := "GAME|" . profShort . "|" . hudMode
 		color := "22C55E"
-		hudLabel := (activeGameProfile = "PoE2") ? "PoE2 遊戲" : "PoE1 遊戲"
+		hudLabel := (hudMode = "icon") ? "●" : ((activeGameProfile = "PoE2") ? "● PoE 2 遊戲" : "● PoE 1 遊戲")
 	}
-	if (state != lastState)
+	if (stateKey != lastState)
 	{
+		dpiScale := A_ScreenDPI / 96.0
+		if (dpiScale < 1)
+			dpiScale := 1.0
+		if (hudMode = "icon")
+		{
+			curHudW := Round(28 * dpiScale)
+			curHudH := Round(28 * dpiScale)
+		}
+		else
+		{
+			tw := MeasureHudTextWidth(StatusHudTextHwnd, hudLabel)
+			padX := Round(26 * dpiScale)
+			minW := Round(124 * dpiScale)
+			curHudW := (tw + padX > minW) ? (tw + padX) : minW
+			curHudH := Round(26 * dpiScale)
+		}
+		GuiControl, StatusHud:Move, %StatusHudTextHwnd%, x0 y0 w%curHudW% h%curHudH%
 		GuiControl, StatusHud:, %StatusHudTextHwnd%, %hudLabel%
 		Gui, StatusHud:Color, %color%
-		Gui, StatusHud:Show, x12 y12 w104 h22 NoActivate
-		lastState := state
+		Gui, StatusHud:Show, x12 y12 w%curHudW% h%curHudH% NoActivate
+		if (hudMode = "icon")
+			WinSet, Region, 0-0 W%curHudW% H%curHudH% E, ahk_id %StatusHudHwnd%
+		else
+		{
+			r := Round(curHudH / 2)
+			WinSet, Region, 0-0 W%curHudW% H%curHudH% R%r%-%r%, ahk_id %StatusHudHwnd%
+		}
+		lastState := stateKey
 	}
 	MouseGetPos, mx, my
-	if (mx >= 4 && mx <= 120 && my >= 4 && my <= 38)
+	if (mx >= 4 && mx <= (12 + curHudW + 10) && my >= 4 && my <= (12 + curHudH + 10))
 	{
 		CoordMode, ToolTip, Screen
 		overview := BuildHudOverviewText()
-		ToolTip, %overview%, 12, 38, 4
+		tipY := 12 + curHudH + 8
+		ToolTip, %overview%, 12, %tipY%, 4
 		CoordMode, ToolTip, Relative
 		hudHoverShown := true
 	}
@@ -3113,6 +3164,7 @@ NeutronGetSettings(neutron) {
 	json .= """clearBagIgnoreSlots"":""" . 清包保留格 . ""","
 	json .= """clearBagRefillPortal"":""" . 補充傳送卷軸 . ""","
 	json .= """enableStatusHud"":""" . 啟用狀態HUD . ""","
+	json .= """statusHudMode"":""" . 狀態HUD顯示模式 . ""","
 	json .= """silentStartup"":""" . 靜默啟動 . ""","
 	json .= """hideoutAutoPause"":""" . 藏身處自動暫停循環 . ""","
 	json .= """activeProfile"":""" . activeGameProfile . ""","

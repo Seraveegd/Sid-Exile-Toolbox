@@ -120,40 +120,52 @@
               <h6 class="card-title text-light mb-0">🌐 全域偏好與安全保護</h6>
               <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 12px;">● 即時自動儲存</span>
             </div>
-            <label class="switch-card-row form-switch mb-2" for="wasdMode">
+            <label class="switch-card-row mb-2" for="wasdMode">
               <span class="switch-card-label">
                 🎮 啟用 WASD 移動保護模式
                 <span class="switch-card-sub">PoE 2 建議開啟：保護 W/A/S/D 不誤觸連段／地雷／喝水，並支援長按右鍵解除文字模式</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="wasdMode" data-custom-autosave="1" onchange="saveProfileSettings()">
+              <input class="ui-hidden-check" type="checkbox" id="wasdMode" data-custom-autosave="1" onchange="saveProfileSettings()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <label class="switch-card-row form-switch mb-2" for="hideoutAutoPause">
+            <label class="switch-card-row mb-2" for="hideoutAutoPause">
               <span class="switch-card-label">
                 🏕️ 進入藏身處／城鎮自動暫停循環與讀秒喝水
                 <span class="switch-card-sub">偵測進入安全區自動暫停施放輔助，進入戰鬥地圖後自動恢復（想在藏身處測試時可關閉）</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="hideoutAutoPause" data-custom-autosave="1" onchange="saveHideoutAutoPauseConfig()">
+              <input class="ui-hidden-check" type="checkbox" id="hideoutAutoPause" data-custom-autosave="1" onchange="saveHideoutAutoPauseConfig()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <label class="switch-card-row form-switch mb-2" for="enableStatusHud">
+            <label class="switch-card-row mb-2" for="enableStatusHud">
               <span class="switch-card-label">
-                🟢 啟用遊戲左上角「膠囊狀態 HUD」
-                <span class="switch-card-sub">於遊戲畫面左上角顯示 PoE1/PoE2 遊戲、文字｜Esc返、作業中，滑鼠懸停可展開總覽</span>
+                🟢 啟用遊戲左上角「狀態 HUD」
+                <span class="switch-card-sub">於遊戲畫面左上角顯示目前模式狀態，滑鼠懸停可展開總覽</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="enableStatusHud" onchange="saveHudConfig()">
+              <input class="ui-hidden-check" type="checkbox" id="enableStatusHud" onchange="saveHudConfig()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <label class="switch-card-row form-switch mb-2" for="silentStartup">
+            <div class="hud-sub-row" id="statusHudModeWrap">
+              <label for="statusHudMode" class="text-secondary small mb-0 fw-bold">🎨 狀態 HUD 顯示樣式</label>
+              <select id="statusHudMode" class="form-select form-select-sm" style="width: 220px;" onchange="saveHudConfig()">
+                <option value="icon_text">圖示 + 文字（膠囊標籤）</option>
+                <option value="icon">僅顯示圖示（精簡圓點）</option>
+              </select>
+            </div>
+            <label class="switch-card-row mb-2" for="silentStartup">
               <span class="switch-card-label">
                 🔕 靜默啟動（不顯示啟動通知）
                 <span class="switch-card-sub">工具啟動時直接常駐右下角系統匣，不自動彈出主視窗</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="silentStartup" onchange="saveSilentStartupConfig(false)">
+              <input class="ui-hidden-check" type="checkbox" id="silentStartup" onchange="saveSilentStartupConfig(false)">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <label class="switch-card-row form-switch mb-0" for="quickPartyConfirmSelect">
+            <label class="switch-card-row mb-0" for="quickPartyConfirmSelect">
               <span class="switch-card-label">
                 🤝 快速組隊送出前二次確認（<span data-hk-mirror="hk_End">End</span>）
                 <span class="switch-card-sub">開啟時會先於遊戲內顯示玩家 ID 提示，10 秒內再按一次即送出 /invite（不搶遊戲焦點）</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="quickPartyConfirmSelect" onchange="onQuickModeChange()">
+              <input class="ui-hidden-check" type="checkbox" id="quickPartyConfirmSelect" onchange="onQuickModeChange()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
           </div>
         </div>
@@ -167,39 +179,45 @@
             </div>
             <div class="master-switch-grid">
               <div class="master-switch-cell">
-                <label class="switch-card-row form-switch mb-0" for="masterOneKeyFlask">
+                <label class="switch-card-row mb-0" for="masterOneKeyFlask">
                   <span class="switch-card-label">🧪 <span data-hk-mirror="hk_Space">Space</span> 一鍵喝水<span class="switch-card-sub">PoE 2 翻滾預設同鍵，可依習慣關</span></span>
-                  <input class="form-check-input m-0" type="checkbox" role="switch" id="masterOneKeyFlask" onchange="onMasterSwitchToggle('flask')">
+                  <input class="ui-hidden-check" type="checkbox" id="masterOneKeyFlask" onchange="onMasterSwitchToggle('flask')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
               <div class="master-switch-cell even-col">
-                <label class="switch-card-row form-switch mb-0" for="masterComboStatus">
+                <label class="switch-card-row mb-0" for="masterComboStatus">
                   <span class="switch-card-label">⚔️ 技能連段系統<span class="switch-card-sub">按壓主鍵自動依序施放連招</span></span>
-                  <input class="form-check-input m-0" type="checkbox" role="switch" id="masterComboStatus" onchange="onMasterSwitchToggle('combo')">
+                  <input class="ui-hidden-check" type="checkbox" id="masterComboStatus" onchange="onMasterSwitchToggle('combo')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
               <div class="master-switch-cell">
-                <label class="switch-card-row form-switch mb-0" for="masterF1Exit">
+                <label class="switch-card-row mb-0" for="masterF1Exit">
                   <span class="switch-card-label">🚪 <span data-hk-mirror="hk_F1">F1</span> 返角保護 (/exit)<span class="switch-card-sub">開啟＝快速返角，關閉＝原始按鍵</span></span>
-                  <input class="form-check-input m-0" type="checkbox" role="switch" id="masterF1Exit" onchange="onMasterSwitchToggle('f1Exit')">
+                  <input class="ui-hidden-check" type="checkbox" id="masterF1Exit" onchange="onMasterSwitchToggle('f1Exit')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
               <div class="master-switch-cell even-col" id="masterMineWrap">
-                <label class="switch-card-row form-switch mb-0" for="masterMineMode">
+                <label class="switch-card-row mb-0" for="masterMineMode">
                   <span class="switch-card-label">💣 自動引爆地雷 <span class="badge bg-danger text-white ms-1" style="font-size: 11px;">PoE 1</span><span class="switch-card-sub">投擲地雷後自動定時引爆</span></span>
-                  <input class="form-check-input m-0" type="checkbox" role="switch" id="masterMineMode" onchange="onMasterSwitchToggle('mine')">
+                  <input class="ui-hidden-check" type="checkbox" id="masterMineMode" onchange="onMasterSwitchToggle('mine')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
               <div class="master-switch-cell" id="masterMineStaffWrap">
-                <label class="switch-card-row form-switch mb-0" for="masterMineStaff">
+                <label class="switch-card-row mb-0" for="masterMineStaff">
                   <span class="switch-card-label">🪄 地雷杖輔助模式 <span class="badge bg-danger text-white ms-1" style="font-size: 11px;">PoE 1</span><span class="switch-card-sub">連續施放時維持地雷引爆節奏</span></span>
-                  <input class="form-check-input m-0" type="checkbox" role="switch" id="masterMineStaff" onchange="onMasterSwitchToggle('mineStaff')">
+                  <input class="ui-hidden-check" type="checkbox" id="masterMineStaff" onchange="onMasterSwitchToggle('mineStaff')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
               <div class="master-switch-cell even-col" id="masterGemSwapWrap">
-                <label class="switch-card-row form-switch mb-0" for="masterGemSwap">
+                <label class="switch-card-row mb-0" for="masterGemSwap">
                   <span class="switch-card-label">💎 換寶石切換副手 <span class="badge bg-danger text-white ms-1" style="font-size: 11px;">PoE 1</span><span class="switch-card-sub">CapsLock+4 換寶石時自動按 X 切手</span></span>
-                  <input class="form-check-input m-0" type="checkbox" role="switch" id="masterGemSwap" onchange="onMasterSwitchToggle('gemSwap')">
+                  <input class="ui-hidden-check" type="checkbox" id="masterGemSwap" onchange="onMasterSwitchToggle('gemSwap')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
             </div>
@@ -436,11 +454,12 @@
               </div>
             </div>
             <!-- 副手換寶石選項 -->
-            <label class="switch-card-row form-switch mb-0" for="gemWeaponSwap">
+            <label class="switch-card-row mb-0" for="gemWeaponSwap">
               <span class="switch-card-label">
                 🔄 需切換副手（Weapon Swap，於換寶石過程中自動按 X 切換與切回）
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="gemWeaponSwap" onchange="saveGemSwapConfig(); syncMasterSwitches();">
+              <input class="ui-hidden-check" type="checkbox" id="gemWeaponSwap" onchange="saveGemSwapConfig(); syncMasterSwitches();">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
             <div class="mt-2 text-muted small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
@@ -835,8 +854,9 @@
               <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
             </div>
             <label class="custom-check-row mb-2" for="clearBagRefillPortal">
-              <input type="checkbox" id="clearBagRefillPortal" onchange="saveClearBagConfig(true)">
-              <span>清倉前自動補充傳送卷軸（請先手動切換至通貨頁，建議於保留格預留捲軸疊或空位以免滿包無法放入；按 <span data-hk-mirror="hk_F3">F3</span> 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
+              <input class="ui-hidden-check" type="checkbox" id="clearBagRefillPortal" onchange="saveClearBagConfig(true)">
+              <span class="ui-check-box"></span>
+              <span class="ui-check-text">清倉前自動補充傳送卷軸（請先手動切換至通貨頁，建議於保留格預留捲軸疊或空位以免滿包無法放入；按 <span data-hk-mirror="hk_F3">F3</span> 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
             </label>
             <div
               class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
@@ -1219,12 +1239,13 @@
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-2">
-            <label class="switch-card-row form-switch mb-0" for="enableOneKeyFlask">
+            <label class="switch-card-row mb-0" for="enableOneKeyFlask">
               <span class="switch-card-label">
                 🧪 啟用一鍵喝水功能（按 <span class="badge bg-primary text-white px-2 py-0" data-hk-mirror="hk_Space">Space</span> 觸發）
                 <span class="switch-card-sub">PoE 2 中預設以 Space 翻滾閃避，建議取消勾選以免誤喝水（與總覽看板同步）</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="enableOneKeyFlask" data-custom-autosave="1" onchange="onOneKeyFlaskToggle()">
+              <input class="ui-hidden-check" type="checkbox" id="enableOneKeyFlask" data-custom-autosave="1" onchange="onOneKeyFlaskToggle()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
           </div>
         </div>
@@ -1325,12 +1346,13 @@
         <div id="comboCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-2">1. 技能連段設置（支援 Q/W/E/R/T、字母鍵與滑鼠中／側／右鍵，Off 停用）</h6>
-            <label class="switch-card-row form-switch mb-3" for="comboStatus">
+            <label class="switch-card-row mb-3" for="comboStatus">
               <span class="switch-card-label">
                 ⚔️ 啟用技能連段功能
                 <span class="switch-card-sub">按壓技能 1 時自動依序發放技能 2 與技能 3（與總覽看板同步）</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="comboStatus" onchange="syncMasterSwitches()">
+              <input class="ui-hidden-check" type="checkbox" id="comboStatus" onchange="syncMasterSwitches()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
 
             <div class="row g-2 mb-2">
@@ -1421,19 +1443,21 @@
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">2. 自動引爆地雷設置 <span class="badge bg-danger text-white ms-1" style="font-size: 12px;">PoE 1</span></h6>
             </div>
-            <label class="switch-card-row form-switch mb-2" for="mineMode">
+            <label class="switch-card-row mb-2" for="mineMode">
               <span class="switch-card-label">
                 💣 啟用自動引爆地雷模式
                 <span class="switch-card-sub">施放地雷／煙霧地雷後依設定延遲自動按引爆鍵（與總覽看板同步）</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="mineMode" onchange="syncMasterSwitches()">
+              <input class="ui-hidden-check" type="checkbox" id="mineMode" onchange="syncMasterSwitches()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <label class="switch-card-row form-switch mb-3" for="mineStaffMode">
+            <label class="switch-card-row mb-3" for="mineStaffMode">
               <span class="switch-card-label">
                 🪄 啟用地雷杖輔助模式
                 <span class="switch-card-sub">長按或連點地雷技能時維持最佳節奏（與總覽看板同步）</span>
               </span>
-              <input class="form-check-input m-0" type="checkbox" role="switch" id="mineStaffMode" onchange="syncMasterSwitches()">
+              <input class="ui-hidden-check" type="checkbox" id="mineStaffMode" onchange="syncMasterSwitches()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
 
             <div class="row g-2 mb-2">
@@ -1677,10 +1701,11 @@
               </div>
             </div>
 
-            <div class="custom-check-row mt-1">
-              <input type="checkbox" id="craftUseVaal" onchange="onCraftOptionChange()">
-              <label class="text-warning" for="craftUseVaal">⚠️ 達標後自動使用瓦爾寶珠（不可逆腐化，請務必確認已設定瓦爾寶珠座標）</label>
-            </div>
+            <label class="custom-check-row mt-1 mb-0" for="craftUseVaal">
+              <input class="ui-hidden-check" type="checkbox" id="craftUseVaal" onchange="onCraftOptionChange()">
+              <span class="ui-check-box"></span>
+              <span class="ui-check-text text-warning">⚠️ 達標後自動使用瓦爾寶珠（不可逆腐化，請務必確認已設定瓦爾寶珠座標）</span>
+            </label>
           </div>
         </div>
 
@@ -1884,16 +1909,19 @@
 
             <div class="poe2-check-list mt-2" id="poe2WaystoneOptsWrap">
               <label class="custom-check-row" for="poe2UseAlch">
-                <input type="checkbox" id="poe2UseAlch" onchange="onPoe2OptionChange()">
-                <span>白／藍換界石直接使用點金石（未勾則用蛻變＋增幅）</span>
+                <input class="ui-hidden-check" type="checkbox" id="poe2UseAlch" onchange="onPoe2OptionChange()">
+                <span class="ui-check-box"></span>
+                <span class="ui-check-text">白／藍換界石直接使用點金石（未勾則用蛻變＋增幅）</span>
               </label>
               <label class="custom-check-row" for="poe2AddRegalExalt">
-                <input type="checkbox" id="poe2AddRegalExalt" onchange="onPoe2OptionChange()">
-                <span>無黑名單時自動補富豪／崇高至目標詞數</span>
+                <input class="ui-hidden-check" type="checkbox" id="poe2AddRegalExalt" onchange="onPoe2OptionChange()">
+                <span class="ui-check-box"></span>
+                <span class="ui-check-text">無黑名單時自動補富豪／崇高至目標詞數</span>
               </label>
               <label class="custom-check-row" for="poe2UseVaal">
-                <input type="checkbox" id="poe2UseVaal" onchange="onPoe2OptionChange()">
-                <span class="text-warning">⚠️ 達標後點瓦爾寶珠</span>
+                <input class="ui-hidden-check" type="checkbox" id="poe2UseVaal" onchange="onPoe2OptionChange()">
+                <span class="ui-check-box"></span>
+                <span class="ui-check-text text-warning">⚠️ 達標後點瓦爾寶珠</span>
               </label>
             </div>
             <div class="craft-rule-hint mt-2" id="poe2ModeHint"></div>
@@ -1995,10 +2023,11 @@
             / 關閉本菜單。</p>
           <p class="text-secondary small mb-1">點擊任意處或下方按鈕即可保留視窗；若無操作將於 <strong>3 秒後自動縮小至右下角系統匣</strong>。</p>
           <p class="text-secondary small mb-2">本版本已完全開源，所有功能均可免費使用。</p>
-          <div class="form-check d-inline-flex align-items-center gap-2 small text-light">
-            <input class="form-check-input mt-0" type="checkbox" id="silentStartupModalCheck" onchange="saveSilentStartupConfig(true)">
-            <label class="form-check-label" for="silentStartupModalCheck">下次啟動直接常駐系統匣（不彈出此視窗）</label>
-          </div>
+          <label class="ui-inline-check small text-light" for="silentStartupModalCheck">
+            <input class="ui-hidden-check" type="checkbox" id="silentStartupModalCheck" onchange="saveSilentStartupConfig(true)">
+            <span class="ui-check-box" style="margin-right: 8px;"></span>
+            <span>下次啟動直接常駐系統匣（不彈出此視窗）</span>
+          </label>
         </div>
         <div class="modal-footer justify-content-center py-2">
           <button type="button" class="btn btn-primary btn-sm px-4 py-2" onclick="hideStartupModal()">我知道了</button>

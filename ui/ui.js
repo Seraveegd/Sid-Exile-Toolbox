@@ -122,6 +122,7 @@ function syncDataFromAHK() {
             clearBagMode: 'clearBagMode',
             clearBagRefillPortal: 'clearBagRefillPortal',
             enableStatusHud: 'enableStatusHud',
+            statusHudMode: 'statusHudMode',
             silentStartup: 'silentStartup',
             mineMode: 'mineMode',
             mineStaffMode: 'mineStaffMode',
@@ -229,6 +230,7 @@ function syncDataFromAHK() {
         updateCraftUIHints();
         updatePoe2UIHints();
         updateFlaskUIState();
+        updateHudModeUIState();
         updateClearBagHint();
         updatePreviewAndClearButtons();
         validateAllRuleTextareas();
@@ -1041,10 +1043,22 @@ function saveMineConfig(silent) {
 
 
 
+function updateHudModeUIState() {
+    var elChk = document.getElementById('enableStatusHud');
+    var elMode = document.getElementById('statusHudMode');
+    var elWrap = document.getElementById('statusHudModeWrap');
+    if (!elChk || !elMode) return;
+    if (!elMode.value) elMode.value = 'icon_text';
+    elMode.disabled = !elChk.checked;
+    if (elWrap) elWrap.style.opacity = elChk.checked ? '1' : '0.45';
+}
+
 function saveHudConfig() {
     var el = document.getElementById('enableStatusHud');
+    var elMode = document.getElementById('statusHudMode');
+    updateHudModeUIState();
     if (!el || typeof ahk === 'undefined') return;
-    ahk.NeutronSaveHudConfig(el.checked ? 1 : 0);
+    ahk.NeutronSaveHudConfig(el.checked ? 1 : 0, elMode ? elMode.value : 'icon_text');
     showSaveToast();
 }
 
