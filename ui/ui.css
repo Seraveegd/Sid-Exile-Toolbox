@@ -1196,3 +1196,13 @@ select,
     border: 1px solid #252b3b;
     border-radius: 8px;
 }
+
+.ui-scale-controls {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.ui-scale-controls > * + * {
+    margin-left: 6px;
+}

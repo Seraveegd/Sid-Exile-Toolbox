@@ -123,6 +123,7 @@ function syncDataFromAHK() {
             clearBagRefillPortal: 'clearBagRefillPortal',
             enableStatusHud: 'enableStatusHud',
             statusHudMode: 'statusHudMode',
+            uiScale: 'uiScaleSelect',
             silentStartup: 'silentStartup',
             mineMode: 'mineMode',
             mineStaffMode: 'mineStaffMode',
@@ -231,6 +232,7 @@ function syncDataFromAHK() {
         updatePoe2UIHints();
         updateFlaskUIState();
         updateHudModeUIState();
+        syncUiScaleUI(data);
         updateClearBagHint();
         updatePreviewAndClearButtons();
         validateAllRuleTextareas();
@@ -1060,6 +1062,68 @@ function saveHudConfig() {
     if (!el || typeof ahk === 'undefined') return;
     ahk.NeutronSaveHudConfig(el.checked ? 1 : 0, elMode ? elMode.value : 'icon_text');
     showSaveToast();
+}
+
+var lastEffectiveUiScalePct = 100;
+
+function syncUiScaleUI(data) {
+    if (!data) return;
+    var autoRec = data.autoRecommendedScale || '100';
+    var eff = data.effectiveUiScale || autoRec || '100';
+    lastEffectiveUiScalePct = parseInt(eff, 10) || 100;
+
+    var autoOpt = document.getElementById('uiScaleAutoOpt');
+    if (autoOpt) {
+        autoOpt.textContent = '🖥️ 自動依解析度 (建議 ' + autoRec + '%)';
+    }
+    var sel = document.getElementById('uiScaleSelect');
+    if (sel) {
+        var targetVal = (data.uiScale !== undefined && data.uiScale !== '') ? String(data.uiScale) : 'auto';
+        sel.value = targetVal;
+        if (sel.value !== targetVal) sel.value = 'auto';
+    }
+    var badge = document.getElementById('uiScaleInfoBadge');
+    if (badge) {
+        var resTxt = data.screenResLabel || '-';
+        badge.textContent = '偵測螢幕：' + resTxt + ' → 目前套用：' + lastEffectiveUiScalePct + '%';
+    }
+}
+
+function onUiScaleChange() {
+    var sel = document.getElementById('uiScaleSelect');
+    if (!sel || typeof ahk === 'undefined') return;
+    try {
+        ahk.NeutronSaveUiScaleConfig(sel.value || 'auto');
+        showSaveToast('✓ 介面縮放比例已套用：' + (sel.value === 'auto' ? '自動' : (sel.value + '%')));
+    } catch (e) {}
+}
+
+function stepUiScale(dir) {
+    var steps = [90, 100, 115, 125, 140, 150, 175, 200, 225];
+    var cur = lastEffectiveUiScalePct || 100;
+    var nextVal = steps[0];
+    if (dir > 0) {
+        nextVal = steps[steps.length - 1];
+        for (var i = 0; i < steps.length; i++) {
+            if (steps[i] > cur) {
+                nextVal = steps[i];
+                break;
+            }
+        }
+    } else {
+        nextVal = steps[0];
+        for (var j = steps.length - 1; j >= 0; j--) {
+            if (steps[j] < cur) {
+                nextVal = steps[j];
+                break;
+            }
+        }
+    }
+    var sel = document.getElementById('uiScaleSelect');
+    if (sel) {
+        sel.value = String(nextVal);
+        onUiScaleChange();
+    }
 }
 
 function saveSilentStartupConfig(fromModal) {

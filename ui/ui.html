@@ -151,6 +151,28 @@
                 <option value="icon">僅顯示圖示（精簡圓點）</option>
               </select>
             </div>
+            <div class="hud-sub-row mb-2" id="uiScaleRow">
+              <div>
+                <label for="uiScaleSelect" class="text-secondary small mb-0 fw-bold">🔍 介面與字體縮放比例</label>
+                <span id="uiScaleInfoBadge" class="switch-card-sub">偵測螢幕中...</span>
+              </div>
+              <div class="ui-scale-controls">
+                <button type="button" class="btn btn-outline-secondary btn-sm" title="縮小介面與字體" onclick="stepUiScale(-1)">A-</button>
+                <select id="uiScaleSelect" class="form-select form-select-sm" style="width: 210px;" onchange="onUiScaleChange()">
+                  <option value="auto" id="uiScaleAutoOpt">🖥️ 自動依解析度</option>
+                  <option value="90">90% (緊湊)</option>
+                  <option value="100">100% (標準 1080p)</option>
+                  <option value="115">115%</option>
+                  <option value="125">125% (推薦 2K)</option>
+                  <option value="140">140%</option>
+                  <option value="150">150%</option>
+                  <option value="175">175% (推薦 4K)</option>
+                  <option value="200">200% (4K 大字體)</option>
+                  <option value="225">225% (超大字體)</option>
+                </select>
+                <button type="button" class="btn btn-outline-secondary btn-sm" title="放大介面與字體" onclick="stepUiScale(1)">A+</button>
+              </div>
+            </div>
             <label class="switch-card-row mb-2" for="silentStartup">
               <span class="switch-card-label">
                 🔕 靜默啟動（不顯示啟動通知）

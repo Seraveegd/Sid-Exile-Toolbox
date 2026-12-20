@@ -58,6 +58,7 @@ WASD模式 := 0
 藏身處自動暫停循環 := 1
 靜默啟動 := 0
 狀態HUD顯示模式 := "icon_text"
+介面縮放比例 := "auto"
 
 gosub, LoadActiveProfileSettings
 gosub,讀取討價還價定位
@@ -68,6 +69,7 @@ gosub,讀取自動回復內容
 gosub,讀取自訂快捷鍵
 gosub,註冊動態熱鍵
 gosub,註冊動態連段熱鍵
+ApplyNeutronZoom(GetEffectiveUiScalePct())
 InitStatusHud()
 SetTimer, UpdateStatusHudTimer, 200
 SetTimer, CheckGameProfileTimer, 500
@@ -361,6 +363,129 @@ return
 	OpenUISection(lastUISection != "" ? lastUISection : "intro")
 return
 
+GetEffectiveUiScalePct(ByRef autoPct := 100, ByRef resText := "", ByRef workW := 1920, ByRef workH := 1040) {
+	global 介面縮放比例, neutron
+	monLeft := 0, monTop := 0, monRight := A_ScreenWidth, monBottom := A_ScreenHeight
+	workLeft := 0, workTop := 0, workRight := A_ScreenWidth, workBottom := A_ScreenHeight
+	SysGet, monCnt, MonitorCount
+	refX := 0, refY := 0
+	hasRef := false
+	if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
+	{
+		WinGetPos, wx, wy, ww, wh, % "ahk_id " . neutron.hWnd
+		if (ww > 0 && wh > 0)
+		{
+			refX := wx + (ww // 2)
+			refY := wy + (wh // 2)
+			hasRef := true
+		}
+	}
+	if (!hasRef)
+	{
+		MouseGetPos, mx, my
+		refX := mx
+		refY := my
+	}
+	matched := false
+	Loop, %monCnt%
+	{
+		SysGet, m, Monitor, %A_Index%
+		if (refX >= mLeft && refX < mRight && refY >= mTop && refY < mBottom)
+		{
+			monLeft := mLeft, monTop := mTop, monRight := mRight, monBottom := mBottom
+			SysGet, mw, MonitorWorkArea, %A_Index%
+			workLeft := mwLeft, workTop := mwTop, workRight := mwRight, workBottom := mwBottom
+			matched := true
+			break
+		}
+	}
+	if (!matched)
+	{
+		SysGet, pri, MonitorPrimary
+		SysGet, m, Monitor, %pri%
+		monLeft := mLeft, monTop := mTop, monRight := mRight, monBottom := mBottom
+		SysGet, mw, MonitorWorkArea, %pri%
+		workLeft := mwLeft, workTop := mwTop, workRight := mwRight, workBottom := mwBottom
+	}
+	monW := monRight - monLeft
+	monH := monBottom - monTop
+	workW := workRight - workLeft
+	workH := workBottom - workTop
+	if (monW <= 0)
+		monW := A_ScreenWidth
+	if (monH <= 0)
+		monH := A_ScreenHeight
+	if (workW <= 0)
+		workW := monW
+	if (workH <= 0)
+		workH := monH
+	resText := monW . "×" . monH
+	if (monH >= 2000)
+		autoPct := 175
+	else if (monH >= 1550)
+		autoPct := 140
+	else if (monH >= 1350)
+		autoPct := 125
+	else
+		autoPct := 100
+
+	rawCfg := Trim(介面縮放比例)
+	if (rawCfg != "" && rawCfg != "auto" && rawCfg != "ERROR")
+	{
+		num := Round(rawCfg + 0)
+		if (num >= 85 && num <= 225)
+			return num
+	}
+	return autoPct
+}
+
+ApplyNeutronZoom(pct) {
+	global neutron
+	if (pct < 85)
+		pct := 85
+	else if (pct > 225)
+		pct := 225
+	try {
+		neutron.wb.ExecWB(63, 2, ComObject(3, Round(pct)))
+		return
+	}
+	try {
+		neutron.doc.documentElement.style.zoom := Round(pct) / 100.0
+	}
+}
+
+ShowMainUIWindow(resizeOnly := false) {
+	global neutron
+	pct := GetEffectiveUiScalePct(autoPct, resText, workW, workH)
+	targetW := Round(960 * (pct / 100.0))
+	targetH := Round(680 * (pct / 100.0))
+	maxW := Round(workW * 0.92)
+	maxH := Round(workH * 0.92)
+	if (targetW > maxW)
+		targetW := maxW
+	if (targetH > maxH)
+		targetH := maxH
+	if (targetW < 800 && maxW >= 800)
+		targetW := 800
+	if (targetH < 580 && maxH >= 580)
+		targetH := 580
+
+	ApplyNeutronZoom(pct)
+	if (neutron.hWnd && DllCall("IsZoomed", "Ptr", neutron.hWnd))
+	{
+		if (!resizeOnly)
+			neutron.Show()
+		return
+	}
+	if (resizeOnly)
+	{
+		if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
+			Gui, % neutron.hWnd . ":Show", % "w" . targetW . " h" . targetH . " Center"
+		return
+	}
+	neutron.Show("w" . targetW . " h" . targetH . " Center")
+}
+
 OpenUISection(section) {
 	global neutron, lastUISection, activeGameProfile
 	if (section != "")
@@ -372,7 +497,7 @@ OpenUISection(section) {
 		neutron.wnd.syncDataFromAHK()
 		neutron.wnd.showSection(lastUISection)
 	}
-	neutron.Show("w960 h680 Center")
+	ShowMainUIWindow(false)
 }
 
 NeutronSetLastSection(neutron, section) {
@@ -404,7 +529,7 @@ NeutronCancelStartupAutoHide(neutron) {
 		try {
 			neutron.wnd.showExitModal()
 		}
-		neutron.Show("w960 h680 Center")
+		ShowMainUIWindow(false)
 		SetTimer, 延遲結束工具, -3000
 	return
 
@@ -536,7 +661,7 @@ NeutronCancelStartupAutoHide(neutron) {
 			neutron.wnd.syncDataFromAHK()
 			neutron.wnd.showStartupModal()
 		}
-		neutron.Show("w960 h680 Center")
+		ShowMainUIWindow(false)
 		SetTimer, 自動關閉起始視窗, -3000
 	return
 
@@ -2467,9 +2592,36 @@ NeutronSaveProfileSettings(neutron, wasdEnabled, silent:=0) {
 	IniRead, 狀態HUD顯示模式, sidtooldata.ini, 介面設定, 狀態HUD顯示模式, icon_text
 	if (狀態HUD顯示模式 != "icon" && 狀態HUD顯示模式 != "icon_text")
 		狀態HUD顯示模式 := "icon_text"
+	IniRead, 介面縮放比例, sidtooldata.ini, 介面設定, 介面縮放比例, auto
+	if (介面縮放比例 = "" || 介面縮放比例 = "ERROR")
+		介面縮放比例 := "auto"
 	IniRead, 藏身處自動暫停循環, sidtooldata.ini, 介面設定, 藏身處自動暫停循環, 1
 	IniRead, 靜默啟動, sidtooldata.ini, 介面設定, 靜默啟動, 0
 return
+
+NeutronSaveUiScaleConfig(neutron, scaleVal) {
+	global 介面縮放比例
+	raw := Trim(scaleVal)
+	if (raw = "" || raw = "auto")
+	{
+		介面縮放比例 := "auto"
+	}
+	else
+	{
+		num := Round(raw + 0)
+		if (num < 85)
+			num := 85
+		else if (num > 225)
+			num := 225
+		介面縮放比例 := num
+	}
+	IniWrite, % 介面縮放比例, sidtooldata.ini, 介面設定, 介面縮放比例
+	ShowMainUIWindow(true)
+	UpdateStatusHud()
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
+}
 
 NeutronSaveSilentStartupConfig(neutron, enabled) {
 	global 靜默啟動
@@ -2741,7 +2893,7 @@ BuildHudOverviewText() {
 UpdateStatusHud() {
 	global 啟用狀態HUD, 狀態HUD顯示模式, Toolbutton, autoCraftActive, StatusHudHwnd, StatusHudTextHwnd
 	global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask
-	static lastState := "", hudHoverShown := false, curHudW := 140, curHudH := 26
+	static lastState := "", lastHudPt := 0, hudHoverShown := false, curHudW := 140, curHudH := 26
 	enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
 	if (!enabled || !WinActive("ahk_group PoEGames"))
 	{
@@ -2763,47 +2915,72 @@ UpdateStatusHud() {
 	isPausedSafe := (safeZonePausedLoop || safeZonePausedFlask)
 	profShort := (activeGameProfile = "PoE2") ? "P2" : "P1"
 	hudMode := (狀態HUD顯示模式 = "icon") ? "icon" : "icon_text"
+	uiPct := GetEffectiveUiScalePct()
 	if (autoCraftActive)
 	{
-		stateKey := "CRAFT|" . profShort . "|" . hudMode
+		stateKey := "CRAFT|" . profShort . "|" . hudMode . "|" . uiPct
 		color := "3B82F6"
 		hudLabel := (hudMode = "icon") ? "⚙" : ("⚙ " . profShort . " 作業中")
 	}
 	else if (Toolbutton = 1)
 	{
-		stateKey := "TEXT|" . profShort . "|" . hudMode
+		stateKey := "TEXT|" . profShort . "|" . hudMode . "|" . uiPct
 		color := "F59E0B"
 		hudLabel := (hudMode = "icon") ? "✎" : "✎ 文字｜Esc返"
 	}
 	else if (isPausedSafe)
 	{
-		stateKey := "PAUSE|" . profShort . "|" . hudMode
+		stateKey := "PAUSE|" . profShort . "|" . hudMode . "|" . uiPct
 		color := "64748B"
 		hudLabel := (hudMode = "icon") ? "⏸" : ("⏸ " . profShort . " 暫停")
 	}
 	else
 	{
-		stateKey := "GAME|" . profShort . "|" . hudMode
+		stateKey := "GAME|" . profShort . "|" . hudMode . "|" . uiPct
 		color := "22C55E"
-		hudLabel := (hudMode = "icon") ? "●" : ((activeGameProfile = "PoE2") ? "● PoE 2 遊戲" : "● PoE 1 遊戲")
+		hudLabel := (hudMode = "icon") ? "" : ((activeGameProfile = "PoE2") ? "● PoE 2 遊戲" : "● PoE 1 遊戲")
 	}
 	if (stateKey != lastState)
 	{
 		dpiScale := A_ScreenDPI / 96.0
 		if (dpiScale < 1)
 			dpiScale := 1.0
+		uiScale := uiPct / 100.0
+		effScale := (uiScale > dpiScale) ? uiScale : dpiScale
 		if (hudMode = "icon")
 		{
-			curHudW := Round(28 * dpiScale)
-			curHudH := Round(28 * dpiScale)
+			hudPt := Round(6.5 * (effScale / dpiScale))
+			if (hudPt < 6)
+				hudPt := 6
+			else if (hudPt > 12)
+				hudPt := 12
+		}
+		else
+		{
+			hudPt := Round(9.0 * (effScale / dpiScale))
+			if (hudPt < 8)
+				hudPt := 8
+			else if (hudPt > 20)
+				hudPt := 20
+		}
+		if (hudPt != lastHudPt)
+		{
+			Gui, StatusHud:Font, s%hudPt% Bold cFFFFFF, Microsoft JhengHei
+			GuiControl, StatusHud:Font, %StatusHudTextHwnd%
+			lastHudPt := hudPt
+		}
+		if (hudMode = "icon")
+		{
+			curHudW := Round(14 * effScale)
+			curHudH := Round(14 * effScale)
 		}
 		else
 		{
 			tw := MeasureHudTextWidth(StatusHudTextHwnd, hudLabel)
-			padX := Round(26 * dpiScale)
-			minW := Round(124 * dpiScale)
+			padX := Round(26 * effScale)
+			minW := Round(124 * effScale)
 			curHudW := (tw + padX > minW) ? (tw + padX) : minW
-			curHudH := Round(26 * dpiScale)
+			curHudH := Round(26 * effScale)
 		}
 		GuiControl, StatusHud:Move, %StatusHudTextHwnd%, x0 y0 w%curHudW% h%curHudH%
 		GuiControl, StatusHud:, %StatusHudTextHwnd%, %hudLabel%
@@ -3163,8 +3340,13 @@ NeutronGetSettings(neutron) {
 	json .= """clearBagMode"":""" . 清包模式 . ""","
 	json .= """clearBagIgnoreSlots"":""" . 清包保留格 . ""","
 	json .= """clearBagRefillPortal"":""" . 補充傳送卷軸 . ""","
+	effPct := GetEffectiveUiScalePct(autoPct, resText)
 	json .= """enableStatusHud"":""" . 啟用狀態HUD . ""","
 	json .= """statusHudMode"":""" . 狀態HUD顯示模式 . ""","
+	json .= """uiScale"":""" . 介面縮放比例 . ""","
+	json .= """effectiveUiScale"":""" . effPct . ""","
+	json .= """autoRecommendedScale"":""" . autoPct . ""","
+	json .= """screenResLabel"":""" . EscapeJsonStr(resText) . ""","
 	json .= """silentStartup"":""" . 靜默啟動 . ""","
 	json .= """hideoutAutoPause"":""" . 藏身處自動暫停循環 . ""","
 	json .= """activeProfile"":""" . activeGameProfile . ""","
@@ -3900,23 +4082,36 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 		vH := A_ScreenHeight
 	}
 
+	dpiScale := A_ScreenDPI / 96.0
+	if (dpiScale < 1)
+		dpiScale := 1.0
+	uiScale := GetEffectiveUiScalePct() / 100.0
+	prevScale := (uiScale > dpiScale) ? uiScale : dpiScale
+	prevPt := Round(10.0 * (prevScale / dpiScale))
+	if (prevPt < 9)
+		prevPt := 9
+	else if (prevPt > 22)
+		prevPt := 22
+
 	Gui, AnchorPreview:Destroy
 	Gui, AnchorPreview:New, +AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 +E0x80000 -DPIScale +HwndpreviewHwnd
 	Gui, AnchorPreview:Color, FF00FF
 	Gui, AnchorPreview:Margin, 0, 0
-	Gui, AnchorPreview:Font, s10 Bold cF8FAFC, Microsoft JhengHei UI
+	Gui, AnchorPreview:Font, s%prevPt% Bold cF8FAFC, Microsoft JhengHei UI
 	Gui, AnchorPreview:Add, Text, x-2000 y-2000 w10 h10 +HwndhMeasureCtrl, M
 
 	bannerTxt := "👁️ 定位點視覺預覽中（按 Esc 或 4.5 秒後自動返回）"
 	MeasureTextRect(hMeasureCtrl, bannerTxt, bw, bh)
-	bannerW := bw + 32
-	bannerH := bh + 14
+	padBannerW := Round(32 * prevScale)
+	padBannerH := Round(14 * prevScale)
+	bannerW := bw + padBannerW
+	bannerH := bh + padBannerH
 	bannerX := (vW - bannerW) // 2
 	if (bannerX < 10)
 		bannerX := 10
 	Gui, AnchorPreview:Add, Progress, % "x" . bannerX . " y16 w" . bannerW . " h" . bannerH . " Background38BDF8", 0
 	Gui, AnchorPreview:Add, Progress, % "x" . (bannerX + 1) . " y17 w" . (bannerW - 2) . " h" . (bannerH - 2) . " Background0F172A", 0
-	Gui, AnchorPreview:Add, Text, % "x" . (bannerX + 14) . " y" . (16 + 7) . " w" . (bw + 4) . " h" . bh . " Center c38BDF8 Background0F172A +0x80", %bannerTxt%
+	Gui, AnchorPreview:Add, Text, % "x" . (bannerX + (padBannerW // 2) - 2) . " y" . (16 + (padBannerH // 2)) . " w" . (bw + 4) . " h" . bh . " Center c38BDF8 Background0F172A +0x80", %bannerTxt%
 
 	for idx, m in markers
 	{
