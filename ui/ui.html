@@ -6,7 +6,7 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sid 流亡工具箱 - 菜單設置</title>
-  <!-- Bootstrap 5 CSS -->
+  <!-- Bootstrap 4.6.2 CSS (+ BS5 / IE11 Polyfill in ui.css) -->
   <link rel="stylesheet" href="./bootstrap.min.css">
   <link rel="stylesheet" href="./ui.css">
   <!-- ES5 Compatible Core Script defined in HEAD -->
@@ -108,7 +108,7 @@
               <button type="button" id="btnRestartAdmin" class="btn btn-danger btn-sm py-0 px-2" style="display: none;"
                 onclick="restartAsAdmin()">🛡️ 以管理員重啟</button>
             </div>
-            <div id="statusFeatureSummary" class="text-secondary small">載入功能狀態中...</div>
+            <div id="statusFeatureSummary" class="d-flex flex-wrap align-items-center gap-1 mt-1 small">載入功能狀態中...</div>
             <div id="onboardingHealthRow" class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top border-secondary-subtle small"></div>
           </div>
         </div>
@@ -144,14 +144,14 @@
               <input class="ui-hidden-check" type="checkbox" id="enableStatusHud" onchange="saveHudConfig()">
               <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <div class="hud-sub-row" id="statusHudModeWrap">
+            <div class="hud-sub-row sub-option-indent" id="statusHudModeWrap">
               <label for="statusHudMode" class="text-secondary small mb-0 fw-bold">🎨 狀態 HUD 顯示樣式</label>
               <select id="statusHudMode" class="form-select form-select-sm" style="width: 220px;" onchange="saveHudConfig()">
                 <option value="icon_text">圖示 + 文字（膠囊標籤）</option>
                 <option value="icon">僅顯示圖示（精簡圓點）</option>
               </select>
             </div>
-            <div class="hud-sub-row mb-2" id="uiScaleRow">
+            <div class="setting-card-row mb-2" id="uiScaleRow">
               <div>
                 <label for="uiScaleSelect" class="text-secondary small mb-0 fw-bold">🔍 介面與字體縮放比例</label>
                 <span id="uiScaleInfoBadge" class="switch-card-sub">偵測螢幕中...</span>
@@ -277,9 +277,11 @@
                 </select>
               </div>
               <div class="col-12 mt-2">
-                <label for="autoReplyTextInput" class="form-label mb-1 small text-secondary">自動回復文字內容（切換為「自動回復」模式時送出）</label>
-                <input type="text" id="autoReplyTextInput" class="form-control form-control-sm"
-                  placeholder="例如：正在刷圖，稍後回覆您" oninput="onQuickModeTextInput()" onchange="onQuickModeChange()">
+                <div id="autoReplyTextWrap" class="sub-option-indent">
+                  <label for="autoReplyTextInput" class="form-label mb-1 small text-secondary">自動回復文字內容（僅於切換為「自動回復」模式時生效）</label>
+                  <input type="text" id="autoReplyTextInput" class="form-control form-control-sm"
+                    placeholder="例如：正在刷圖，稍後回覆您" oninput="onQuickModeTextInput()" onchange="onQuickModeChange()">
+                </div>
               </div>
             </div>
           </div>
@@ -386,7 +388,7 @@
               </div>
             </div>
             <div class="panel-actions mt-3 pt-3">
-              <div class="text-secondary small">💡 提示：點選欄位後按下新按鍵（支援鍵盤與滑鼠中／側鍵，按 Esc 取消；F9 / F11 / F12 為系統保留鍵）；修改後請點擊「儲存自訂快捷鍵」進行衝突檢查並套用</div>
+              <div class="text-secondary small">💡 提示：左鍵點選欄位後按下新按鍵（支援鍵盤與滑鼠中鍵／側鍵 1・2，左鍵用於選取輸入框；按 Esc 取消，F9 / F11 / F12 為系統保留鍵）；修改後請點擊「儲存自訂快捷鍵」進行衝突檢查並套用</div>
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <span id="hotkeyDirtyBadge" class="hotkey-dirty-badge">⚠️ 修改尚未套用</span>
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetDefaultHotkeys()">🔄
@@ -871,7 +873,7 @@
                 </select>
               </div>
               <div class="col-md-6">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
+                <div id="clearBagScanCalibrateBox" class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
                   <span id="bagScanStatusBadge" class="badge bg-secondary">背景色：尚未校準</span>
                   <button type="button" class="btn btn-outline-info btn-sm" onclick="calibrateClearBagColors()">📸 擷取空背包背景色（60格清空）</button>
                 </div>
@@ -888,28 +890,30 @@
               <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
             </div>
             <label class="custom-check-row mb-2" for="clearBagRefillPortal">
-              <input class="ui-hidden-check" type="checkbox" id="clearBagRefillPortal" onchange="saveClearBagConfig(true)">
+              <input class="ui-hidden-check" type="checkbox" id="clearBagRefillPortal" onchange="updateClearBagUIState(); saveClearBagConfig(true);">
               <span class="ui-check-box"></span>
               <span class="ui-check-text">清倉前自動補充傳送卷軸（請先手動切換至通貨頁，建議於保留格預留捲軸疊或空位以免滿包無法放入；按 <span data-hk-mirror="hk_F3">F3</span> 後將先 Ctrl+點擊 傳送卷軸再進行清倉）</span>
             </label>
-            <div
-              class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
-              <div class="small">
-                <span class="text-light fw-bold">📜 傳送卷軸座標：</span>
-                <span class="text-secondary">X: <code id="portalScroll1_x" class="text-info">未設定</code> / Y: <code
-                    id="portalScroll1_y" class="text-info">未設定</code></span>
+            <div id="clearBagPortalCoordWrap" class="sub-option-indent mt-1">
+              <div
+                class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="small">
+                  <span class="text-light fw-bold">📜 傳送卷軸座標：</span>
+                  <span class="text-secondary">X: <code id="portalScroll1_x" class="text-info">未設定</code> / Y: <code
+                      id="portalScroll1_y" class="text-info">未設定</code></span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <button type="button" class="btn btn-outline-warning btn-sm"
+                    onclick="captureAnchorPoint('portalScroll', 1)">🎯 抓取座標</button>
+                  <button type="button" class="btn btn-outline-info btn-sm" data-preview-btn="portalScroll:1" title="視覺化預覽此點位置"
+                    onclick="previewAnchorPoint('portalScroll', 1)">👁️ 預覽</button>
+                  <button type="button" class="btn btn-outline-danger btn-sm" data-clear-btn="portalScroll:1" title="清除此座標"
+                    onclick="clearAnchorPoint('portalScroll', 1)">🗑️</button>
+                </div>
               </div>
-              <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-outline-warning btn-sm"
-                  onclick="captureAnchorPoint('portalScroll', 1)">🎯 抓取座標</button>
-                <button type="button" class="btn btn-outline-info btn-sm" data-preview-btn="portalScroll:1" title="視覺化預覽此點位置"
-                  onclick="previewAnchorPoint('portalScroll', 1)">👁️ 預覽</button>
-                <button type="button" class="btn btn-outline-danger btn-sm" data-clear-btn="portalScroll:1" title="清除此座標"
-                  onclick="clearAnchorPoint('portalScroll', 1)">🗑️</button>
+              <div class="text-secondary small mt-2">
+                💡 提示：請在下方 60 格矩陣中<strong class="text-warning">勾選保留</strong>放置傳送卷軸的格子，避免剛拿進背包的卷軸在清倉時又被丟回倉庫。
               </div>
-            </div>
-            <div class="text-secondary small mt-2">
-              💡 提示：請在下方 60 格矩陣中<strong class="text-warning">勾選保留</strong>放置傳送卷軸的格子，避免剛拿進背包的卷軸在清倉時又被丟回倉庫。
             </div>
           </div>
         </div>
@@ -1294,40 +1298,25 @@
             <div class="row g-3 mb-2">
               <div class="col-md-6">
                 <label for="flaskMode" class="form-label">藥劑觸發模式</label>
-                <select id="flaskMode" class="form-select">
+                <select id="flaskMode" class="form-select" data-custom-autosave="1" onchange="updateFlaskUIState(); saveFlaskConfig(true); showSaveToast();">
                   <option value="無">無</option>
                   <option value="純藥劑防呆">純藥劑防呆</option>
                   <option value="讀秒循環喝水">讀秒循環喝水</option>
                   <option value="使用技能時喝水">使用技能時喝水</option>
                 </select>
               </div>
-              <div class="col-md-6">
-                <label for="mainSkill" class="form-label">主要觸發技能 key <span class="text-muted small">(支援滑鼠／字母鍵)</span></label>
-                <input type="text" id="mainSkill" class="form-control" list="mainSkillOptions" placeholder="Q / RButton / MButton / XButton1">
-                <datalist id="mainSkillOptions">
-                  <option value="Q">Q</option>
-                  <option value="W">W</option>
-                  <option value="E">E</option>
-                  <option value="R">R</option>
-                  <option value="T">T</option>
-                  <option value="RButton">RButton (滑鼠右鍵)</option>
-                  <option value="MButton">MButton (滑鼠中鍵)</option>
-                  <option value="XButton1">XButton1 (滑鼠側鍵1)</option>
-                  <option value="XButton2">XButton2 (滑鼠側鍵2)</option>
-                  <option value="Space">Space</option>
-                  <option value="D">D</option>
-                  <option value="F">F</option>
-                  <option value="S">S</option>
-                </datalist>
+              <div class="col-md-6" id="mainSkillWrap">
+                <label for="mainSkill" class="form-label">主要觸發技能 key <span class="text-muted small">(支援滑鼠／鍵盤按鍵)</span></label>
+                <select id="mainSkill" class="form-select skill-key-select"></select>
               </div>
             </div>
 
             <div class="row g-3">
-              <div class="col-md-6">
+              <div class="col-md-6" id="skillFlasksWrap">
                 <label for="skillFlasks" class="form-label">技能觸發藥劑 (例: 12345)</label>
                 <input type="text" id="skillFlasks" class="form-control" placeholder="12345">
               </div>
-              <div class="col-md-6">
+              <div class="col-md-6" id="spaceFlasksWrap">
                 <label for="spaceFlasks" class="form-label">一鍵喝水 (<span data-hk-mirror="hk_Space">Space</span>) 藥劑</label>
                 <input type="text" id="spaceFlasks" class="form-control" placeholder="12345">
               </div>
@@ -1379,65 +1368,79 @@
 
         <div id="comboCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">1. 技能連段設置（支援 Q/W/E/R/T、字母鍵與滑鼠中／側／右鍵，Off 停用）</h6>
-            <label class="switch-card-row mb-3" for="comboStatus">
+            <h6 class="card-title text-light mb-2">1. 技能連段設置（從選單選擇鍵盤／滑鼠按鍵，Off 停用）</h6>
+            <label class="switch-card-row mb-2" for="comboStatus">
               <span class="switch-card-label">
                 ⚔️ 啟用技能連段功能
                 <span class="switch-card-sub">按壓技能 1 時自動依序發放技能 2 與技能 3（與總覽看板同步）</span>
               </span>
-              <input class="ui-hidden-check" type="checkbox" id="comboStatus" onchange="syncMasterSwitches()">
+              <input class="ui-hidden-check" type="checkbox" id="comboStatus" onchange="updateComboUIState(); syncMasterSwitches();">
               <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
 
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label for="comboKey1" class="form-label">技能 1</label>
-                <input type="text" id="comboKey1" class="form-control" list="mainSkillOptions" placeholder="Q (或滑鼠鍵/Off)">
+            <div id="comboSubParamsWrap" class="sub-option-indent">
+              <div class="row g-2 mb-2">
+                <div class="col-md-6">
+                  <label for="comboKey1" class="form-label">技能 1</label>
+                  <select id="comboKey1" class="form-select skill-key-select" data-allow-off="1"></select>
+                </div>
+                <div class="col-md-6">
+                  <label for="comboDelay1" class="form-label">延遲 1 (ms)</label>
+                  <input type="number" id="comboDelay1" class="form-control" min="0" max="10000" placeholder="100">
+                </div>
               </div>
-              <div class="col-md-6">
-                <label for="comboDelay1" class="form-label">延遲 1 (ms)</label>
-                <input type="number" id="comboDelay1" class="form-control" min="0" max="10000" placeholder="100">
-              </div>
-            </div>
 
-            <div class="row g-2 mb-2">
-              <div class="col-md-6">
-                <label for="comboKey2" class="form-label">技能 2</label>
-                <input type="text" id="comboKey2" class="form-control" list="mainSkillOptions" placeholder="W (或滑鼠鍵/Off)">
+              <div class="row g-2 mb-2">
+                <div class="col-md-6">
+                  <label for="comboKey2" class="form-label">技能 2</label>
+                  <select id="comboKey2" class="form-select skill-key-select" data-allow-off="1"></select>
+                </div>
+                <div class="col-md-6">
+                  <label for="comboDelay2" class="form-label">延遲 2 (ms)</label>
+                  <input type="number" id="comboDelay2" class="form-control" min="0" max="10000" placeholder="100">
+                </div>
               </div>
-              <div class="col-md-6">
-                <label for="comboDelay2" class="form-label">延遲 2 (ms)</label>
-                <input type="number" id="comboDelay2" class="form-control" min="0" max="10000" placeholder="100">
-              </div>
-            </div>
 
-            <div class="mb-0">
-              <label for="comboKey3" class="form-label">技能 3</label>
-              <input type="text" id="comboKey3" class="form-control" list="mainSkillOptions" placeholder="E (填 Off 停用)">
+              <div class="mb-0">
+                <label for="comboKey3" class="form-label">技能 3</label>
+                <select id="comboKey3" class="form-select skill-key-select" data-allow-off="1"></select>
+              </div>
             </div>
           </div>
         </div>
 
         <div id="loopCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">2. 定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span> 開關) <small class="text-muted fw-normal">(時間填 off 或留空即停用)</small></h6>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="card-title text-light mb-0">2. 定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span> 開關) <small class="text-muted fw-normal">(時間填 off 或留空即停用)</small></h6>
+              <span id="loopCardStateBadge" class="badge bg-secondary-subtle text-secondary ms-2">⏸ 待機中</span>
+            </div>
+
+            <label class="switch-card-row mb-3" for="loopStatusSwitch">
+              <span class="switch-card-label">
+                🔄 啟用定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span>)
+                <span class="switch-card-sub">即時切換循環施放狀態，需先設定下方任一有效間隔時間（與總覽看板同步）</span>
+              </span>
+              <input class="ui-hidden-check" type="checkbox" id="loopStatusSwitch" data-custom-autosave="1" onchange="onLoopStatusToggle()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+            </label>
 
             <div class="row g-2 mb-2">
-              <div class="col-md-6"><label class="form-label">循環技能 1 key</label><input type="text" id="loop1"
-                  class="form-control" list="mainSkillOptions" placeholder="T"></div>
-              <div class="col-md-6"><label class="form-label">間隔時間 1 (ms / off)</label><input type="text" id="loopT1"
+              <div class="col-md-6"><label for="loop1" class="form-label">循環技能 1 key</label><select id="loop1"
+                  class="form-select skill-key-select" data-allow-off="1"></select></div>
+              <div class="col-md-6"><label for="loopT1" class="form-label">間隔時間 1 (ms / off)</label><input type="text" id="loopT1"
                   class="form-control" placeholder="5000"></div>
             </div>
             <div class="row g-2 mb-2">
-              <div class="col-md-6"><label class="form-label">循環技能 2 key</label><input type="text" id="loop2"
-                  class="form-control" list="mainSkillOptions" placeholder="r"></div>
-              <div class="col-md-6"><label class="form-label">間隔時間 2 (ms / off)</label><input type="text" id="loopT2"
+              <div class="col-md-6"><label for="loop2" class="form-label">循環技能 2 key</label><select id="loop2"
+                  class="form-select skill-key-select" data-allow-off="1"></select></div>
+              <div class="col-md-6"><label for="loopT2" class="form-label">間隔時間 2 (ms / off)</label><input type="text" id="loopT2"
                   class="form-control" placeholder="off"></div>
             </div>
             <div class="row g-2">
-              <div class="col-md-6"><label class="form-label">循環技能 3 key</label><input type="text" id="loop3"
-                  class="form-control" list="mainSkillOptions" placeholder="e"></div>
-              <div class="col-md-6"><label class="form-label">間隔時間 3 (ms / off)</label><input type="text" id="loopT3"
+              <div class="col-md-6"><label for="loop3" class="form-label">循環技能 3 key</label><select id="loop3"
+                  class="form-select skill-key-select" data-allow-off="1"></select></div>
+              <div class="col-md-6"><label for="loopT3" class="form-label">間隔時間 3 (ms / off)</label><input type="text" id="loopT3"
                   class="form-control" placeholder="off"></div>
             </div>
           </div>
@@ -1482,31 +1485,34 @@
                 💣 啟用自動引爆地雷模式
                 <span class="switch-card-sub">施放地雷／煙霧地雷後依設定延遲自動按引爆鍵（與總覽看板同步）</span>
               </span>
-              <input class="ui-hidden-check" type="checkbox" id="mineMode" onchange="syncMasterSwitches()">
-              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
-            </label>
-            <label class="switch-card-row mb-3" for="mineStaffMode">
-              <span class="switch-card-label">
-                🪄 啟用地雷杖輔助模式
-                <span class="switch-card-sub">長按或連點地雷技能時維持最佳節奏（與總覽看板同步）</span>
-              </span>
-              <input class="ui-hidden-check" type="checkbox" id="mineStaffMode" onchange="syncMasterSwitches()">
+              <input class="ui-hidden-check" type="checkbox" id="mineMode" onchange="updateMineUIState(); syncMasterSwitches();">
               <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
 
-            <div class="row g-2 mb-2">
-              <div class="col-md-4"><label class="form-label">地雷 Key</label><input type="text" id="mineKey"
-                  class="form-control" list="mainSkillOptions" placeholder="Q (支援任意技能鍵)"></div>
-              <div class="col-md-4"><label class="form-label">引爆延遲 1 (ms)</label><input type="number" id="mineDelay1"
-                  class="form-control" min="10" max="5000" placeholder="300"></div>
-              <div class="col-md-4"><label class="form-label">引爆技能 Key</label><input type="text" id="detonateKey"
-                  class="form-control" list="mainSkillOptions" placeholder="D"></div>
-            </div>
-            <div class="row g-2">
-              <div class="col-md-6"><label class="form-label">煙霧地雷 Key</label><input type="text" id="smokeKey"
-                  class="form-control" list="mainSkillOptions" placeholder="W (支援任意技能鍵)"></div>
-              <div class="col-md-6"><label class="form-label">引爆延遲 2 (ms)</label><input type="number" id="mineDelay2"
-                  class="form-control" min="10" max="5000" placeholder="300"></div>
+            <div id="mineSubParamsWrap" class="sub-option-indent">
+              <label class="switch-card-row mb-3" for="mineStaffMode">
+                <span class="switch-card-label">
+                  🪄 啟用地雷杖輔助模式
+                  <span class="switch-card-sub">長按或連點地雷技能時維持最佳節奏（與總覽看板同步）</span>
+                </span>
+                <input class="ui-hidden-check" type="checkbox" id="mineStaffMode" onchange="syncMasterSwitches()">
+                <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+              </label>
+
+              <div class="row g-2 mb-2">
+                <div class="col-md-4"><label for="mineKey" class="form-label">地雷 Key</label><select id="mineKey"
+                    class="form-select skill-key-select" data-allow-off="1"></select></div>
+                <div class="col-md-4"><label for="mineDelay1" class="form-label">引爆延遲 1 (ms)</label><input type="number" id="mineDelay1"
+                    class="form-control" min="10" max="5000" placeholder="300"></div>
+                <div class="col-md-4"><label for="detonateKey" class="form-label">引爆技能 Key</label><select id="detonateKey"
+                    class="form-select skill-key-select"></select></div>
+              </div>
+              <div class="row g-2">
+                <div class="col-md-6"><label for="smokeKey" class="form-label">煙霧地雷 Key</label><select id="smokeKey"
+                    class="form-select skill-key-select" data-allow-off="1"></select></div>
+                <div class="col-md-6"><label for="mineDelay2" class="form-label">引爆延遲 2 (ms)</label><input type="number" id="mineDelay2"
+                    class="form-control" min="10" max="5000" placeholder="300"></div>
+              </div>
             </div>
           </div>
         </div>

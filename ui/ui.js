@@ -86,6 +86,150 @@ function safeValue(value) {
     return value;
 }
 
+function escapeHtmlBasic(str) {
+    return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+var SKILL_KEY_GROUPS = [
+    {
+        label: '🖱️ 滑鼠按鍵',
+        items: [
+            { value: 'RButton', label: '滑鼠右鍵 (RButton)' },
+            { value: 'MButton', label: '滑鼠中鍵 (MButton)' },
+            { value: 'XButton1', label: '滑鼠側鍵 1 (XButton1)' },
+            { value: 'XButton2', label: '滑鼠側鍵 2 (XButton2)' }
+        ]
+    },
+    {
+        label: '⚡ 常用技能鍵',
+        items: [
+            { value: 'Q', label: 'Q' },
+            { value: 'W', label: 'W' },
+            { value: 'E', label: 'E' },
+            { value: 'R', label: 'R' },
+            { value: 'T', label: 'T' },
+            { value: 'D', label: 'D' },
+            { value: 'F', label: 'F' },
+            { value: 'S', label: 'S' },
+            { value: 'Space', label: 'Space (空白鍵)' },
+            { value: 'Tab', label: 'Tab' },
+            { value: 'CapsLock', label: 'CapsLock' }
+        ]
+    },
+    {
+        label: '🔤 其他字母鍵 (A–Z)',
+        items: (function () {
+            var arr = [];
+            var skip = { Q: 1, W: 1, E: 1, R: 1, T: 1, D: 1, F: 1, S: 1 };
+            for (var c = 65; c <= 90; c++) {
+                var ch = String.fromCharCode(c);
+                if (!skip[ch]) arr.push({ value: ch, label: ch });
+            }
+            return arr;
+        })()
+    },
+    {
+        label: '🔢 數字鍵 (0–9)',
+        items: (function () {
+            var arr = [];
+            for (var d = 1; d <= 9; d++) arr.push({ value: String(d), label: String(d) });
+            arr.push({ value: '0', label: '0' });
+            return arr;
+        })()
+    },
+    {
+        label: '🎹 功能鍵 (F1–F12)',
+        items: (function () {
+            var arr = [];
+            for (var f = 1; f <= 12; f++) arr.push({ value: 'F' + f, label: 'F' + f });
+            return arr;
+        })()
+    },
+    {
+        label: '🔢 小鍵盤 (Numpad 0–9)',
+        items: (function () {
+            var arr = [];
+            for (var n = 0; n <= 9; n++) arr.push({ value: 'Numpad' + n, label: 'Numpad' + n });
+            return arr;
+        })()
+    }
+];
+
+function populateSkillKeySelects() {
+    var selects = document.querySelectorAll('select.skill-key-select');
+    for (var i = 0; i < selects.length; i++) {
+        var sel = selects[i];
+        if (sel.getAttribute('data-populated') === '1') continue;
+        sel.innerHTML = '';
+        if (sel.getAttribute('data-allow-off') === '1') {
+            var offOpt = document.createElement('option');
+            offOpt.value = 'Off';
+            offOpt.textContent = '⛔ Off (停用此欄)';
+            sel.appendChild(offOpt);
+        }
+        for (var g = 0; g < SKILL_KEY_GROUPS.length; g++) {
+            var grpDef = SKILL_KEY_GROUPS[g];
+            var og = document.createElement('optgroup');
+            og.label = grpDef.label;
+            for (var k = 0; k < grpDef.items.length; k++) {
+                var item = grpDef.items[k];
+                var opt = document.createElement('option');
+                opt.value = item.value;
+                opt.textContent = item.label;
+                og.appendChild(opt);
+            }
+            sel.appendChild(og);
+        }
+        sel.setAttribute('data-populated', '1');
+    }
+}
+
+function normalizeSkillKeyForSelect(rawVal, allowOff) {
+    var s = safeValue(rawVal).replace(/^\s+|\s+$/g, '');
+    if (!s || /^off$/i.test(s) || /^error$/i.test(s)) {
+        return allowOff ? 'Off' : 'Q';
+    }
+    var upper = s.toUpperCase();
+    if (upper === 'RBUTTON') return 'RButton';
+    if (upper === 'MBUTTON') return 'MButton';
+    if (upper === 'XBUTTON1') return 'XButton1';
+    if (upper === 'XBUTTON2') return 'XButton2';
+    if (upper === 'SPACE') return 'Space';
+    if (upper === 'TAB') return 'Tab';
+    if (upper === 'CAPSLOCK') return 'CapsLock';
+    if (/^F([1-9]|1[0-2])$/.test(upper)) return upper;
+    if (/^NUMPAD[0-9]$/.test(upper)) return 'Numpad' + upper.substring(6);
+    if (upper.length === 1 && /^[A-Z0-9]$/.test(upper)) return upper;
+    return s;
+}
+
+function setSkillSelectValue(sel, rawVal) {
+    if (!sel) return;
+    if (sel.getAttribute('data-populated') !== '1') populateSkillKeySelects();
+    var allowOff = (sel.getAttribute('data-allow-off') === '1');
+    var norm = normalizeSkillKeyForSelect(rawVal, allowOff);
+    sel.value = norm;
+    if (sel.value !== norm && norm !== '') {
+        var customOpt = document.createElement('option');
+        customOpt.value = norm;
+        customOpt.textContent = norm + ' (舊設定值)';
+        sel.appendChild(customOpt);
+        sel.value = norm;
+    }
+}
+
+function formatSkillKeyDisplay(rawVal) {
+    var norm = normalizeSkillKeyForSelect(rawVal, true);
+    if (norm === 'RButton') return '滑鼠右鍵';
+    if (norm === 'MButton') return '滑鼠中鍵';
+    if (norm === 'XButton1') return '滑鼠側鍵1';
+    if (norm === 'XButton2') return '滑鼠側鍵2';
+    return norm;
+}
+
 //與AutoHotkey同步資料
 function syncDataFromAHK() {
     try {
@@ -169,6 +313,8 @@ function syncDataFromAHK() {
             if (!el) return;
             if (el.type === 'checkbox') {
                 el.checked = safeValue(data[key]) === '+checked' || safeValue(data[key]) === '+Checked' || safeValue(data[key]) === '1' || safeValue(data[key]) === '開啟';
+            } else if (el.tagName === 'SELECT' && el.className && el.className.indexOf('skill-key-select') !== -1) {
+                setSkillSelectValue(el, data[key]);
             } else if (key === 'clearBagMode') {
                 var val = safeValue(data[key]);
                 el.value = (val && (val.indexOf('快搜') !== -1 || val.indexOf('翻頁') !== -1)) ? '掃描式' : val;
@@ -232,6 +378,10 @@ function syncDataFromAHK() {
         updatePoe2UIHints();
         updateFlaskUIState();
         updateHudModeUIState();
+        updateQuickModeUIState();
+        updateClearBagUIState();
+        updateComboUIState();
+        updateMineUIState();
         syncUiScaleUI(data);
         updateClearBagHint();
         updatePreviewAndClearButtons();
@@ -345,16 +495,40 @@ function updateSystemStatusUI(data) {
             btnAdmin.style.display = 'none';
         }
     }
+    var loopBadge = document.getElementById('loopCardStateBadge');
+    if (loopBadge) {
+        loopBadge.className = data.loopRunning
+            ? 'badge bg-success-subtle text-success border border-success-subtle ms-2'
+            : 'badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-2';
+        loopBadge.textContent = data.loopRunning ? '● 運行中' : '⏸ 待機中';
+    }
     if (summaryEl) {
-        var comboTxt = (data.comboStatus === '開啟') ? ('連段: 開 (' + safeValue(data.comboKey1) + '→' + safeValue(data.comboKey2) + '→' + safeValue(data.comboKey3) + ')') : '連段: 關';
-        var loopTxt = data.loopRunning ? '循環: 運行中' : '循環: 待機';
-        var mineTxt = (data.mineMode === '開啟') ? ('地雷: 開 (引爆:' + (safeValue(data.detonateKey) || 'D') + ')') : '地雷: 關';
+        var c1 = formatSkillKeyDisplay(data.comboKey1);
+        var c2 = formatSkillKeyDisplay(data.comboKey2);
+        var c3 = formatSkillKeyDisplay(data.comboKey3);
+        var comboTxt = (data.comboStatus === '開啟') ? ('⚔️ 連段: 開 (' + c1 + '→' + c2 + '→' + c3 + ')') : '⚔️ 連段: 關';
+        var loopTxt = data.loopRunning ? '🔄 循環: 運行中' : '🔄 循環: 待機';
+        var mineTxt = (data.mineMode === '開啟') ? ('💣 地雷: 開 (' + formatSkillKeyDisplay(data.detonateKey || 'D') + ')') : '💣 地雷: 關';
         var oneKeyOn = (data.enableOneKeyFlask === undefined || data.enableOneKeyFlask === '1' || data.enableOneKeyFlask === 1 || data.enableOneKeyFlask === true || data.enableOneKeyFlask === 'true');
-        var flaskTxt = '喝水: ' + (safeValue(data.flaskMode) || '無') + (oneKeyOn ? '' : ' (一鍵喝水關)');
-        var bagTxt = '清包: ' + (safeValue(data.clearBagMode) || '未設定');
-        var wasdTxt = (data.wasdMode === '1' || data.wasdMode === 1 || data.wasdMode === 'true') ? 'WASD保護: 開' : 'WASD保護: 關';
-        var parts = isP2 ? [comboTxt, loopTxt, flaskTxt, bagTxt, wasdTxt] : [comboTxt, loopTxt, mineTxt, flaskTxt, bagTxt, wasdTxt];
-        summaryEl.textContent = parts.join(' ｜ ');
+        var flaskTxt = '🧪 喝水: ' + (safeValue(data.flaskMode) || '無') + (oneKeyOn ? '' : ' (一鍵喝水關)');
+        var bagTxt = '🎒 清包: ' + (safeValue(data.clearBagMode) || '未設定');
+        var wasdOn = (data.wasdMode === '1' || data.wasdMode === 1 || data.wasdMode === 'true');
+        var wasdTxt = wasdOn ? '🎮 WASD保護: 開' : '🎮 WASD保護: 關';
+        var chips = [
+            { text: comboTxt, on: (data.comboStatus === '開啟') },
+            { text: loopTxt, on: !!data.loopRunning },
+            { text: mineTxt, on: (data.mineMode === '開啟'), poe1Only: true },
+            { text: flaskTxt, info: true },
+            { text: bagTxt, info: true },
+            { text: wasdTxt, on: wasdOn }
+        ];
+        var chipHtml = [];
+        for (var ci = 0; ci < chips.length; ci++) {
+            if (isP2 && chips[ci].poe1Only) continue;
+            var cCls = 'status-chip ' + (chips[ci].info ? 'chip-info' : (chips[ci].on ? 'chip-on' : 'chip-off'));
+            chipHtml.push('<span class="' + cCls + '">' + escapeHtmlBasic(chips[ci].text) + '</span>');
+        }
+        summaryEl.innerHTML = chipHtml.join('');
     }
 }
 
@@ -760,7 +934,20 @@ function syncMasterSwitches() {
     if (lastLoopRunningFlag !== null) {
         var mLoop = document.getElementById('masterLoopRunning');
         if (mLoop) mLoop.checked = !!lastLoopRunningFlag;
+        var sLoop = document.getElementById('loopStatusSwitch');
+        if (sLoop) sLoop.checked = !!lastLoopRunningFlag;
     }
+    updateComboUIState();
+    updateMineUIState();
+}
+
+function onLoopStatusToggle() {
+    var el = document.getElementById('loopStatusSwitch');
+    if (!el || typeof ahk === 'undefined') return;
+    saveLoopConfig(true);
+    try {
+        ahk.NeutronToggleLoopSkill(el.checked ? 1 : 0);
+    } catch (e) {}
 }
 
 var lastLoopRunningFlag = null;
@@ -831,8 +1018,31 @@ function saveQuickModeConfig(silent) {
     } catch (e) {}
 }
 
+function setSubGroupEnabled(wrapId, isEnabled, toggleInputs) {
+    var el = document.getElementById(wrapId);
+    if (!el) return;
+    var baseCls = (el.className || '').replace(/\bsub-group-disabled\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    el.className = isEnabled ? baseCls : (baseCls ? baseCls + ' sub-group-disabled' : 'sub-group-disabled');
+    if (toggleInputs) {
+        var controls = el.querySelectorAll('input, select, button');
+        for (var i = 0; i < controls.length; i++) {
+            controls[i].disabled = !isEnabled;
+        }
+    }
+}
+
+function updateQuickModeUIState() {
+    var elF2 = document.getElementById('f2ModeSelect');
+    var elReply = document.getElementById('autoReplyTextInput');
+    if (!elF2 || !elReply) return;
+    var isAutoReply = (elF2.value === '自動回復');
+    elReply.disabled = !isAutoReply;
+    setSubGroupEnabled('autoReplyTextWrap', isAutoReply, false);
+}
+
 function onQuickModeChange() {
     syncMasterSwitches();
+    updateQuickModeUIState();
     if (quickModeSaveTimer) {
         clearTimeout(quickModeSaveTimer);
         quickModeSaveTimer = null;
@@ -870,9 +1080,47 @@ function resetDefaultHotkeys() {
 function updateFlaskUIState() {
     var elChk = document.getElementById('enableOneKeyFlask');
     var elSpace = document.getElementById('spaceFlasks');
-    if (!elChk || !elSpace) return;
-    elSpace.disabled = !elChk.checked;
-    elSpace.style.opacity = elChk.checked ? '1' : '0.5';
+    var elMode = document.getElementById('flaskMode');
+    var elMain = document.getElementById('mainSkill');
+    var elSkillFlasks = document.getElementById('skillFlasks');
+
+    if (elChk && elSpace) {
+        var oneKeyOn = !!elChk.checked;
+        elSpace.disabled = !oneKeyOn;
+        setSubGroupEnabled('spaceFlasksWrap', oneKeyOn, false);
+    }
+    if (elMode && elMain && elSkillFlasks) {
+        var isSkillMode = (elMode.value === '使用技能時喝水');
+        elMain.disabled = !isSkillMode;
+        elSkillFlasks.disabled = !isSkillMode;
+        setSubGroupEnabled('mainSkillWrap', isSkillMode, false);
+        setSubGroupEnabled('skillFlasksWrap', isSkillMode, false);
+    }
+}
+
+function updateComboUIState() {
+    var elCombo = document.getElementById('comboStatus');
+    if (!elCombo) return;
+    setSubGroupEnabled('comboSubParamsWrap', !!elCombo.checked, true);
+}
+
+function updateMineUIState() {
+    var elMine = document.getElementById('mineMode');
+    if (!elMine) return;
+    setSubGroupEnabled('mineSubParamsWrap', !!elMine.checked, true);
+}
+
+function updateClearBagUIState() {
+    var modeEl = document.getElementById('clearBagMode');
+    var scanBox = document.getElementById('clearBagScanCalibrateBox');
+    if (modeEl && scanBox) {
+        var isScan = ((modeEl.value || '').indexOf('掃描') !== -1);
+        scanBox.style.opacity = isScan ? '1' : '0.55';
+    }
+    var refillEl = document.getElementById('clearBagRefillPortal');
+    if (refillEl) {
+        setSubGroupEnabled('clearBagPortalCoordWrap', !!refillEl.checked, true);
+    }
 }
 
 function onOneKeyFlaskToggle() {
@@ -925,6 +1173,7 @@ function saveComboConfig(silent) {
         document.getElementById('comboKey3').value,
         silent ? 1 : 0
     );
+    updateComboUIState();
     syncMasterSwitches();
 }
 
@@ -954,6 +1203,7 @@ function updateClearBagHint() {
     } else {
         hintEl.textContent = '💡 自動式：按一下清包熱鍵即自動依序 Ctrl+點擊 全部非保留格（建議一般日常刷圖清倉使用）。';
     }
+    updateClearBagUIState();
 }
 
 //儲存清包模式與保留格子設定
@@ -1085,6 +1335,7 @@ function saveMineConfig(silent) {
         silent ? 1 : 0,
         detEl ? detEl.value : 'D'
     );
+    updateMineUIState();
     syncMasterSwitches();
 }
 
@@ -1257,6 +1508,7 @@ function closeWindowSafely() {
 
 if (window.addEventListener) {
     window.addEventListener('DOMContentLoaded', function () {
+        populateSkillKeySelects();
         bindAutoSavePanel('flask', saveFlaskConfig);
         bindAutoSavePanel('comboCard', saveComboConfig);
         bindAutoSavePanel('loopCard', saveLoopConfig);
