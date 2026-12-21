@@ -1,4 +1,4 @@
-﻿#NoEnv
+#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -304,7 +304,7 @@ SanitizeSectionForProfile(sec, prof) {
 	if (sec = "")
 		return "intro"
 	if (prof = "PoE2" && sec = "mine")
-		return "clicker"
+		return "combo"
 	if (prof = "PoE2" && sec = "craft")
 		return "intro"
 	if (prof = "PoE1" && sec = "poe2bench")

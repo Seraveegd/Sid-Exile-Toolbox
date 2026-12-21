@@ -32,7 +32,7 @@ function showSection(sectionId) {
         sectionId = 'combo';
         scrollTargetId = 'loopCard';
     } else if (sectionId === 'mine') {
-        sectionId = 'clicker';
+        sectionId = 'combo';
         scrollTargetId = 'mine';
     }
     currentUISection = sectionId || 'intro';
@@ -433,8 +433,6 @@ function updateSystemStatusUI(data) {
     // 互斥隱藏 PoE 1 / PoE 2 專屬分頁、卡片與快捷鍵
     setElementVisible('navCraft', !isP2, 'flex');
     setElementVisible('navTagMine', !isP2, 'inline-block');
-    var clickerLbl = document.getElementById('navClickerLabel');
-    if (clickerLbl) clickerLbl.textContent = isP2 ? '滑鼠連點設置' : '連點與地雷輔助';
     setElementVisible('mine', !isP2, '');
     setElementVisible('masterMineWrap', !isP2, 'inline-block');
     setElementVisible('masterMineStaffWrap', !isP2, 'inline-block');

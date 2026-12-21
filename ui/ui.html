@@ -58,11 +58,11 @@
         <div class="menu-item" onclick="showSection('flask')">
           <span class="icon">🧪</span> 藥劑觸發設置
         </div>
-        <div class="menu-item" onclick="showSection('combo')">
-          <span class="icon">⚔️</span> 技能連段與循環
+        <div class="menu-item" id="navCombo" onclick="showSection('combo')">
+          <span class="icon">⚔️</span> 技能連段與循環 <span class="sidebar-badge-exclusive" id="navTagMine">含地雷 PoE 1</span>
         </div>
         <div class="menu-item" id="navClicker" onclick="showSection('clicker')">
-          <span class="icon">🖱️</span> <span id="navClickerLabel">連點與地雷輔助</span> <span class="sidebar-badge-exclusive" id="navTagMine">含地雷 PoE 1</span>
+          <span class="icon">🖱️</span> <span id="navClickerLabel">滑鼠連點設置</span>
         </div>
         <div class="sidebar-group-label">自動化做裝</div>
         <div class="menu-item" id="navCraft" onclick="showSection('craft')">
@@ -1363,7 +1363,7 @@
           <div class="panel-title mb-1">⚔️ 技能連段與循環設置 <span
               class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
               即時自動儲存</span></div>
-          <div class="panel-subtitle">集中調整按壓連段招式與 <span data-hk-mirror="hk_Insert">Insert</span> 定時循環輔助技能（WASD 保護與藏身處自動暫停請至「<a href="javascript:void(0)" onclick="showSection('intro')" class="text-info text-decoration-none">⚙️ 總覽與快速開關</a>」切換）。</div>
+          <div class="panel-subtitle">集中調整按壓連段招式、<span data-hk-mirror="hk_Insert">Insert</span> 定時循環輔助技能與自動引爆地雷（WASD 保護與藏身處自動暫停請至「<a href="javascript:void(0)" onclick="showSection('intro')" class="text-info text-decoration-none">⚙️ 總覽與快速開關</a>」切換）。</div>
         </div>
 
         <div id="comboCard" class="card mb-3 shadow-sm">
@@ -1445,40 +1445,11 @@
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Panel 8: 連點與地雷輔助 -->
-      <div id="clicker" class="panel">
-        <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">🖱️ 連點與地雷輔助設置 <span
-              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
-              即時自動儲存</span></div>
-          <div class="panel-subtitle">設定滑鼠自動連點（存倉／做裝左鍵需長按超過 0.1 秒啟動）與地雷引爆輔助。</div>
-        </div>
-
-        <div id="clickerCard" class="card mb-3 shadow-sm">
-          <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">1. 滑鼠連點參數</h6>
-            <div class="mb-2">
-              <label for="clickMode" class="form-label">連點觸發模式</label>
-              <select id="clickMode" class="form-select">
-                <option value="[Ctrl / Shift + 左鍵]">[Ctrl / Shift + 左鍵] (存倉+做裝雙用)</option>
-                <option value="滑鼠滾輪按壓">滑鼠滾輪按壓</option>
-                <option value="[Ctrl + 左鍵]">[Ctrl + 左鍵] (存倉連點)</option>
-                <option value="[Shift + 左鍵]">[Shift + 左鍵] (做裝連點)</option>
-              </select>
-            </div>
-            <div class="mb-0">
-              <label for="clickSpeed" class="form-label">連點間隔速度 (ms，建議 20 ~ 200)</label>
-              <input type="number" id="clickSpeed" class="form-control" min="20" max="2000" placeholder="50">
-            </div>
-          </div>
-        </div>
 
         <div id="mine" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">2. 自動引爆地雷設置 <span class="badge bg-danger text-white ms-1" style="font-size: 12px;">PoE 1</span></h6>
+              <h6 class="card-title text-light mb-0">3. 自動引爆地雷設置 <span class="badge bg-danger text-white ms-1" style="font-size: 12px;">PoE 1</span></h6>
             </div>
             <label class="switch-card-row mb-2" for="mineMode">
               <span class="switch-card-label">
@@ -1513,6 +1484,35 @@
                 <div class="col-md-6"><label for="mineDelay2" class="form-label">引爆延遲 2 (ms)</label><input type="number" id="mineDelay2"
                     class="form-control" min="10" max="5000" placeholder="300"></div>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 8: 滑鼠連點設置 -->
+      <div id="clicker" class="panel">
+        <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
+          <div class="panel-title mb-1">🖱️ 滑鼠連點設置 <span
+              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
+              即時自動儲存</span></div>
+          <div class="panel-subtitle">設定滑鼠自動連點觸發模式與連點間隔速度（存倉／做裝左鍵需長按超過 0.1 秒啟動）。</div>
+        </div>
+
+        <div id="clickerCard" class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <h6 class="card-title text-light mb-2">滑鼠連點參數</h6>
+            <div class="mb-2">
+              <label for="clickMode" class="form-label">連點觸發模式</label>
+              <select id="clickMode" class="form-select">
+                <option value="[Ctrl / Shift + 左鍵]">[Ctrl / Shift + 左鍵] (存倉+做裝雙用)</option>
+                <option value="滑鼠滾輪按壓">滑鼠滾輪按壓</option>
+                <option value="[Ctrl + 左鍵]">[Ctrl + 左鍵] (存倉連點)</option>
+                <option value="[Shift + 左鍵]">[Shift + 左鍵] (做裝連點)</option>
+              </select>
+            </div>
+            <div class="mb-0">
+              <label for="clickSpeed" class="form-label">連點間隔速度 (ms，建議 20 ~ 200)</label>
+              <input type="number" id="clickSpeed" class="form-control" min="20" max="2000" placeholder="50">
             </div>
           </div>
         </div>
