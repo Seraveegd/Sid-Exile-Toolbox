@@ -1,4 +1,4 @@
-#NoEnv
+﻿#NoEnv
 #SingleInstance force
 #InstallKeybdHook
 #InstallMouseHook
@@ -552,7 +552,7 @@ NeutronCancelStartupAutoHide(neutron) {
 
 	延遲結束工具:
 		pendingExitApp := false
-		ExitApp
+	ExitApp
 	return
 
 	~*esc::

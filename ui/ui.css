@@ -1,5 +1,29 @@
-* {
+.sidebar,
+.title-bar,
+.title-btn,
+.menu-item,
+.btn,
+.btn-capture,
+.bag-grid-table,
+.switch-card-row,
+.custom-check-row {
+    -webkit-user-select: none;
+    -ms-user-select: none;
     user-select: none;
+}
+
+input,
+textarea,
+select,
+code,
+pre,
+.alert,
+.panel-subtitle,
+.craft-rule-hint,
+.switch-card-sub {
+    -webkit-user-select: text;
+    -ms-user-select: text;
+    user-select: text;
 }
 
 html,
@@ -9,7 +33,7 @@ body {
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-size: 22.5px;
+    font-size: 16px;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft JhengHei", sans-serif;
     background-color: #12141a;
     color: #dee2e6;
@@ -162,14 +186,14 @@ header {
     text-align: center;
 }
 
-/* Right Main Content - 選單內容 (調整適中字體與精緻內距) */
+/* Right Main Content - 選單內容 (統一字體層級與精緻內距) */
 .content-area {
     flex-grow: 1;
     background: #12141a;
     overflow-y: auto;
-    padding: 30px 38px;
-    font-size: 22.5px;
-    line-height: 1.65;
+    padding: 26px 34px;
+    font-size: 15.5px;
+    line-height: 1.6;
     color: #dee2e6;
 }
 
@@ -182,13 +206,13 @@ header {
 }
 
 .panel-title {
-    font-size: 30px;
+    font-size: 24px;
     font-weight: 700;
     color: #f8f9fa;
 }
 
 .panel-subtitle {
-    font-size: 16px;
+    font-size: 14.5px;
     color: #b0b8c4;
 }
 
@@ -199,12 +223,12 @@ header {
 }
 
 .card-title {
-    font-size: 24px;
+    font-size: 18px;
     font-weight: 600;
 }
 
 .card-body {
-    font-size: 22.5px;
+    font-size: 15.5px;
 }
 
 .shortcut-grid {
@@ -234,7 +258,7 @@ header {
     background-color: #0f172a;
     border-color: #1f2937;
     color: #7dd3fc;
-    font-size: 17px;
+    font-size: 14px;
     min-width: auto;
 }
 
@@ -319,7 +343,7 @@ select,
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
+    font-size: 15px;
     font-weight: 600;
     border-radius: 8px;
     border: 1px solid transparent;
@@ -329,7 +353,7 @@ select,
     gap: 8px;
     line-height: 1.4;
     white-space: nowrap;
-    padding: 10px 22px;
+    padding: 8px 18px;
     margin: 4px 6px;
 }
 
@@ -338,10 +362,10 @@ select,
 }
 
 .btn-sm {
-    padding: 8px 18px;
-    font-size: 16.5px;
+    padding: 6px 14px;
+    font-size: 13.5px;
     border-radius: 6px;
-    margin: 4px 6px;
+    margin: 3px 4px;
 }
 
 .btn-capture {
@@ -477,7 +501,7 @@ select,
 }
 
 .preset-toolbar-label {
-    font-size: 16.5px;
+    font-size: 14.5px;
     font-weight: 700;
     color: #9ea9ba;
     margin-right: 6px;
@@ -495,8 +519,8 @@ select,
 .table th,
 .table td {
     vertical-align: middle;
-    font-size: 16px;
-    padding: 10px 14px;
+    font-size: 14.5px;
+    padding: 8px 12px;
 }
 
 /* Standard Bootstrap Form Input Adjustments (override BS4 fixed height so text stays vertically centered) */
@@ -528,15 +552,15 @@ select,
 
 .kbd-badge {
     display: inline-block;
-    padding: 5px 10px;
+    padding: 3px 8px;
     font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 18px;
+    font-size: 14px;
     font-weight: 700;
     color: #6ea8fe;
     background-color: #21252e;
     border: 1px solid #353a47;
     border-radius: 4px;
-    min-width: 60px;
+    min-width: 44px;
 }
 
 .detection-points {
@@ -1049,6 +1073,11 @@ select,
     display: inline-block;
 }
 
+.hotkey-card-dirty {
+    border-color: rgba(245, 158, 11, 0.7) !important;
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), 0 4px 14px rgba(245, 158, 11, 0.12) !important;
+}
+
 #saveToast {
     position: fixed;
     right: 22px;
@@ -1316,6 +1345,33 @@ select,
     padding: 0.32em 0.6em;
     font-weight: 600;
     letter-spacing: 0.01em;
+}
+
+.badge.bg-primary,
+.badge.bg-secondary {
+    color: #ffffff;
+}
+
+.row.g-2 {
+    margin-left: -6px;
+    margin-right: -6px;
+}
+
+.row.g-2 > [class*="col"] {
+    padding-left: 6px;
+    padding-right: 6px;
+    margin-bottom: 8px;
+}
+
+.row.g-3 {
+    margin-left: -10px;
+    margin-right: -10px;
+}
+
+.row.g-3 > [class*="col"] {
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-bottom: 12px;
 }
 
 .status-chip {

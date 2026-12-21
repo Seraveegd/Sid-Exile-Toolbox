@@ -26,14 +26,14 @@ function cancelStartupAutoHide() {
 }
 
 //顯示選單內容
-function showSection(sectionId) {
-    var scrollTargetId = '';
+function showSection(sectionId, explicitTargetId) {
+    var scrollTargetId = explicitTargetId || '';
     if (sectionId === 'loop') {
         sectionId = 'combo';
-        scrollTargetId = 'loopCard';
+        if (!scrollTargetId) scrollTargetId = 'loopCard';
     } else if (sectionId === 'mine') {
         sectionId = 'combo';
-        scrollTargetId = 'mine';
+        if (!scrollTargetId) scrollTargetId = 'mine';
     }
     currentUISection = sectionId || 'intro';
     try {
@@ -68,6 +68,14 @@ function showSection(sectionId) {
         var subEl = document.getElementById(scrollTargetId);
         if (subEl && subEl.scrollIntoView) {
             try { subEl.scrollIntoView(true); } catch (e) {}
+        }
+        if (subEl) {
+            if (subEl.className.indexOf('summary-flash') === -1) {
+                subEl.className += ' summary-flash';
+            }
+            setTimeout(function () {
+                subEl.className = subEl.className.replace(/\bsummary-flash\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+            }, 1400);
         }
     }
 
@@ -655,8 +663,19 @@ var isHotkeyDirtyState = false;
 function setHotkeyDirty(isDirty) {
     isHotkeyDirtyState = !!isDirty;
     var badge = document.getElementById('hotkeyDirtyBadge');
-    if (!badge) return;
-    badge.className = isDirty ? 'hotkey-dirty-badge visible' : 'hotkey-dirty-badge';
+    if (badge) {
+        badge.className = isDirty ? 'hotkey-dirty-badge visible' : 'hotkey-dirty-badge';
+    }
+    var card = document.getElementById('hotkeysCard');
+    if (card) {
+        if (isDirty) {
+            if (card.className.indexOf('hotkey-card-dirty') === -1) {
+                card.className += ' hotkey-card-dirty';
+            }
+        } else {
+            card.className = card.className.replace(/\bhotkey-card-dirty\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+        }
+    }
 }
 
 function initHotkeyRecorder() {
@@ -885,9 +904,9 @@ function updateAnchorHealthUI(isP2Override) {
     var rowEl = document.getElementById('onboardingHealthRow');
     if (rowEl) {
         var items = [
-            { ok: dialogOk, label: '對話框偵測(1/2)', sec: 'anchor' },
-            { ok: bagOk, label: '背包首末格', sec: 'anchor' },
-            { ok: benchOk, label: benchLabel, sec: benchTarget }
+            { ok: dialogOk, label: '對話框偵測(1/2)', sec: 'anchor', target: 'anchorDialogCard' },
+            { ok: bagOk, label: '背包首末格', sec: 'anchor', target: 'anchorBagCard' },
+            { ok: benchOk, label: benchLabel, sec: benchTarget, target: '' }
         ];
         var htmlParts = ['<span class="text-secondary fw-bold">基礎健檢：</span>'];
         items.forEach(function (it) {
@@ -895,7 +914,10 @@ function updateAnchorHealthUI(isP2Override) {
                 ? 'badge bg-success-subtle text-success border border-success-subtle text-decoration-none'
                 : 'badge bg-warning-subtle text-warning border border-warning-subtle text-decoration-none';
             var prefix = it.ok ? '✓ ' : '⚠️ ';
-            htmlParts.push('<a href="javascript:void(0)" onclick="showSection(\'' + it.sec + '\')" class="' + cls + '">' + prefix + it.label + '</a>');
+            var onclickCall = it.target
+                ? "showSection('" + it.sec + "', '" + it.target + "')"
+                : "showSection('" + it.sec + "')";
+            htmlParts.push('<a href="javascript:void(0)" onclick="' + onclickCall + '" class="' + cls + '">' + prefix + it.label + '</a>');
         });
         rowEl.innerHTML = htmlParts.join(' ');
     }
