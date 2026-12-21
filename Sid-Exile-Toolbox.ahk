@@ -343,10 +343,28 @@ Tray_ProfilePoE2:
 	SwitchActiveGameProfile("PoE2", true)
 return
 
+HandleSuspendStateChanged() {
+	if (A_IsSuspended)
+	{
+		ReleaseHeldDetonateKey()
+		try {
+			Menu, Tray, Check, 暫停 / 恢復熱鍵 (F9)
+		}
+		ToolTip("⏸ 工具已暫停（再按 F9 或由系統匣恢復）", 4500)
+	}
+	else
+	{
+		try {
+			Menu, Tray, Uncheck, 暫停 / 恢復熱鍵 (F9)
+		}
+		ToolTip("▶️ 已恢復工具熱鍵運作")
+	}
+	UpdateStatusHud()
+}
+
 Tray_TogglePause:
 	Suspend, Toggle
-	ToolTip(A_IsSuspended ? "工具暫停中，回復原始鍵盤功能，[F9]恢復運作 " : "▶️ 已恢復工具熱鍵運作")
-	Pause, Toggle, 1
+	HandleSuspendStateChanged()
 return
 
 Tray_Reload:
@@ -515,9 +533,8 @@ NeutronCancelStartupAutoHide(neutron) {
 #ifwinactive, ahk_group DualWins
 
 	F9::
-		Suspend
-		ToolTip("工具暫停中，回復原始鍵盤功能，[F9]恢復運作 ")
-		Pause,,1
+		Suspend, Toggle
+		HandleSuspendStateChanged()
 	return
 
 	F11::
@@ -736,7 +753,7 @@ NeutronCancelStartupAutoHide(neutron) {
 	IsGameInputAllowed()
 	{
 		global Toolbutton, autoCraftActive
-		return (Toolbutton = 0 && !autoCraftActive && WinActive("ahk_group PoEGames"))
+		return (!A_IsSuspended && Toolbutton = 0 && !autoCraftActive && WinActive("ahk_group PoEGames"))
 	}
 
 	UseFlaskSlot(slotIdx)
@@ -1364,7 +1381,7 @@ NeutronCancelStartupAutoHide(neutron) {
 		{
 			if Enter除錯提醒次數 = 0
 			{
-				ToolTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位設置」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
+				ToolTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
 				Enter除錯提醒次數:= 1
 			}
 			return
@@ -1536,7 +1553,7 @@ NeutronCancelStartupAutoHide(neutron) {
 if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error" or 循環技能時間1 = "error" or 循環技能時間2 = "error" or 循環技能時間3 = "error")
 {
   StopUser = 0
-  ToolTip("⚠️ 尚未完成循環技能設置，已為您開啟「🔄 循環技能設置」...", 4000)
+  ToolTip("⚠️ 尚未完成循環技能設置，已為您開啟「⚔️ 技能連段與循環」...", 4000)
   OpenUISection("loop")
   return
 }
@@ -1824,7 +1841,7 @@ else
 	{
 		if (自動回復內容 = "error" || Trim(自動回復內容) = "")
 		{
-			ToolTip("⚠️ 尚未設定自動回復內容，請於「★工具介紹★ → 快速指令」填寫。", 4000)
+			ToolTip("⚠️ 尚未設定自動回復內容，請於「⚙️ 總覽與快速開關 → 💬 快速指令」填寫。", 4000)
 			OpenUISection("intro")
 			return
 		}
@@ -1898,7 +1915,7 @@ else
 Critical
 	if (背包左上_X = "error" or 背包右下_X = "error" or 背包左上_X = "ERROR" or 背包右下_X = "ERROR" or 背包左上_X = "" or 背包右下_X = "" or 背包左上_X = "未設定" or 背包右下_X = "未設定" or !RegExMatch(背包左上_X, "^\d+$") or !RegExMatch(背包右下_X, "^\d+$"))
 	{
-		ToolTip("⚠️ 尚未設定背包首末格座標，已為您開啟「📍 座標與顏色定位設置」...", 4500)
+		ToolTip("⚠️ 尚未設定背包首末格座標，已為您開啟「📍 座標與顏色定位」...", 4500)
 		OpenUISection("anchor")
 		return
 	}
@@ -2063,7 +2080,7 @@ NeutronCalibrateBagColors(neutron) {
 	global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y, lastUISection
 	if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
 	{
-		ToolTip("⚠️ 請先至「📍 座標與顏色定位設置」抓取背包首末格座標！", 4000)
+		ToolTip("⚠️ 請先至「📍 座標與顏色定位」抓取背包首末格座標！", 4000)
 		return
 	}
 	neutron.Hide()
@@ -2523,6 +2540,62 @@ NeutronSaveLoopSkillConfig(neutron, s1, t1, s2, t2, s3, t3, silent:=0) {
 		ToolTip("循環技能設置已儲存！ ")
 }
 
+NeutronToggleLoopSkill(neutron, targetOn := -1) {
+	global StopUser, safeZonePausedLoop
+	global 循環技能1, 循環技能2, 循環技能3, 循環技能時間1, 循環技能時間2, 循環技能時間3
+	wantOn := (targetOn = 1 || targetOn = "1" || targetOn = "true") ? 1 : ((targetOn = 0 || targetOn = "0" || targetOn = "false") ? 0 : (StopUser = 0 ? 1 : 0))
+	if (wantOn = 1)
+	{
+		hasValid := false
+		Loop, 3
+		{
+			sk := NormalizeSkillKeyName(循環技能%A_Index%)
+			tm := Format("{:U}", Trim(循環技能時間%A_Index%))
+			if (IsValidSkillKeyName(sk) && tm != "OFF" && tm != "" && tm != "ERROR" && (循環技能時間%A_Index% + 0) > 0)
+			{
+				hasValid := true
+				break
+			}
+		}
+		if (!hasValid)
+		{
+			StopUser := 0
+			safeZonePausedLoop := false
+			ToolTip("⚠️ 尚未設定有效的循環技能與間隔時間（請至「⚔️ 技能連段與循環」填寫）", 4500)
+			UpdateStatusHud()
+			try {
+				neutron.wnd.syncDataFromAHK()
+			}
+			return
+		}
+		safeZonePausedLoop := false
+		StopUser := 1
+		SetTimer, 循環技能1, Off
+		SetTimer, 循環技能2, Off
+		SetTimer, 循環技能3, Off
+		Loop, 3
+		{
+			sk := NormalizeSkillKeyName(循環技能%A_Index%)
+			tm := Format("{:U}", Trim(循環技能時間%A_Index%))
+			tMs := 循環技能時間%A_Index% + 0
+			if (IsValidSkillKeyName(sk) && tm != "OFF" && tMs > 0)
+				SetTimer, 循環技能%A_Index%, %tMs%, -1
+		}
+		ToolTip("🔄 定時循環技能已開啟")
+	}
+	else
+	{
+		StopUser := 0
+		safeZonePausedLoop := false
+		gosub, 關閉循環技能_Label
+		ToolTip("⏸ 定時循環技能已關閉")
+	}
+	UpdateStatusHud()
+	try {
+		neutron.wnd.syncDataFromAHK()
+	}
+}
+
 NeutronSaveMineConfig(neutron, mode, staffMode, key, delay1, smokeKey, delay2, silent:=0, detonateKey:="__NOT_PASSED__") {
 	global
 	地雷模式:= mode
@@ -2872,7 +2945,7 @@ BuildHudOverviewText() {
 	profLabel := (activeGameProfile = "PoE2") ? "PoE 2" : "PoE 1"
 	if (WASD模式 = 1 || WASD模式 = "1" || WASD模式 = "true")
 		profLabel .= " (WASD保護)"
-	modeLabel := autoCraftActive ? "🔵 自動加工/洗詞中" : (Toolbutton = 1 ? "🟠 文字模式" : "🟢 遊戲模式")
+	modeLabel := A_IsSuspended ? "🔴 F9 已暫停運作" : (autoCraftActive ? "🔵 自動加工/洗詞中" : (Toolbutton = 1 ? "🟠 文字模式" : "🟢 遊戲模式"))
 	comboLabel := (技能連段功能 = "開啟") ? ("開啟 (" . 技1 . " → " . 技2 . " → " . 技3 . ")") : "關閉"
 	loopLabel := (StopUser = 1) ? "運行中 (Ins)" : ((safeZonePausedLoop || safeZonePausedFlask) ? "安全區自動暫停中" : "待機 (Ins)")
 	mineLabel := (地雷模式 = "開啟") ? ("開啟 (引爆: " . 地雷引爆鍵 . ")") : "關閉"
@@ -2916,7 +2989,13 @@ UpdateStatusHud() {
 	profShort := (activeGameProfile = "PoE2") ? "P2" : "P1"
 	hudMode := (狀態HUD顯示模式 = "icon") ? "icon" : "icon_text"
 	uiPct := GetEffectiveUiScalePct()
-	if (autoCraftActive)
+	if (A_IsSuspended)
+	{
+		stateKey := "SUSPEND|" . profShort . "|" . hudMode . "|" . uiPct
+		color := "EF4444"
+		hudLabel := (hudMode = "icon") ? "⏸" : "⏸ F9 已暫停"
+	}
+	else if (autoCraftActive)
 	{
 		stateKey := "CRAFT|" . profShort . "|" . hudMode . "|" . uiPct
 		color := "3B82F6"
@@ -3047,10 +3126,9 @@ CheckPoEElevationTimer:
 		if (!elevationWarningDismissed)
 		{
 			elevationWarningDismissed := true
-			MsgBox, 52, 權限不對等提醒, 偵測到《流亡黯道》正以「系統管理員身分」執行，而 Sid-Exile-Toolbox 目前為一般使用者權限。`r`n`r`nWindows 安全機制會阻擋滑鼠連點、自動洗詞、清包與喝水功能！`r`n`r`n是否立即以「系統管理員身分」重新啟動工具箱？
-			IfMsgBox, Yes
-			{
-				RestartAsAdmin()
+			ToolTip("⚠️ 偵測到《流亡黯道》以系統管理員身分執行！連點／洗詞／喝水將被系統阻擋，請打開設定面板按「🛡️ 以管理員重啟」", 8000)
+			try {
+				neutron.wnd.syncDataFromAHK()
 			}
 		}
 	}
@@ -4589,6 +4667,13 @@ return
 	}
 return
 
+BuildItemReadFailHint(contextLabel := "背包／目標格") {
+	global isPoEElevatedWarning
+	if (isPoEElevatedWarning && !A_IsAdmin)
+		return "⚠️ 無法讀取" . contextLabel . "物品：偵測到遊戲為「系統管理員」權限，請打開設定面板按「🛡️ 以管理員重啟」！"
+	return "⚠️ 無法讀取" . contextLabel . "物品：請確認介面與背包已開啟、座標對準格子中心，且遊戲保留預設 Ctrl+Alt+C 複製詳細描述！"
+}
+
 CopyPoEItemAt(tgtX, tgtY)
 {
 	MouseMove, %tgtX%, %tgtY%, 0
@@ -4990,7 +5075,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			unchangedCount++
 			if (unchangedCount >= 2)
 			{
-				ToolTip("⚠️ 無法讀取目標物品資訊，已安全停止。" . FormatCraftStats(craftStats), 8000)
+				ToolTip(BuildItemReadFailHint("目標格") . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			Sleep, 80
@@ -5543,7 +5628,7 @@ ExecutePoe2BenchTask(taskMode)
 	}
 	if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
 	{
-		ToolTip("⚠️ 請先至 PoE 2「📍 座標與顏色定位設置」完成背包首末格定位...", 4500)
+		ToolTip("⚠️ 請先至 PoE 2「📍 座標與顏色定位」完成背包首末格定位...", 4500)
 		OpenUISection("anchor")
 		return
 	}
@@ -5572,8 +5657,9 @@ ExecutePoe2BenchTask(taskMode)
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
+	OpenUISection((scopeMode = "poe1") ? "craft" : "poe2bench")
 	try {
-		neutron.wnd.syncDataFromAHK()
+		neutron.wnd.highlightLastCraftSummary(scopeMode)
 	}
 }
 
@@ -5732,7 +5818,7 @@ RunPoe2ReforgeBench()
 
 	if (scannedItems = 0 && skippedBad = 0)
 	{
-		ToolTip("⚠️ 未讀取到任何背包物品，請確認重鑄台與背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
+		ToolTip(BuildItemReadFailHint("重鑄台與背包"), 8000)
 		return
 	}
 	skipNote := (skippedBad > 0) ? ("（已略過未鑑定／已汙染 " . skippedBad . " 件）") : ""
@@ -5918,7 +6004,7 @@ RunPoe2WaystoneCraft()
 	}
 	if (scannedItems = 0)
 	{
-		ToolTip("⚠️ 未讀取到任何背包物品，請確認倉庫／背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
+		ToolTip(BuildItemReadFailHint("倉庫／背包換界石"), 8000)
 		return
 	}
 	if (foundWaystones = 0)
@@ -6045,7 +6131,7 @@ RunPoe2BaseFilterCraft()
 	}
 	if (scannedItems = 0)
 	{
-		ToolTip("⚠️ 未讀取到任何背包物品，請確認倉庫／背包已開啟且「PoE 2 背包首末格」座標正確！", 8000)
+		ToolTip(BuildItemReadFailHint("倉庫／背包底材"), 8000)
 		return
 	}
 	if (checked = 0)
@@ -6122,7 +6208,7 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 		itemText := CopyPoEItemAt(洗詞目標_X, 洗詞目標_Y)
 		if (itemText = "")
 		{
-			ToolTip("⚠️ 無法讀取目標格物品資訊，請確認貨幣頁與目標物品已擺放正確。", 6000)
+			ToolTip(BuildItemReadFailHint("目標格"), 6500)
 		}
 		else
 		{
@@ -6226,8 +6312,9 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
+	OpenUISection((scopeMode = "poe1") ? "craft" : "poe2bench")
 	try {
-		neutron.wnd.syncDataFromAHK()
+		neutron.wnd.highlightLastCraftSummary(scopeMode)
 	}
 }
 

@@ -28,7 +28,7 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
 |        | Skill combo (with optional WASD protection for PoE 2) | Q/W/E/R/T/Mouse/Space |
 |        | Cycling skills (with Hideout/Town auto-pause) | Insert |
 | Inventory | One-key cleanup (auto / hold / scan) | F3 (Win+F3 or UI toggle) |
-| Trade & Party | Quick party request (with optional confirmation) | End (Win+End or UI toggle) |
+| Trade & Party | Quick party request (non-blocking 10s double-tap confirmation) | End (Win+End or UI toggle) |
 | Mouse | Auto-click (`[Ctrl/Shift+LButton]`, wheel, etc.) | Ctrl/Shift+LButton / MButton |
 | **PoE 1 Only** | Auto detonate mines | Q/W/E/R/T (configured via UI) |
 |                | Tujen haggle quick buy & reroll | CapsLock + 1 / CapsLock + 2 |
@@ -43,14 +43,14 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
 | Mode Detection | Text / game mode auto switch | Enter / Ctrl+F / paste / hold LButton (or RButton in WASD mode) |
 
 **Advanced Settings**:
-- **Tray Icon / `` ` `` Hotkey**: Open the modern Neutron UI panel with **automatic PoE 1 / PoE 2 profile separation**
-  - Tool intro (customizable hotkeys, quick mode toggles, Tujen / Gem Swap / PoE 2 bench quick guides & onboarding checklist)
+- **Tray Icon / `` ` `` Hotkey**: Open the resolution-aware Neutron UI (**automatic PoE 1 / PoE 2 profile separation** & tray quick switches)
+  - Overview & Quick Switches (global preferences: WASD protection, Hideout auto-pause, Capsule/Icon HUD, silent startup, 4K auto UI scale + one-click master switches)
+  - Hotkeys & Guides (customizable keyboard/mouse side-button hotkeys, F4 inspect, Tujen / Gem Swap / PoE 2 bench quick guides)
   - Coordinate & color anchors (**F7** capture + **👁️ visual dot & label overlay preview**)
   - Inventory cleanup settings (ignore matrix, empty-bag color calibration button, PoE 1 portal scroll refill)
-  - Flask trigger settings & Skill combo (including WASD movement protection)
-  - Cycling skill settings (automatic Hideout/Town pause via `Client.txt`)
-  - Mouse auto-click settings & Auto detonate mines (**PoE 1**)
-  - Auto crafting (**PoE 1**, **F6**) & Waystone/Base crafting (**PoE 2**, **F6**)
+  - Flask trigger settings & Merged Skill Combo / Cycling skills (automatic Hideout/Town pause via `Client.txt`)
+  - Mouse auto-click & Auto detonate mines (**PoE 1** mines auto-hidden under PoE 2)
+  - Auto crafting (**PoE 1**, **F6**) & Waystone/Base crafting (**PoE 2**, **F6**) with **🧪 dry-run rule scanner**
   - Links to price-check tool & author Sid's website
 - **Win + F1 / F2 / F3 / End**: In-game mode toggles (synced live with UI)
 
@@ -174,7 +174,7 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 |          | 技能連段（PoE 2 支援 WASD 移動保護） | Q/W/E/R/T/滑鼠/Space |
 |          | 循環使用技能（進藏身處／城鎮自動暫停） | Insert |
 | 背包管理 | 一鍵清包 (自動 / 按壓 / 掃描) | F3 (Win+F3 或介面切換) |
-| 交易組隊 | 快速申請組隊 (可設定是否彈窗確認) | End (Win+End 或介面切換) |
+| 交易組隊 | 快速申請組隊 (遊戲內 10 秒雙按二次確認，不搶焦點) | End (Win+End 或介面切換) |
 | 滑鼠輔助 | 滑鼠連點（預設 `[Ctrl / Shift + 左鍵]` 存倉做裝雙用） | Ctrl/Shift+左鍵 / 滾輪中鍵 |
 | **PoE 1 專屬** | 自動引爆地雷 / 地雷杖 | Q/W/E/R/T (於介面設定) |
 |                | 探險討價還價 (圖貞快速購買/重骰) | CapsLock + 1 / CapsLock + 2 |
@@ -189,12 +189,13 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 | 模式偵測 | 文字/遊戲模式自動切換 | Enter / Ctrl+F / 貼上物品 / 長按左鍵 (WASD模式含右鍵) |
 
 **進階設定**：  
-- **系統匣圖示 ／ `` ` `` 快捷鍵**：開啟設定菜單（**依目前遊玩 PoE 1 / PoE 2 自動隔離專屬頁面與功能**）  
-  - ★ 工具介紹 ★（基礎設定健檢、自訂快捷鍵、F1/F2/End 快速模式與各專屬功能說明）  
-  - 📍 座標與顏色定位設置（**F7** 抓取座標，並支援點擊 **👁️ 視覺化預覽**於畫面直接繪出圓點與標籤）  
+- **系統匣圖示 ／ `` ` `` 快捷鍵**：開啟自動適配 4K/2K/1080p 解析度的設定菜單（**依 PoE 1 / PoE 2 自動隔離頁面與功能**，支援系統匣右鍵快速切換）  
+  - ⚙️ 總覽與快速開關（全域偏好：WASD 保護、藏身處暫停、狀態 HUD 圖示/膠囊模式、靜默啟動、介面字體縮放 ＋ 各功能一鍵總開關看板）  
+  - ⌨️ 快捷鍵與說明（支援鍵盤／滑鼠側鍵錄製，F4 快檢、圖貞、換寶石與回收／重鑄操作說明）  
+  - 📍 座標與顏色定位（**F7** 抓取座標，並支援點擊 **👁️ 視覺化預覽**於畫面直接繪出圓點與標籤）  
   - 🎒 清包設置（60 格保留矩陣、空包背景色一鍵校準、PoE 1 補充傳送卷軸）  
-  - 🧪 藥劑觸發、⚔️ 技能連段（含 WASD 移動保護）、🔄 循環技能（支援藏身處自動暫停）  
-  - 🖱️ 滑鼠連點、💣 自動引爆地雷（**PoE 1**）、🔮 自動洗詞（**PoE 1**）、🔧 換界石 & 做裝（**PoE 2**）  
+  - 🧪 藥劑觸發、⚔️ 技能連段與循環（支援藏身處自動暫停）、🖱️ 連點與地雷輔助（**PoE 1** 地雷於 PoE 2 自動隱藏）  
+  - 🔮 自動洗詞（**PoE 1**）、🔧 換界石 & 做裝（**PoE 2**），內建 **🧪 不耗通貨規則乾跑試掃** 與正則即時驗證  
 - **Win + F1 / F2 / F3 / End**：遊戲內快速切換對應模式（與介面即時雙向同步）
 
 ## 📺 教學影片與圖片

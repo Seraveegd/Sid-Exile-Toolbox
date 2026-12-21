@@ -271,6 +271,7 @@ function setElementVisible(id, visible, displayVal) {
 }
 
 function updateSystemStatusUI(data) {
+    lastLoopRunningFlag = !!data.loopRunning;
     var isP2 = (data.activeProfile === 'PoE2');
     var btnP1 = document.getElementById('btnProfPoE1');
     var btnP2 = document.getElementById('btnProfPoE2');
@@ -689,9 +690,25 @@ function updateAnchorHealthUI(isP2Override) {
     var isP2 = (typeof isP2Override === 'boolean') ? isP2Override : (btnP2 && btnP2.className.indexOf('btn-primary') !== -1);
     var dialogOk = isAnchorCoordReady('c5_x') && isAnchorCoordReady('c6_x');
     var bagOk = isAnchorCoordReady('b1_x') && isAnchorCoordReady('b2_x');
-    var benchOk = isP2 ? (isAnchorCoordReady('poe2b1_x') || isAnchorCoordReady('poe2b5_x')) : (isAnchorCoordReady('craft1_x') || isAnchorCoordReady('craft2_x'));
+    var salvageOk = isAnchorCoordReady('poe2b1_x');
+    var reforgeOk = isAnchorCoordReady('poe2b5_x') && isAnchorCoordReady('poe2b6_x');
+    var benchOk = isP2 ? (salvageOk || reforgeOk) : (isAnchorCoordReady('craft1_x') || isAnchorCoordReady('craft2_x'));
     var benchTarget = isP2 ? 'anchor' : 'craft';
     var benchLabel = isP2 ? '回收／重鑄座標' : '洗詞座標';
+
+    var p2QuickEl = document.getElementById('poe2AnchorsQuickStatus');
+    if (p2QuickEl) {
+        var salCls = salvageOk
+            ? 'badge bg-success-subtle text-success border border-success-subtle text-decoration-none'
+            : 'badge bg-warning-subtle text-warning border border-warning-subtle text-decoration-none';
+        var refCls = reforgeOk
+            ? 'badge bg-success-subtle text-success border border-success-subtle text-decoration-none'
+            : 'badge bg-warning-subtle text-warning border border-warning-subtle text-decoration-none';
+        p2QuickEl.innerHTML =
+            '<span class="text-secondary fw-bold">工作台座標狀態：</span>' +
+            '<a href="javascript:void(0)" onclick="showSection(\'anchor\')" class="' + salCls + '">' + (salvageOk ? '✓ ' : '⚠️ ') + 'F5 智慧回收鈕' + (salvageOk ? '' : ' (點擊定位)') + '</a>' +
+            '<a href="javascript:void(0)" onclick="showSection(\'anchor\')" class="' + refCls + '">' + (reforgeOk ? '✓ ' : '⚠️ ') + 'F8 重鑄鈕與結果格' + (reforgeOk ? '' : ' (點擊定位)') + '</a>';
+    }
 
     var rowEl = document.getElementById('onboardingHealthRow');
     if (rowEl) {
@@ -740,6 +757,27 @@ function syncMasterSwitches() {
     var f1Sel = document.getElementById('f1ModeSelect');
     var mF1 = document.getElementById('masterF1Exit');
     if (f1Sel && mF1) mF1.checked = (f1Sel.value === '返角模式');
+    if (lastLoopRunningFlag !== null) {
+        var mLoop = document.getElementById('masterLoopRunning');
+        if (mLoop) mLoop.checked = !!lastLoopRunningFlag;
+    }
+}
+
+var lastLoopRunningFlag = null;
+
+function highlightLastCraftSummary(scopeMode) {
+    var cardId = (scopeMode === 'poe1') ? 'craftLastRunCard' : 'poe2LastRunCard';
+    var card = document.getElementById(cardId);
+    if (!card) return;
+    var baseCls = (card.className || '').replace(/\bsummary-flash\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    card.className = baseCls + ' summary-flash';
+    if (card.scrollIntoView) {
+        try { card.scrollIntoView(false); } catch (e) {}
+    }
+    setTimeout(function () {
+        if (!card) return;
+        card.className = (card.className || '').replace(/\bsummary-flash\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    }, 2400);
 }
 
 function onMasterSwitchToggle(which) {
@@ -768,6 +806,13 @@ function onMasterSwitchToggle(which) {
         m = document.getElementById('masterF1Exit');
         var f1El = document.getElementById('f1ModeSelect');
         if (m && f1El) { f1El.value = m.checked ? '返角模式' : '原始鍵盤模式'; onQuickModeChange(); }
+    } else if (which === 'loop') {
+        m = document.getElementById('masterLoopRunning');
+        if (m && typeof ahk !== 'undefined') {
+            try {
+                ahk.NeutronToggleLoopSkill(m.checked ? 1 : 0);
+            } catch (e) {}
+        }
     }
 }
 

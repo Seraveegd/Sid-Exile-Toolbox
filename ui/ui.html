@@ -221,21 +221,28 @@
                   <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
-              <div class="master-switch-cell even-col" id="masterMineWrap">
+              <div class="master-switch-cell even-col">
+                <label class="switch-card-row mb-0" for="masterLoopRunning">
+                  <span class="switch-card-label">🔄 定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span>)<span class="switch-card-sub">定時自動施放輔助技能／光環 BUFF</span></span>
+                  <input class="ui-hidden-check" type="checkbox" id="masterLoopRunning" onchange="onMasterSwitchToggle('loop')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="master-switch-cell" id="masterMineWrap">
                 <label class="switch-card-row mb-0" for="masterMineMode">
                   <span class="switch-card-label">💣 自動引爆地雷 <span class="badge bg-danger text-white ms-1" style="font-size: 11px;">PoE 1</span><span class="switch-card-sub">投擲地雷後自動定時引爆</span></span>
                   <input class="ui-hidden-check" type="checkbox" id="masterMineMode" onchange="onMasterSwitchToggle('mine')">
                   <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
-              <div class="master-switch-cell" id="masterMineStaffWrap">
+              <div class="master-switch-cell even-col" id="masterMineStaffWrap">
                 <label class="switch-card-row mb-0" for="masterMineStaff">
                   <span class="switch-card-label">🪄 地雷杖輔助模式 <span class="badge bg-danger text-white ms-1" style="font-size: 11px;">PoE 1</span><span class="switch-card-sub">連續施放時維持地雷引爆節奏</span></span>
                   <input class="ui-hidden-check" type="checkbox" id="masterMineStaff" onchange="onMasterSwitchToggle('mineStaff')">
                   <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
-              <div class="master-switch-cell even-col" id="masterGemSwapWrap">
+              <div class="master-switch-cell full-span" id="masterGemSwapWrap">
                 <label class="switch-card-row mb-0" for="masterGemSwap">
                   <span class="switch-card-label">💎 換寶石切換副手 <span class="badge bg-danger text-white ms-1" style="font-size: 11px;">PoE 1</span><span class="switch-card-sub">CapsLock+4 換寶石時自動按 X 切手</span></span>
                   <input class="ui-hidden-check" type="checkbox" id="masterGemSwap" onchange="onMasterSwitchToggle('gemSwap')">
@@ -292,9 +299,13 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">自訂快捷鍵設定</h6>
-              <small class="text-secondary">點擊輸入框後按下新按鍵（支援鍵盤／滑鼠中側鍵），不能重複衝突</small>
+              <div>
+                <h6 class="card-title text-light mb-0">自訂快捷鍵設定</h6>
+                <small class="text-secondary">點擊輸入框後按下新按鍵（支援鍵盤／滑鼠中側鍵），不能重複衝突</small>
+              </div>
+              <button type="button" id="btnToggleHotkeysGrid" class="btn btn-outline-secondary btn-sm text-nowrap" onclick="toggleCoordCard('hotkeysGridBody', 'btnToggleHotkeysGrid')">🔽 收合</button>
             </div>
+            <div id="hotkeysGridBody">
             <!-- Shortcut entries -->
             <div class="row g-2 mb-3">
               <div class="col-md-6">
@@ -384,6 +395,7 @@
                   儲存自訂快捷鍵</button>
               </div>
             </div>
+            </div>
           </div>
         </div>
 
@@ -442,7 +454,7 @@
             </div>
             <div class="mt-2 text-muted small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
-                class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位設置」</a> 抓取【確認按鈕】與【重骰按鈕】座標。
+                class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位」</a> 抓取【確認按鈕】與【重骰按鈕】座標。
             </div>
           </div>
         </div>
@@ -485,7 +497,7 @@
             </label>
             <div class="mt-2 text-muted small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
-                class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位設置」</a> 抓取【交換寶石1】與【交換寶石2】座標。
+                class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位」</a> 抓取【交換寶石1】與【交換寶石2】座標。
             </div>
           </div>
         </div>
@@ -526,7 +538,7 @@
             </div>
             <div class="mt-2 text-muted small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
-                class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位設置」</a> 抓取【回收按鈕】、【獻祭按鈕】與【重鑄結果格】座標。
+                class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位」</a> 抓取【回收按鈕】、【獻祭按鈕】與【重鑄結果格】座標。
             </div>
           </div>
         </div>
@@ -1797,11 +1809,13 @@
           <div>
             <div class="panel-title mb-1">🔧 換界石 ＆ 底材做裝自動化 <span class="badge bg-info text-dark ms-2"
                 style="font-size: 13px;">PoE 2</span></div>
-            <div class="panel-subtitle">支援換界石加工與白/藍底材篩選；按熱鍵（目前為 <span data-hk-mirror="hk_Poe2Craft">F6</span>）啟動，Esc 隨時停止。（智慧回收台為 <span data-hk-mirror="hk_Poe2Salvage">F5</span>、3合1重鑄台為 <span data-hk-mirror="hk_Poe2Reforge">F8</span>，請至「功能介紹／座標定位」設定）</div>
+            <div class="panel-subtitle">支援換界石加工與白/藍底材篩選；按熱鍵（目前為 <span data-hk-mirror="hk_Poe2Craft">F6</span>）啟動，Esc 隨時停止。（智慧回收台 <span data-hk-mirror="hk_Poe2Salvage">F5</span>／重鑄台 <span data-hk-mirror="hk_Poe2Reforge">F8</span> 熱鍵請至「⌨️ 快捷鍵與說明」、按鈕座標請至「📍 座標與顏色定位」設定）</div>
           </div>
           <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
             style="font-size: 14px;">● 即時自動儲存</span>
         </div>
+
+        <div id="poe2AnchorsQuickStatus" class="d-flex flex-wrap align-items-center gap-2 mb-3 small"></div>
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
