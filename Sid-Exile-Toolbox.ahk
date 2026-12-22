@@ -1,4 +1,4 @@
-#Requires AutoHotkey v2.0
+﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
 InstallKeybdHook()
 InstallMouseHook()
@@ -236,7 +236,7 @@ LoadActiveProfileSettings(*) {
 	讀取交換寶石定位()
 	讀取專用設定()
 	ApplyProfileDefaults()
-return
+	return
 
 }
 ApplyProfileDefaults(*) {
@@ -308,7 +308,7 @@ ApplyProfileDefaults(*) {
 		引爆延遲2 := 300
 	if (地雷引爆鍵 = "" || 地雷引爆鍵 = "ERROR")
 		地雷引爆鍵 := "D"
-return
+	return
 
 }
 讀取專用設定(*) {
@@ -316,7 +316,7 @@ return
 	sec := GetProfileIniSection("專用設定")
 	defWasd := (activeGameProfile = "PoE2") ? 1 : 0
 	WASD模式 := IniRead("sidtooldata.ini", sec, "WASD模式", defWasd)
-return
+	return
 
 }
 SwitchActiveGameProfile(targetProfile, showTip := true) {
@@ -374,7 +374,7 @@ CheckGameProfileTimer(*) {
 		SwitchActiveGameProfile("PoE2", true)
 	else if (IsPoE1Active())
 		SwitchActiveGameProfile("PoE1", true)
-return
+	return
 
 }
 UpdateTrayProfileMenu() {
@@ -396,13 +396,13 @@ UpdateTrayProfileMenu() {
 Tray_ProfilePoE1(*) {
 	global
 	SwitchActiveGameProfile("PoE1", true)
-return
+	return
 
 }
 Tray_ProfilePoE2(*) {
 	global
 	SwitchActiveGameProfile("PoE2", true)
-return
+	return
 
 }
 HandleSuspendStateChanged() {
@@ -428,34 +428,34 @@ Tray_TogglePause(*) {
 	global
 	Suspend(-1)
 	HandleSuspendStateChanged()
-return
+	return
 
 }
 Tray_Reload(*) {
 	global
 	Reload()
-return
+	return
 
 }
 Tray_Exit(*) {
 	global
-ExitApp()
-return
+	ExitApp()
+	return
 
-;[菜單設置區]------------------------------------------------------------------------------------------------------
+	;[菜單設置區]------------------------------------------------------------------------------------------------------
 
 }
 呼叫菜單(*) {
 	global
 	OpenUISection(lastUISection != "" ? lastUISection : "intro")
-return
+	return
 
 }
 GetEffectiveUiScalePct(&autoPct?, &resText?, &workW?, &workH?) {
 	global 介面縮放比例, neutron
 	monLeft := 0, monTop := 0, monRight := A_ScreenWidth, monBottom := A_ScreenHeight
 	workLeft := 0, workTop := 0, workRight := A_ScreenWidth, workBottom := A_ScreenHeight
-	monCnt := SysGet(MonitorCount)
+	monCnt := MonitorGetCount()
 	refX := 0, refY := 0
 	hasRef := false
 	if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
@@ -489,7 +489,7 @@ GetEffectiveUiScalePct(&autoPct?, &resText?, &workW?, &workH?) {
 	}
 	if (!matched)
 	{
-		pri := SysGet(MonitorPrimary)
+		pri := MonitorGetPrimary()
 		MonitorGet(%pri%, &mLeft, &mTop, &mRight, &mBottom)
 		monLeft := mLeft, monTop := mTop, monRight := mRight, monBottom := mBottom
 		MonitorGetWorkArea(%pri%, &mwLeft, &mwTop, &mwRight, &mwBottom)
@@ -599,136 +599,135 @@ NeutronCancelStartupAutoHide(neutron) {
 #HotIf WinActive("ahk_group DualWins")
 
 F9:: {
-		Suspend(-1)
-		HandleSuspendStateChanged()
+	Suspend(-1)
+	HandleSuspendStateChanged()
 	return
 
 }
 F11:: {
-		Reload()
+	Reload()
 	return
 
 }
 F12:: {
-		pendingExitApp := true
-		try {
-			WebCallJS("showExitModal")
-		}
-		ShowMainUIWindow(false)
-		SetTimer(延遲結束工具, -3000)
+	pendingExitApp := true
+	try {
+		WebCallJS("showExitModal")
+	}
+	ShowMainUIWindow(false)
+	SetTimer(延遲結束工具, -3000)
 	return
 
 }
 延遲結束工具(*) {
 	global
-		pendingExitApp := false
+	pendingExitApp := false
 	ExitApp()
 	return
 
 }
 ~*esc:: {
-		if (pendingExitApp)
-		{
-			pendingExitApp := false
-			SetTimer(延遲結束工具, 0)
-			try {
-				WebCallJS("hideExitModal")
-			}
-			ShowTip("🛑 已取消結束工具")
-			return
+	if (pendingExitApp)
+	{
+		pendingExitApp := false
+		SetTimer(延遲結束工具, 0)
+		try {
+			WebCallJS("hideExitModal")
 		}
-		if (previewOverlayActive)
-		{
-			HidePointPreviewMarkers(true)
-			ShowTip("🛑 已關閉定位預覽")
-			return
-		}
-		if (捕捉模式 = 1)
-		{
-			捕捉模式:= 0
-			batchCaptureQueue := []
-			batchCaptureTotal := 0
-			SetTimer(UpdateCaptureOverlay, 0)
-			HideCaptureOverlay()
-			DisarmOverlayCancelEsc()
-			ShowTip("🛑 已取消座標抓取")
-			OpenUISection(lastUISection != "" ? lastUISection : "intro")
-			return
-		}
-		if (autoCraftActive)
-		{
-			autoCraftStopRequested := true
-			ShowTip((activeGameProfile = "PoE2") ? "🛑 偵測到 Esc，正在停止 PoE 2 自動作業..." : "🛑 偵測到 Esc，正在停止自動洗詞...")
-		}
-		if (pendingPartyInviteId != "")
-		{
-			pendingPartyInviteId := ""
-			pendingPartyInviteTick := 0
-			if (!autoCraftActive && WinActive("ahk_group PoEGames"))
-			{
-				ShowTip("🛑 已取消待確認組隊邀請")
-				return
-			}
-		}
-		openI:= 0
-		Toolbutton:= 0
-		lastTextModeSource:= ""
-		isComboRunning:= false
-		SetTimer(ComboStep2_Label, 0)
-		SetTimer(ComboStep3_Label, 0)
-		SetTimer(MineDetonate_Label, 0)
-		SetTimer(SmokeDetonate_Label, 0)
-		ReleaseHeldDetonateKey()
+		ShowTip("🛑 已取消結束工具")
+		return
+	}
+	if (previewOverlayActive)
+	{
+		HidePointPreviewMarkers(true)
+		ShowTip("🛑 已關閉定位預覽")
+		return
+	}
+	if (捕捉模式 = 1)
+	{
+		捕捉模式:= 0
+		batchCaptureQueue := []
+		batchCaptureTotal := 0
+		SetTimer(UpdateCaptureOverlay, 0)
+		HideCaptureOverlay()
+		DisarmOverlayCancelEsc()
+		ShowTip("🛑 已取消座標抓取")
+		OpenUISection(lastUISection != "" ? lastUISection : "intro")
+		return
+	}
+	if (autoCraftActive)
+	{
+		autoCraftStopRequested := true
+		ShowTip((activeGameProfile = "PoE2") ? "🛑 偵測到 Esc，正在停止 PoE 2 自動作業..." : "🛑 偵測到 Esc，正在停止自動洗詞...")
+	}
+	if (pendingPartyInviteId != "")
+	{
+		pendingPartyInviteId := ""
+		pendingPartyInviteTick := 0
 		if (!autoCraftActive && WinActive("ahk_group PoEGames"))
-			ShowTip("(ESC)，關閉面板，返回遊戲模式")
+		{
+			ShowTip("🛑 已取消待確認組隊邀請")
+			return
+		}
+	}
+	openI:= 0
+	Toolbutton:= 0
+	lastTextModeSource:= ""
+	isComboRunning:= false
+	SetTimer(ComboStep2_Label, 0)
+	SetTimer(ComboStep3_Label, 0)
+	SetTimer(MineDetonate_Label, 0)
+	SetTimer(SmokeDetonate_Label, 0)
+	ReleaseHeldDetonateKey()
+	if (!autoCraftActive && WinActive("ahk_group PoEGames"))
+		ShowTip("(ESC)，關閉面板，返回遊戲模式")
 	return
 
 }
 HK_OpenUI_Label(*) {
 	global
-		SetTimer(自動關閉起始視窗, 0)
-		if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
-		{
-			try {
-				WebCallJS("flushPendingSaves")
-				WebCallJS("hideStartupModal")
-			}
-			neutron.Hide()
+	SetTimer(自動關閉起始視窗, 0)
+	if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
+	{
+		try {
+			WebCallJS("flushPendingSaves")
+			WebCallJS("hideStartupModal")
 		}
-		else
-		{
-			OpenUISection(lastUISection != "" ? lastUISection : "intro")
-		}
+		neutron.Hide()
+	}
+	else
+	{
+		OpenUISection(lastUISection != "" ? lastUISection : "intro")
+	}
 	return
 
 }
 #HotIf WinActive("ahk_group PoEGames")
 
-	;[提示窗口基礎設定]------------------------------------------------------------------------------------------------------
+;[提示窗口基礎設定]------------------------------------------------------------------------------------------------------
 
-	ShowTip(label, durationMs := 3000)
+ShowTip(label, durationMs := 3000)
+{
+	if (label = "")
 	{
-		if (label = "")
-		{
-			ToolTip("", , , 1)
-			return
-		}
-		isAlert := (durationMs >= 4500 || InStr(label, "⚠️") = 1 || InStr(label, "🛑") = 1 || InStr(label, "🎉") = 1)
-		CoordMode("ToolTip", "Screen")
-		if (isAlert)
-		{
-			ToolTip(label, 18, 92, 2)
-			CoordMode("ToolTip", "Relative")
-			SetTimer(RemoveAlertToolTip, "-" . ((durationMs > 0) ? durationMs : 5000))
-		}
-		else
-		{
-			ToolTip(label, 18, 42, 1)
-			CoordMode("ToolTip", "Relative")
-			SetTimer(RemoveToolTip, "-" . ((durationMs > 0) ? durationMs : 3000))
-		}
+		ToolTip("", , , 1)
 		return
-
+	}
+	isAlert := (durationMs >= 4500 || InStr(label, "⚠️") = 1 || InStr(label, "🛑") = 1 || InStr(label, "🎉") = 1)
+	CoordMode("ToolTip", "Screen")
+	if (isAlert)
+	{
+		ToolTip(label, 18, 92, 2)
+		CoordMode("ToolTip", "Relative")
+		SetTimer(RemoveAlertToolTip, "-" . ((durationMs > 0) ? durationMs : 5000))
+	}
+	else
+	{
+		ToolTip(label, 18, 42, 1)
+		CoordMode("ToolTip", "Relative")
+		SetTimer(RemoveToolTip, "-" . ((durationMs > 0) ? durationMs : 3000))
+	}
+}
 
 GetFlaskDuration(idx) {
 	global 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
@@ -747,43 +746,42 @@ GetFlaskDuration(idx) {
 
 RemoveToolTip(*) {
 	global
-		ToolTip("", , , 1)
-		Return
+	ToolTip("", , , 1)
+	Return
 
 }
 RemoveAlertToolTip(*) {
 	global
-		ToolTip("", , , 2)
-		Return
-	}
-
-	;[跳程指令區]---------------------------------------------------------------------------------------------------
-
+	ToolTip("", , , 2)
+	Return
 }
+
+;[跳程指令區]---------------------------------------------------------------------------------------------------
+
 起始盒子(*) {
 	global
-		if (靜默啟動 = 1 || 靜默啟動 = "1" || 靜默啟動 = "true")
-		{
-			try {
-				WebCallJS("syncDataFromAHK")
-			}
-			return
-		}
+	if (靜默啟動 = 1 || 靜默啟動 = "1" || 靜默啟動 = "true")
+	{
 		try {
 			WebCallJS("syncDataFromAHK")
-			WebCallJS("showStartupModal")
 		}
-		ShowMainUIWindow(false)
-		SetTimer(自動關閉起始視窗, -3000)
+		return
+	}
+	try {
+		WebCallJS("syncDataFromAHK")
+		WebCallJS("showStartupModal")
+	}
+	ShowMainUIWindow(false)
+	SetTimer(自動關閉起始視窗, -3000)
 	return
 
 }
 自動關閉起始視窗(*) {
 	global
-		try {
-			WebCallJS("hideStartupModal")
-		}
-		neutron.Hide()
+	try {
+		WebCallJS("hideStartupModal")
+	}
+	neutron.Hide()
 	return
 
 	;---------------------------------------------------------
@@ -791,365 +789,362 @@ RemoveAlertToolTip(*) {
 }
 彈跳網頁(*) {
 	global
-		Run("https://sid-1996.github.io/sid-automation-lab/index.html")
+	Run("https://sid-1996.github.io/sid-automation-lab/index.html")
 	return
 
 }
 暫停讀秒循環喝水_Label(*) {
 	global
-		SetTimer(藥劑1, 0)
-		SetTimer(藥劑2, 0)
-		SetTimer(藥劑3, 0)
-		SetTimer(藥劑4, 0)
-		SetTimer(藥劑5, 0)
-		timedFlaskActiveFlags := [0, 0, 0, 0, 0]
+	SetTimer(藥劑1, 0)
+	SetTimer(藥劑2, 0)
+	SetTimer(藥劑3, 0)
+	SetTimer(藥劑4, 0)
+	SetTimer(藥劑5, 0)
+	timedFlaskActiveFlags := [0, 0, 0, 0, 0]
 	return
 
 }
 儲存藥劑觸發紀錄(*) {
 	global
-		sec := GetProfileIniSection("藥劑觸發數據")
-		IniWrite(主要技能, "sidtooldata.ini", sec, "主要技能")
-		IniWrite(藥劑觸發模式, "sidtooldata.ini", sec, "藥劑觸發模式")
-		IniWrite(藥劑持續時間1, "sidtooldata.ini", sec, "藥劑持續時間1")
-		IniWrite(藥劑持續時間2, "sidtooldata.ini", sec, "藥劑持續時間2")
-		IniWrite(藥劑持續時間3, "sidtooldata.ini", sec, "藥劑持續時間3")
-		IniWrite(藥劑持續時間4, "sidtooldata.ini", sec, "藥劑持續時間4")
-		IniWrite(藥劑持續時間5, "sidtooldata.ini", sec, "藥劑持續時間5")
-		IniWrite(使用技能時觸發的藥劑, "sidtooldata.ini", sec, "使用技能時觸發的藥劑")
-		IniWrite(一鍵喝水時觸發的藥劑, "sidtooldata.ini", sec, "一鍵喝水時觸發的藥劑")
-		IniWrite(啟用一鍵喝水, "sidtooldata.ini", sec, "啟用一鍵喝水")
-		註冊動態連段熱鍵()
+	sec := GetProfileIniSection("藥劑觸發數據")
+	IniWrite(主要技能, "sidtooldata.ini", sec, "主要技能")
+	IniWrite(藥劑觸發模式, "sidtooldata.ini", sec, "藥劑觸發模式")
+	IniWrite(藥劑持續時間1, "sidtooldata.ini", sec, "藥劑持續時間1")
+	IniWrite(藥劑持續時間2, "sidtooldata.ini", sec, "藥劑持續時間2")
+	IniWrite(藥劑持續時間3, "sidtooldata.ini", sec, "藥劑持續時間3")
+	IniWrite(藥劑持續時間4, "sidtooldata.ini", sec, "藥劑持續時間4")
+	IniWrite(藥劑持續時間5, "sidtooldata.ini", sec, "藥劑持續時間5")
+	IniWrite(使用技能時觸發的藥劑, "sidtooldata.ini", sec, "使用技能時觸發的藥劑")
+	IniWrite(一鍵喝水時觸發的藥劑, "sidtooldata.ini", sec, "一鍵喝水時觸發的藥劑")
+	IniWrite(啟用一鍵喝水, "sidtooldata.ini", sec, "啟用一鍵喝水")
+	註冊動態連段熱鍵()
 	Return
 
 }
 讀取藥劑觸發紀錄(*) {
 	global
-		sec := GetProfileIniSection("藥劑觸發數據")
-		defOneKey := (activeGameProfile = "PoE2") ? 0 : 1
-		主要技能 := IniRead("sidtooldata.ini", sec, "主要技能", "")
-		藥劑觸發模式 := IniRead("sidtooldata.ini", sec, "藥劑觸發模式", "")
-		藥劑持續時間1 := IniRead("sidtooldata.ini", sec, "藥劑持續時間1", "")
-		藥劑持續時間2 := IniRead("sidtooldata.ini", sec, "藥劑持續時間2", "")
-		藥劑持續時間3 := IniRead("sidtooldata.ini", sec, "藥劑持續時間3", "")
-		藥劑持續時間4 := IniRead("sidtooldata.ini", sec, "藥劑持續時間4", "")
-		藥劑持續時間5 := IniRead("sidtooldata.ini", sec, "藥劑持續時間5", "")
-		使用技能時觸發的藥劑 := IniRead("sidtooldata.ini", sec, "使用技能時觸發的藥劑", "")
-		一鍵喝水時觸發的藥劑 := IniRead("sidtooldata.ini", sec, "一鍵喝水時觸發的藥劑", "")
-		啟用一鍵喝水 := IniRead("sidtooldata.ini", sec, "啟用一鍵喝水", defOneKey)
-		啟用一鍵喝水 := (啟用一鍵喝水 = 1 || 啟用一鍵喝水 = "1" || 啟用一鍵喝水 = "true") ? 1 : 0
+	sec := GetProfileIniSection("藥劑觸發數據")
+	defOneKey := (activeGameProfile = "PoE2") ? 0 : 1
+	主要技能 := IniRead("sidtooldata.ini", sec, "主要技能", "")
+	藥劑觸發模式 := IniRead("sidtooldata.ini", sec, "藥劑觸發模式", "")
+	藥劑持續時間1 := IniRead("sidtooldata.ini", sec, "藥劑持續時間1", "")
+	藥劑持續時間2 := IniRead("sidtooldata.ini", sec, "藥劑持續時間2", "")
+	藥劑持續時間3 := IniRead("sidtooldata.ini", sec, "藥劑持續時間3", "")
+	藥劑持續時間4 := IniRead("sidtooldata.ini", sec, "藥劑持續時間4", "")
+	藥劑持續時間5 := IniRead("sidtooldata.ini", sec, "藥劑持續時間5", "")
+	使用技能時觸發的藥劑 := IniRead("sidtooldata.ini", sec, "使用技能時觸發的藥劑", "")
+	一鍵喝水時觸發的藥劑 := IniRead("sidtooldata.ini", sec, "一鍵喝水時觸發的藥劑", "")
+	啟用一鍵喝水 := IniRead("sidtooldata.ini", sec, "啟用一鍵喝水", defOneKey)
+	啟用一鍵喝水 := (啟用一鍵喝水 = 1 || 啟用一鍵喝水 = "1" || 啟用一鍵喝水 = "true") ? 1 : 0
 	Return
-
-	Return
-
 }
 座標顏色讀取(*) {
 	global
-		DialogValidOffsets := {1: "", 2: ""}
-		sec := GetProfileIniSection("顏色座標")
-		Loop 9
-		{
-			顏色%A_Index%_X := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_X", "")
-			顏色%A_Index%_Y := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_Y", "")
-			顏色%A_Index%_C := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_C", "")
-		}
+	DialogValidOffsets := {1: "", 2: ""}
+	sec := GetProfileIniSection("顏色座標")
+	Loop 9
+	{
+		顏色%A_Index%_X := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_X", "")
+		顏色%A_Index%_Y := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_Y", "")
+		顏色%A_Index%_C := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_C", "")
+	}
 	return
-
-	;[藥劑防呆區]------------------------------------------------------------------------------------------
-
-	IsGameInputAllowed()
-	{
-		global Toolbutton, autoCraftActive
-		return (!A_IsSuspended && Toolbutton = 0 && !autoCraftActive && WinActive("ahk_group PoEGames"))
-	}
-
-	UseFlaskSlot(slotIdx)
-	{
-		global 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
-		global 防呆藥水鎖1, 防呆藥水鎖2, 防呆藥水鎖3, 防呆藥水鎖4, 防呆藥水鎖5
-		if (!IsGameInputAllowed())
-			return
-		dur := 藥劑持續時間%slotIdx%
-		SetKeyDelay(0, 20)
-		if (Format("{:U}", Trim(dur)) = "OFF" || dur = "" || dur = "ERROR")
-		{
-			Send("{" . slotIdx . "}")
-		}
-		else if (防呆藥水鎖%slotIdx% = "無")
-		{
-			Send("{" . slotIdx . "}")
-			防呆藥水鎖%slotIdx% := "有"
-			SetTimer("防呆藥水" . slotIdx . "計時器", dur)
-		}
-	}
-
-	TriggerNonFlaskKeys(keyStr)
-	{
-		extra := RegExReplace(Trim(keyStr), "[1-5\s]", "")
-		if (extra = "" || !IsGameInputAllowed())
-			return
-		SetKeyDelay(0, 20)
-		if (InStr(extra, "{"))
-		{
-			Send(extra)
-			return
-		}
-		Loop Parse, extra
-		{
-			ch := A_LoopField
-			if (ch != "")
-				Send("{" . ch . "}")
-		}
-	}
-
-	RunTimedFlaskSlot(slotIdx)
-	{
-		if (IsGameInputAllowed())
-		{
-			SetKeyDelay(0, 20)
-			Send("{" . slotIdx . "}")
-		}
-	}
-
 }
+
+;[藥劑防呆區]------------------------------------------------------------------------------------------
+
+IsGameInputAllowed()
+{
+	global Toolbutton, autoCraftActive
+	return (!A_IsSuspended && Toolbutton = 0 && !autoCraftActive && WinActive("ahk_group PoEGames"))
+}
+
+UseFlaskSlot(slotIdx)
+{
+	global 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
+	global 防呆藥水鎖1, 防呆藥水鎖2, 防呆藥水鎖3, 防呆藥水鎖4, 防呆藥水鎖5
+	if (!IsGameInputAllowed())
+		return
+	dur := 藥劑持續時間%slotIdx%
+	SetKeyDelay(0, 20)
+	if (Format("{:U}", Trim(dur)) = "OFF" || dur = "" || dur = "ERROR")
+	{
+		Send("{" . slotIdx . "}")
+	}
+	else if (防呆藥水鎖%slotIdx% = "無")
+	{
+		Send("{" . slotIdx . "}")
+		防呆藥水鎖%slotIdx% := "有"
+		SetTimer("防呆藥水" . slotIdx . "計時器", dur)
+	}
+}
+
+TriggerNonFlaskKeys(keyStr)
+{
+	extra := RegExReplace(Trim(keyStr), "[1-5\s]", "")
+	if (extra = "" || !IsGameInputAllowed())
+		return
+	SetKeyDelay(0, 20)
+	if (InStr(extra, "{"))
+	{
+		Send(extra)
+		return
+	}
+	Loop Parse, extra
+	{
+		ch := A_LoopField
+		if (ch != "")
+			Send("{" . ch . "}")
+	}
+}
+
+RunTimedFlaskSlot(slotIdx)
+{
+	if (IsGameInputAllowed())
+	{
+		SetKeyDelay(0, 20)
+		Send("{" . slotIdx . "}")
+	}
+}
+
 使用藥劑1(*) {
 	global
-		UseFlaskSlot(1)
+	UseFlaskSlot(1)
 	return
 
 }
 使用藥劑2(*) {
 	global
-		UseFlaskSlot(2)
+	UseFlaskSlot(2)
 	return
 
 }
 使用藥劑3(*) {
 	global
-		UseFlaskSlot(3)
+	UseFlaskSlot(3)
 	return
 
 }
 使用藥劑4(*) {
 	global
-		UseFlaskSlot(4)
+	UseFlaskSlot(4)
 	return
 
 }
 使用藥劑5(*) {
 	global
-		UseFlaskSlot(5)
+	UseFlaskSlot(5)
 	return
 
 }
 防呆藥水1計時器(*) {
 	global
-		if 防呆藥水鎖1 = 無
-			SetTimer(防呆藥水1計時器, 0)
-		if 防呆藥水鎖1 = 有
-			防呆藥水鎖1 := "無"
+	if 防呆藥水鎖1 = 無
+		SetTimer(防呆藥水1計時器, 0)
+	if 防呆藥水鎖1 = 有
+		防呆藥水鎖1 := "無"
 	return
 
 }
 防呆藥水2計時器(*) {
 	global
-		if 防呆藥水鎖2 = 無
-			SetTimer(防呆藥水2計時器, 0)
-		if 防呆藥水鎖2 = 有
-			防呆藥水鎖2 := "無"
+	if 防呆藥水鎖2 = 無
+		SetTimer(防呆藥水2計時器, 0)
+	if 防呆藥水鎖2 = 有
+		防呆藥水鎖2 := "無"
 	return
 
 }
 防呆藥水3計時器(*) {
 	global
-		if 防呆藥水鎖3 = 無
-			SetTimer(防呆藥水3計時器, 0)
-		if 防呆藥水鎖3 = 有
-			防呆藥水鎖3 := "無"
+	if 防呆藥水鎖3 = 無
+		SetTimer(防呆藥水3計時器, 0)
+	if 防呆藥水鎖3 = 有
+		防呆藥水鎖3 := "無"
 	return
 
 }
 防呆藥水4計時器(*) {
 	global
-		if 防呆藥水鎖4 = 無
-			SetTimer(防呆藥水4計時器, 0)
-		if 防呆藥水鎖4 = 有
-			防呆藥水鎖4 := "無"
+	if 防呆藥水鎖4 = 無
+		SetTimer(防呆藥水4計時器, 0)
+	if 防呆藥水鎖4 = 有
+		防呆藥水鎖4 := "無"
 	return
 
 }
 防呆藥水5計時器(*) {
 	global
-		if 防呆藥水鎖5 = 無
-			SetTimer(防呆藥水5計時器, 0)
-		if 防呆藥水鎖5 = 有
-			防呆藥水鎖5 := "無"
+	if 防呆藥水鎖5 = 無
+		SetTimer(防呆藥水5計時器, 0)
+	if 防呆藥水鎖5 = 有
+		防呆藥水鎖5 := "無"
 	return
 
 	;[1|2|3|4|5藥劑按鍵區]---------------------------------------------------------------
 
 }
 ~*1:: {
-		SetTimer(防呆藥水1計時器, 0)
-		防呆藥水鎖1 := "無"
+	SetTimer(防呆藥水1計時器, 0)
+	防呆藥水鎖1 := "無"
 	return
 
 }
 ~*2:: {
-		SetTimer(防呆藥水2計時器, 0)
-		防呆藥水鎖2 := "無"
+	SetTimer(防呆藥水2計時器, 0)
+	防呆藥水鎖2 := "無"
 	return
 
 }
 ~*3:: {
-		SetTimer(防呆藥水3計時器, 0)
-		防呆藥水鎖3 := "無"
+	SetTimer(防呆藥水3計時器, 0)
+	防呆藥水鎖3 := "無"
 	return
 
 }
 ~*4:: {
-		SetTimer(防呆藥水4計時器, 0)
-		防呆藥水鎖4 := "無"
+	SetTimer(防呆藥水4計時器, 0)
+	防呆藥水鎖4 := "無"
 	return
 
 }
 ~*5:: {
-		SetTimer(防呆藥水5計時器, 0)
-		防呆藥水鎖5 := "無"
+	SetTimer(防呆藥水5計時器, 0)
+	防呆藥水鎖5 := "無"
 	return
+}
 
-	;[Q|W|E|R|T技能按鍵區]---------------------------------------------------------------
+;[Q|W|E|R|T技能按鍵區]---------------------------------------------------------------
 
-	IsWasdProtectedKey(keyName)
+IsWasdProtectedKey(keyName)
+{
+	global WASD模式
+	if (WASD模式 != 1 && WASD模式 != "1" && WASD模式 != "true")
+		return false
+	u := Format("{:U}", Trim(keyName))
+	return (u = "W" || u = "A" || u = "S" || u = "D")
+}
+
+HandleSkillKey(keyName)
+{
+	global 藥劑觸發模式, 主要技能, 使用技能時觸發的藥劑
+	global 技能連段功能, 技1, Toolbutton, comboPauseTipTick
+	global 地雷模式, 地雷按鍵, 引爆延遲1, 地雷杖模式, 煙霧地雷, 引爆延遲2, 地雷引爆鍵
+	global mineSeqId, minePendingSeq, minePendingDetKey, smokeSeqId, smokePendingSeq, smokePendingDetKey
+	if (IsWasdProtectedKey(keyName))
+		return
+	if (!IsGameInputAllowed())
 	{
-		global WASD模式
-		if (WASD模式 != 1 && WASD模式 != "1" && WASD模式 != "true")
-			return false
-		u := Format("{:U}", Trim(keyName))
-		return (u = "W" || u = "A" || u = "S" || u = "D")
-	}
-
-	HandleSkillKey(keyName)
-	{
-		global 藥劑觸發模式, 主要技能, 使用技能時觸發的藥劑
-		global 技能連段功能, 技1, Toolbutton, comboPauseTipTick
-		global 地雷模式, 地雷按鍵, 引爆延遲1, 地雷杖模式, 煙霧地雷, 引爆延遲2, 地雷引爆鍵
-		global mineSeqId, minePendingSeq, minePendingDetKey, smokeSeqId, smokePendingSeq, smokePendingDetKey
-		if (IsWasdProtectedKey(keyName))
-			return
-		if (!IsGameInputAllowed())
-		{
-			if (Toolbutton = 1 && WinActive("ahk_group PoEGames") && 技能連段功能 = "開啟")
-			{
-				cfgKey1 := NormalizeSkillKeyName(技1)
-				if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
-				{
-					if (A_TickCount - comboPauseTipTick >= 3000)
-					{
-						comboPauseTipTick := A_TickCount
-						ShowTip("⏸ 目前為文字模式，技能連段已暫停（長按左鍵或按 Esc 返回遊戲模式）")
-					}
-				}
-			}
-			return
-		}
-		if (藥劑觸發模式 = "使用技能時喝水" && Format("{:U}", NormalizeSkillKeyName(主要技能)) = Format("{:U}", keyName))
-		{
-			Loop 5
-			{
-				if (!IsGameInputAllowed())
-					return
-				if InStr(使用技能時觸發的藥劑, A_Index)
-					UseFlaskSlot(A_Index)
-			}
-		}
-		if (技能連段功能 = "開啟")
+		if (Toolbutton = 1 && WinActive("ahk_group PoEGames") && 技能連段功能 = "開啟")
 		{
 			cfgKey1 := NormalizeSkillKeyName(技1)
 			if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
-				技能連段()
-		}
-		if (地雷模式 = "開啟" && activeGameProfile = "PoE1" && IsPoE1Active())
-		{
-			cfgMineKey := NormalizeSkillKeyName(地雷按鍵)
-			cfgSmokeKey := NormalizeSkillKeyName(煙霧地雷)
-			cfgDetKey := NormalizeSkillKeyName(地雷引爆鍵)
-			if (!IsValidSkillKeyName(cfgDetKey))
-				cfgDetKey := "D"
-			if (cfgMineKey != "" && Format("{:U}", cfgMineKey) = Format("{:U}", keyName))
 			{
-				mineSeqId++
-				minePendingSeq := mineSeqId
-				minePendingDetKey := cfgDetKey
-				dMine := (引爆延遲1 > 0) ? Round(引爆延遲1) : 10
-				SetTimer(MineDetonate_Label, "-" . dMine)
-			}
-			if (cfgSmokeKey != "" && Format("{:U}", cfgSmokeKey) = Format("{:U}", keyName))
-			{
-				ReleaseHeldDetonateKey(cfgDetKey)
-				smokeSeqId++
-				smokePendingSeq := smokeSeqId
-				smokePendingDetKey := cfgDetKey
-				dSmoke := (引爆延遲2 > 0) ? Round(引爆延遲2) : 10
-				SetTimer(SmokeDetonate_Label, "-" . dSmoke)
+				if (A_TickCount - comboPauseTipTick >= 3000)
+				{
+					comboPauseTipTick := A_TickCount
+					ShowTip("⏸ 目前為文字模式，技能連段已暫停（長按左鍵或按 Esc 返回遊戲模式）")
+				}
 			}
 		}
+		return
 	}
-
-	ReleaseHeldDetonateKey(explicitKey := "")
+	if (藥劑觸發模式 = "使用技能時喝水" && Format("{:U}", NormalizeSkillKeyName(主要技能)) = Format("{:U}", keyName))
 	{
-		global heldDetonateKey
-		k := (explicitKey != "") ? explicitKey : heldDetonateKey
-		if (k != "")
-			Send("{" . k . " up}")
-		if (explicitKey = "" || explicitKey = heldDetonateKey)
-			heldDetonateKey := ""
+		Loop 5
+		{
+			if (!IsGameInputAllowed())
+				return
+			if InStr(使用技能時觸發的藥劑, A_Index)
+				UseFlaskSlot(A_Index)
+		}
 	}
-
+	if (技能連段功能 = "開啟")
+	{
+		cfgKey1 := NormalizeSkillKeyName(技1)
+		if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
+			技能連段()
+	}
+	if (地雷模式 = "開啟" && activeGameProfile = "PoE1" && IsPoE1Active())
+	{
+		cfgMineKey := NormalizeSkillKeyName(地雷按鍵)
+		cfgSmokeKey := NormalizeSkillKeyName(煙霧地雷)
+		cfgDetKey := NormalizeSkillKeyName(地雷引爆鍵)
+		if (!IsValidSkillKeyName(cfgDetKey))
+			cfgDetKey := "D"
+		if (cfgMineKey != "" && Format("{:U}", cfgMineKey) = Format("{:U}", keyName))
+		{
+			mineSeqId++
+			minePendingSeq := mineSeqId
+			minePendingDetKey := cfgDetKey
+			dMine := (引爆延遲1 > 0) ? Round(引爆延遲1) : 10
+			SetTimer(MineDetonate_Label, "-" . dMine)
+		}
+		if (cfgSmokeKey != "" && Format("{:U}", cfgSmokeKey) = Format("{:U}", keyName))
+		{
+			ReleaseHeldDetonateKey(cfgDetKey)
+			smokeSeqId++
+			smokePendingSeq := smokeSeqId
+			smokePendingDetKey := cfgDetKey
+			dSmoke := (引爆延遲2 > 0) ? Round(引爆延遲2) : 10
+			SetTimer(SmokeDetonate_Label, "-" . dSmoke)
+		}
+	}
 }
+
+ReleaseHeldDetonateKey(explicitKey := "")
+{
+	global heldDetonateKey
+	k := (explicitKey != "") ? explicitKey : heldDetonateKey
+	if (k != "")
+		Send("{" . k . " up}")
+	if (explicitKey = "" || explicitKey = heldDetonateKey)
+		heldDetonateKey := ""
+}
+
 MineDetonate_Label(*) {
 	global
-		if (minePendingSeq != mineSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
-			return
-		SendComboSkillKey(minePendingDetKey)
-		if (地雷杖模式 = "開啟" && IsGameInputAllowed())
-		{
-			Send("{" . minePendingDetKey . " down}")
-			heldDetonateKey := minePendingDetKey
-		}
+	if (minePendingSeq != mineSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
+		return
+	SendComboSkillKey(minePendingDetKey)
+	if (地雷杖模式 = "開啟" && IsGameInputAllowed())
+	{
+		Send("{" . minePendingDetKey . " down}")
+		heldDetonateKey := minePendingDetKey
+	}
 	return
 
 }
 SmokeDetonate_Label(*) {
 	global
-		if (smokePendingSeq != smokeSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
-			return
-		SendComboSkillKey(smokePendingDetKey)
+	if (smokePendingSeq != smokeSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
+		return
+	SendComboSkillKey(smokePendingDetKey)
 	return
 
 }
 ~*Q:: {
-		HandleSkillKey("Q")
+	HandleSkillKey("Q")
 	return
 
 }
 ~*W:: {
-		HandleSkillKey("W")
+	HandleSkillKey("W")
 	return
 
 }
 ~*E:: {
-		HandleSkillKey("E")
+	HandleSkillKey("E")
 	return
 
 }
 ~*R:: {
-		HandleSkillKey("R")
+	HandleSkillKey("R")
 	return
 
 }
 ~*T:: {
-		HandleSkillKey("T")
+	HandleSkillKey("T")
 	return
 
 	;[技能連段指令]-------------------------------------------------------------------------------------------------
@@ -1214,79 +1209,79 @@ SmokeDetonate_Label(*) {
 }
 技能連段(*) {
 	global
-		if (isComboRunning && A_TickCount <= comboExpectedEndTick)
-			return
-		if (!IsGameInputAllowed())
-			return
+	if (isComboRunning && A_TickCount <= comboExpectedEndTick)
+		return
+	if (!IsGameInputAllowed())
+		return
 
-		k1 := NormalizeSkillKeyName(技1)
-		k2 := NormalizeSkillKeyName(技2)
-		k3 := NormalizeSkillKeyName(技3)
-		if (!IsValidSkillKeyName(k1))
-			return
-		if (!IsValidSkillKeyName(k2))
-			k2 := ""
-		if (!IsValidSkillKeyName(k3))
-			k3 := ""
-		if (k2 = "" && k3 = "")
-			return
+	k1 := NormalizeSkillKeyName(技1)
+	k2 := NormalizeSkillKeyName(技2)
+	k3 := NormalizeSkillKeyName(技3)
+	if (!IsValidSkillKeyName(k1))
+		return
+	if (!IsValidSkillKeyName(k2))
+		k2 := ""
+	if (!IsValidSkillKeyName(k3))
+		k3 := ""
+	if (k2 = "" && k3 = "")
+		return
 
-		d1 := (技1延遲 > 0) ? Round(技1延遲) : 100
-		d2 := (技2延遲 > 0) ? Round(技2延遲) : 100
+	d1 := (技1延遲 > 0) ? Round(技1延遲) : 100
+	d2 := (技2延遲 > 0) ? Round(技2延遲) : 100
 
-		comboSeqId++
-		comboPendingSeq := comboSeqId
-		comboPendingK2 := k2
-		comboPendingK3 := k3
-		comboPendingD2 := d2
-		isComboRunning := true
+	comboSeqId++
+	comboPendingSeq := comboSeqId
+	comboPendingK2 := k2
+	comboPendingK3 := k3
+	comboPendingD2 := d2
+	isComboRunning := true
 
-		SetTimer(ComboStep2_Label, 0)
-		SetTimer(ComboStep3_Label, 0)
+	SetTimer(ComboStep2_Label, 0)
+	SetTimer(ComboStep3_Label, 0)
 
-		if (k2 != "")
-		{
-			comboExpectedEndTick := A_TickCount + d1 + ((k3 != "") ? d2 : 0) + 500
-			SetTimer(ComboStep2_Label, "-" . d1)
-		}
-		else
-		{
-			comboExpectedEndTick := A_TickCount + d2 + 500
-			SetTimer(ComboStep3_Label, "-" . d2)
-		}
+	if (k2 != "")
+	{
+		comboExpectedEndTick := A_TickCount + d1 + ((k3 != "") ? d2 : 0) + 500
+		SetTimer(ComboStep2_Label, "-" . d1)
+	}
+	else
+	{
+		comboExpectedEndTick := A_TickCount + d2 + 500
+		SetTimer(ComboStep3_Label, "-" . d2)
+	}
 	return
 
 }
 ComboStep2_Label(*) {
 	global
-		if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
-		{
-			isComboRunning := false
-			return
-		}
-		if (comboPendingK2 != "")
-			SendComboSkillKey(comboPendingK2)
-		if (comboPendingK3 != "" && IsGameInputAllowed())
-		{
-			SetTimer(ComboStep3_Label, "-" . comboPendingD2)
-		}
-		else
-		{
-			isComboRunning := false
-		}
+	if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
+	{
+		isComboRunning := false
+		return
+	}
+	if (comboPendingK2 != "")
+		SendComboSkillKey(comboPendingK2)
+	if (comboPendingK3 != "" && IsGameInputAllowed())
+	{
+		SetTimer(ComboStep3_Label, "-" . comboPendingD2)
+	}
+	else
+	{
+		isComboRunning := false
+	}
 	return
 
 }
 ComboStep3_Label(*) {
 	global
-		if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
-		{
-			isComboRunning := false
-			return
-		}
-		if (comboPendingK3 != "")
-			SendComboSkillKey(comboPendingK3)
+	if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
+	{
 		isComboRunning := false
+		return
+	}
+	if (comboPendingK3 != "")
+		SendComboSkillKey(comboPendingK3)
+	isComboRunning := false
 	return
 
 	IsSkillTriggerConfigured(keyName)
@@ -1305,115 +1300,115 @@ ComboStep3_Label(*) {
 }
 HK_DynamicComboSkill_Label(*) {
 	global
-		dynTrigger := RegExReplace(A_ThisHotkey, "^[~*$^!+#]+", "")
-		if (dynTrigger != "")
-			HandleSkillKey(dynTrigger)
+	dynTrigger := RegExReplace(A_ThisHotkey, "^[~*$^!+#]+", "")
+	if (dynTrigger != "")
+		HandleSkillKey(dynTrigger)
 	return
 
 }
 解開動態連段熱鍵(*) {
 	global
-		if (IsObject(activeDynSkillKeys))
+	if (IsObject(activeDynSkillKeys))
+	{
+		Hotkey("IfWinActive", "ahk_group PoEGames")
+		for dynK, _ in activeDynSkillKeys
 		{
-			Hotkey("IfWinActive", "ahk_group PoEGames")
-			for dynK, _ in activeDynSkillKeys
-			{
-				try {
-					Hotkey("~*" . dynK, "Off")
-				}
+			try {
+				Hotkey("~*" . dynK, "Off")
 			}
-			Hotkey("IfWinActive", "`"`"")
 		}
-		activeDynSkillKeys := Map()
+		Hotkey("IfWinActive", "`"`"")
+	}
+	activeDynSkillKeys := Map()
 	return
 
 }
 註冊動態連段熱鍵(*) {
 	global
-		解開動態連段熱鍵()
-		candidates := []
-		if (技能連段功能 = "開啟")
-			candidates.Push(NormalizeSkillKeyName(技1))
-		if (地雷模式 = "開啟" && activeGameProfile = "PoE1")
-		{
-			candidates.Push(NormalizeSkillKeyName(地雷按鍵))
-			candidates.Push(NormalizeSkillKeyName(煙霧地雷))
-		}
-		if (藥劑觸發模式 = "使用技能時喝水")
-			candidates.Push(NormalizeSkillKeyName(主要技能))
+	解開動態連段熱鍵()
+	candidates := []
+	if (技能連段功能 = "開啟")
+		candidates.Push(NormalizeSkillKeyName(技1))
+	if (地雷模式 = "開啟" && activeGameProfile = "PoE1")
+	{
+		candidates.Push(NormalizeSkillKeyName(地雷按鍵))
+		candidates.Push(NormalizeSkillKeyName(煙霧地雷))
+	}
+	if (藥劑觸發模式 = "使用技能時喝水")
+		candidates.Push(NormalizeSkillKeyName(主要技能))
 
-		HotIfWinActive("ahk_group PoEGames")
-		for _, dynKey in candidates
-		{
-			if (!IsValidSkillKeyName(dynKey) || IsWasdProtectedKey(dynKey))
-				continue
-			upperDyn := Format("{:U}", dynKey)
-			if RegExMatch(upperDyn, "^(Q|W|E|R|T|SPACE|MBUTTON|LBUTTON|1|2|3|4|5|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12|INSERT|END|ESC|ESCAPE|ENTER)$")
-				continue
-			if (activeDynSkillKeys.Has(upperDyn))
-				continue
-			try {
-				Hotkey("~*" . dynKey, HK_DynamicComboSkill_Label, "On")
-				activeDynSkillKeys[upperDyn] := dynKey
-			}
+	HotIfWinActive("ahk_group PoEGames")
+	for _, dynKey in candidates
+	{
+		if (!IsValidSkillKeyName(dynKey) || IsWasdProtectedKey(dynKey))
+			continue
+		upperDyn := Format("{:U}", dynKey)
+		if RegExMatch(upperDyn, "^(Q|W|E|R|T|SPACE|MBUTTON|LBUTTON|1|2|3|4|5|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12|INSERT|END|ESC|ESCAPE|ENTER)$")
+			continue
+		if (activeDynSkillKeys.Has(upperDyn))
+			continue
+		try {
+			Hotkey("~*" . dynKey, HK_DynamicComboSkill_Label, "On")
+			activeDynSkillKeys[upperDyn] := dynKey
 		}
-		HotIf()
+	}
+	HotIf()
 	return
 
 }
 儲存並讀取技能連段數據(*) {
 	global
-		sec := GetProfileIniSection("連段設置")
-		IniWrite(技1, "sidtooldata.ini", sec, "技1")
-		IniWrite(技2, "sidtooldata.ini", sec, "技2")
-		IniWrite(技3, "sidtooldata.ini", sec, "技3")
-		IniWrite(技1延遲, "sidtooldata.ini", sec, "技1延遲")
-		IniWrite(技2延遲, "sidtooldata.ini", sec, "技2延遲")
-		IniWrite(技能連段功能, "sidtooldata.ini", sec, "技能連段功能")
-		讀取技能連段數據()
-		註冊動態連段熱鍵()
+	sec := GetProfileIniSection("連段設置")
+	IniWrite(技1, "sidtooldata.ini", sec, "技1")
+	IniWrite(技2, "sidtooldata.ini", sec, "技2")
+	IniWrite(技3, "sidtooldata.ini", sec, "技3")
+	IniWrite(技1延遲, "sidtooldata.ini", sec, "技1延遲")
+	IniWrite(技2延遲, "sidtooldata.ini", sec, "技2延遲")
+	IniWrite(技能連段功能, "sidtooldata.ini", sec, "技能連段功能")
+	讀取技能連段數據()
+	註冊動態連段熱鍵()
 	Return
 
 }
 讀取技能連段數據(*) {
 	global
-		sec := GetProfileIniSection("連段設置")
-		技1 := IniRead("sidtooldata.ini", sec, "技1", "")
-		技2 := IniRead("sidtooldata.ini", sec, "技2", "")
-		技3 := IniRead("sidtooldata.ini", sec, "技3", "")
-		技1延遲 := IniRead("sidtooldata.ini", sec, "技1延遲", "")
-		技2延遲 := IniRead("sidtooldata.ini", sec, "技2延遲", "")
-		技能連段功能 := IniRead("sidtooldata.ini", sec, "技能連段功能", "")
+	sec := GetProfileIniSection("連段設置")
+	技1 := IniRead("sidtooldata.ini", sec, "技1", "")
+	技2 := IniRead("sidtooldata.ini", sec, "技2", "")
+	技3 := IniRead("sidtooldata.ini", sec, "技3", "")
+	技1延遲 := IniRead("sidtooldata.ini", sec, "技1延遲", "")
+	技2延遲 := IniRead("sidtooldata.ini", sec, "技2延遲", "")
+	技能連段功能 := IniRead("sidtooldata.ini", sec, "技能連段功能", "")
 	Return
 
 }
 儲存並讀取地雷設置(*) {
 	global
-		sec := GetProfileIniSection("地雷設置")
-		IniWrite(地雷模式, "sidtooldata.ini", sec, "地雷模式")
-		IniWrite(地雷杖模式, "sidtooldata.ini", sec, "地雷杖模式")
-		IniWrite(地雷按鍵, "sidtooldata.ini", sec, "地雷按鍵")
-		IniWrite(引爆延遲1, "sidtooldata.ini", sec, "引爆延遲1")
-		IniWrite(煙霧地雷, "sidtooldata.ini", sec, "煙霧地雷")
-		IniWrite(引爆延遲2, "sidtooldata.ini", sec, "引爆延遲2")
-		IniWrite(地雷引爆鍵, "sidtooldata.ini", sec, "地雷引爆鍵")
-		讀取地雷設置()
-		if (地雷模式 != "開啟" || 地雷杖模式 != "開啟")
-			ReleaseHeldDetonateKey()
-		註冊動態連段熱鍵()
+	sec := GetProfileIniSection("地雷設置")
+	IniWrite(地雷模式, "sidtooldata.ini", sec, "地雷模式")
+	IniWrite(地雷杖模式, "sidtooldata.ini", sec, "地雷杖模式")
+	IniWrite(地雷按鍵, "sidtooldata.ini", sec, "地雷按鍵")
+	IniWrite(引爆延遲1, "sidtooldata.ini", sec, "引爆延遲1")
+	IniWrite(煙霧地雷, "sidtooldata.ini", sec, "煙霧地雷")
+	IniWrite(引爆延遲2, "sidtooldata.ini", sec, "引爆延遲2")
+	IniWrite(地雷引爆鍵, "sidtooldata.ini", sec, "地雷引爆鍵")
+	讀取地雷設置()
+	if (地雷模式 != "開啟" || 地雷杖模式 != "開啟")
+		ReleaseHeldDetonateKey()
+	註冊動態連段熱鍵()
 	Return
 
 }
 讀取地雷設置(*) {
 	global
-		sec := GetProfileIniSection("地雷設置")
-		地雷模式 := IniRead("sidtooldata.ini", sec, "地雷模式", "")
-		地雷杖模式 := IniRead("sidtooldata.ini", sec, "地雷杖模式", "")
-		地雷按鍵 := IniRead("sidtooldata.ini", sec, "地雷按鍵", "")
-		引爆延遲1 := IniRead("sidtooldata.ini", sec, "引爆延遲1", "")
-		煙霧地雷 := IniRead("sidtooldata.ini", sec, "煙霧地雷", "")
-		引爆延遲2 := IniRead("sidtooldata.ini", sec, "引爆延遲2", "")
-		地雷引爆鍵 := IniRead("sidtooldata.ini", sec, "地雷引爆鍵", "D")
+	sec := GetProfileIniSection("地雷設置")
+	地雷模式 := IniRead("sidtooldata.ini", sec, "地雷模式", "")
+	地雷杖模式 := IniRead("sidtooldata.ini", sec, "地雷杖模式", "")
+	地雷按鍵 := IniRead("sidtooldata.ini", sec, "地雷按鍵", "")
+	引爆延遲1 := IniRead("sidtooldata.ini", sec, "引爆延遲1", "")
+	煙霧地雷 := IniRead("sidtooldata.ini", sec, "煙霧地雷", "")
+	引爆延遲2 := IniRead("sidtooldata.ini", sec, "引爆延遲2", "")
+	地雷引爆鍵 := IniRead("sidtooldata.ini", sec, "地雷引爆鍵", "D")
 	Return
 
 	;[查價工具視窗指令]------------------------------------------------------------------------------------------------------
@@ -1421,7 +1416,7 @@ HK_DynamicComboSkill_Label(*) {
 }
 引導查價安裝網址(*) {
 	global
-		Run("https://forum.gamer.com.tw/C.php?bsn=18966&snA=123938")
+	Run("https://forum.gamer.com.tw/C.php?bsn=18966&snA=123938")
 	return
 
 	;[Space空白一鍵喝水區(熱鍵)]------------------------------------------------------------------------------------------
@@ -1429,93 +1424,93 @@ HK_DynamicComboSkill_Label(*) {
 }
 HK_Space_Label(*) {
 	global
-		if Toolbutton = 0
+	if Toolbutton = 0
+	{
+		if (IsSkillTriggerConfigured("Space"))
 		{
-			if (IsSkillTriggerConfigured("Space"))
-			{
-				dialogState := IsPoEDialogActive(20)
-				if (dialogState = 0)
-					HandleSkillKey("Space")
-			}
-			if (啟用一鍵喝水 != 1 && 啟用一鍵喝水 != "1")
-				return
 			dialogState := IsPoEDialogActive(20)
-			if (dialogState > 0)
+			if (dialogState = 0)
+				HandleSkillKey("Space")
+		}
+		if (啟用一鍵喝水 != 1 && 啟用一鍵喝水 != "1")
+			return
+		dialogState := IsPoEDialogActive(20)
+		if (dialogState > 0)
+		{
+			ShowTip("偵測到對話框(" . dialogState . ")，略過本次 Space 喝水（未鎖定文字模式）")
+			return
+		}
+		ShowTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
+		if (一鍵喝水時觸發的藥劑 = "error" || 一鍵喝水時觸發的藥劑 = "")
+		{
+			ShowTip("⚠️ 尚未設定一鍵喝水所需藥劑，正在開啟「藥劑觸發設置」...", 4000)
+			OpenUISection("flask")
+			return
+		}
+		else if (藥劑觸發模式 = "無")
+		{
+			SetKeyDelay(0, 20)
+			Send(一鍵喝水時觸發的藥劑)
+		}
+		if (藥劑觸發模式 = "讀秒循環喝水")
+		{
+			SetKeyDelay(0, 20)
+			if !IsObject(timedFlaskActiveFlags)
+				timedFlaskActiveFlags := [0, 0, 0, 0, 0]
+			Loop 5
 			{
-				ShowTip("偵測到對話框(" . dialogState . ")，略過本次 Space 喝水（未鎖定文字模式）")
-				return
-			}
-			ShowTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
-			if (一鍵喝水時觸發的藥劑 = "error" || 一鍵喝水時觸發的藥劑 = "")
-			{
-				ShowTip("⚠️ 尚未設定一鍵喝水所需藥劑，正在開啟「藥劑觸發設置」...", 4000)
-				OpenUISection("flask")
-				return
-			}
-			else if (藥劑觸發模式 = "無")
-			{
-				SetKeyDelay(0, 20)
-				Send(一鍵喝水時觸發的藥劑)
-			}
-			if (藥劑觸發模式 = "讀秒循環喝水")
-			{
-				SetKeyDelay(0, 20)
-				if !IsObject(timedFlaskActiveFlags)
-					timedFlaskActiveFlags := [0, 0, 0, 0, 0]
-				Loop 5
+				idx := A_Index
+				if InStr(一鍵喝水時觸發的藥劑, idx)
 				{
-					idx := A_Index
-					if InStr(一鍵喝水時觸發的藥劑, idx)
+					Send("{" . idx . "}")
+					flaskTimerFn := %("藥劑" . idx)%
+					SetTimer(flaskTimerFn, 0)
+					durVal := GetFlaskDuration(idx)
+					if (Format("{:U}", Trim(durVal)) != "OFF" && durVal > 0)
 					{
-						Send("{" . idx . "}")
-						flaskTimerFn := %("藥劑" . idx)%
-						SetTimer(flaskTimerFn, 0)
-						durVal := GetFlaskDuration(idx)
-						if (Format("{:U}", Trim(durVal)) != "OFF" && durVal > 0)
-						{
-							SetTimer(flaskTimerFn, durVal)
-							timedFlaskActiveFlags[idx] := 1
-						}
+						SetTimer(flaskTimerFn, durVal)
+						timedFlaskActiveFlags[idx] := 1
 					}
 				}
-				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
-				return
 			}
-			if (藥劑觸發模式 = "純藥劑防呆")
-			{
-				if InStr(一鍵喝水時觸發的藥劑, "1")
-					使用藥劑1()
-				if InStr(一鍵喝水時觸發的藥劑, "2")
-					使用藥劑2()
-				if InStr(一鍵喝水時觸發的藥劑, "3")
-					使用藥劑3()
-				if InStr(一鍵喝水時觸發的藥劑, "4")
-					使用藥劑4()
-				if InStr(一鍵喝水時觸發的藥劑, "5")
-					使用藥劑5()
-				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
-			}
-			if (藥劑觸發模式 = "使用技能時喝水")
-			{
-				防呆藥水鎖1 := "無"
-				防呆藥水鎖2 := "無"
-				防呆藥水鎖3 := "無"
-				防呆藥水鎖4 := "無"
-				防呆藥水鎖5 := "無"
-				if InStr(一鍵喝水時觸發的藥劑, "1")
-					使用藥劑1()
-				if InStr(一鍵喝水時觸發的藥劑, "2")
-					使用藥劑2()
-				if InStr(一鍵喝水時觸發的藥劑, "3")
-					使用藥劑3()
-				if InStr(一鍵喝水時觸發的藥劑, "4")
-					使用藥劑4()
-				if InStr(一鍵喝水時觸發的藥劑, "5")
-					使用藥劑5()
-				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
-			}
-
+			TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
+			return
 		}
+		if (藥劑觸發模式 = "純藥劑防呆")
+		{
+			if InStr(一鍵喝水時觸發的藥劑, "1")
+				使用藥劑1()
+			if InStr(一鍵喝水時觸發的藥劑, "2")
+				使用藥劑2()
+			if InStr(一鍵喝水時觸發的藥劑, "3")
+				使用藥劑3()
+			if InStr(一鍵喝水時觸發的藥劑, "4")
+				使用藥劑4()
+			if InStr(一鍵喝水時觸發的藥劑, "5")
+				使用藥劑5()
+			TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
+		}
+		if (藥劑觸發模式 = "使用技能時喝水")
+		{
+			防呆藥水鎖1 := "無"
+			防呆藥水鎖2 := "無"
+			防呆藥水鎖3 := "無"
+			防呆藥水鎖4 := "無"
+			防呆藥水鎖5 := "無"
+			if InStr(一鍵喝水時觸發的藥劑, "1")
+				使用藥劑1()
+			if InStr(一鍵喝水時觸發的藥劑, "2")
+				使用藥劑2()
+			if InStr(一鍵喝水時觸發的藥劑, "3")
+				使用藥劑3()
+			if InStr(一鍵喝水時觸發的藥劑, "4")
+				使用藥劑4()
+			if InStr(一鍵喝水時觸發的藥劑, "5")
+				使用藥劑5()
+			TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
+		}
+
+	}
 	return
 
 	;[Space讀秒循環喝水計時器指令]-------------------------------------------------------------------------------------------------
@@ -1523,195 +1518,194 @@ HK_Space_Label(*) {
 }
 藥劑1(*) {
 	global
-		RunTimedFlaskSlot(1)
+	RunTimedFlaskSlot(1)
 	return
 
 }
 藥劑2(*) {
 	global
-		RunTimedFlaskSlot(2)
+	RunTimedFlaskSlot(2)
 	return
 
 }
 藥劑3(*) {
 	global
-		RunTimedFlaskSlot(3)
+	RunTimedFlaskSlot(3)
 	return
 
 }
 藥劑4(*) {
 	global
-		RunTimedFlaskSlot(4)
+	RunTimedFlaskSlot(4)
 	return
 
 }
 藥劑5(*) {
 	global
-		RunTimedFlaskSlot(5)
+	RunTimedFlaskSlot(5)
 	return
 
 	;[Enter偵測對話框區(熱鍵)]------------------------------------------------------------------------------------------
 
 }
 ~enter:: {
-		if (顏色5_X = "error" or 顏色5_Y = "error" or 顏色6_X = "error" or 顏色6_Y = "error" or 顏色5_X = "" or 顏色5_Y = "" or 顏色6_X = "" or 顏色6_Y = "")
+	if (顏色5_X = "error" or 顏色5_Y = "error" or 顏色6_X = "error" or 顏色6_Y = "error" or 顏色5_X = "" or 顏色5_Y = "" or 顏色6_X = "" or 顏色6_Y = "")
+	{
+		if Enter除錯提醒次數 = 0
 		{
-			if Enter除錯提醒次數 = 0
-			{
-				ShowTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
-				Enter除錯提醒次數:= 1
-			}
-			return
+			ShowTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
+			Enter除錯提醒次數:= 1
 		}
+		return
+	}
 
-		; 短暫延遲等待遊戲 UI 渲染完成 (約 90ms)
-		wasEnterTextMode := (Toolbutton = 1 && lastTextModeSource = "ENTER")
-		Sleep(90)
+	; 短暫延遲等待遊戲 UI 渲染完成 (約 90ms)
+	wasEnterTextMode := (Toolbutton = 1 && lastTextModeSource = "ENTER")
+	Sleep(90)
 
-		if (wasEnterTextMode)
-		{
-			Toolbutton := 0
-			lastTextModeSource := ""
-			ShowTip("對話框已關閉，已切換為遊戲模式")
-			return
-		}
+	if (wasEnterTextMode)
+	{
+		Toolbutton := 0
+		lastTextModeSource := ""
+		ShowTip("對話框已關閉，已切換為遊戲模式")
+		return
+	}
 
-		dialogState := IsPoEDialogActive(20)
-		if (dialogState > 0)
-		{
-			; 首次以 Enter 開啟對話框時進行框內有效採樣點校準快取
-			if (dialogState = 1 && !IsObject(DialogValidOffsets[1]))
-				CalibrateDialogOffsets(1, 顏色5_X, 顏色5_Y, 顏色5_C, 20)
-			else if (dialogState = 2 && !IsObject(DialogValidOffsets[2]))
-				CalibrateDialogOffsets(2, 顏色6_X, 顏色6_Y, 顏色6_C, 20)
+	dialogState := IsPoEDialogActive(20)
+	if (dialogState > 0)
+	{
+		; 首次以 Enter 開啟對話框時進行框內有效採樣點校準快取
+		if (dialogState = 1 && !IsObject(DialogValidOffsets[1]))
+			CalibrateDialogOffsets(1, 顏色5_X, 顏色5_Y, 顏色5_C, 20)
+		else if (dialogState = 2 && !IsObject(DialogValidOffsets[2]))
+			CalibrateDialogOffsets(2, 顏色6_X, 顏色6_Y, 顏色6_C, 20)
 
-			Toolbutton := 1
-			lastTextModeSource := "ENTER"
-			ShowTip("偵測到對話框(" . dialogState . ")，已切換為文字模式")
-			暫停讀秒循環喝水_Label()
-		}
-		else
-		{
-			Toolbutton := 0
-			lastTextModeSource := ""
-			ShowTip("對話框已關閉，已切換為遊戲模式")
-		}
+		Toolbutton := 1
+		lastTextModeSource := "ENTER"
+		ShowTip("偵測到對話框(" . dialogState . ")，已切換為文字模式")
+		暫停讀秒循環喝水_Label()
+	}
+	else
+	{
+		Toolbutton := 0
+		lastTextModeSource := ""
+		ShowTip("對話框已關閉，已切換為遊戲模式")
+	}
 	return
 
 	;[Ctrl + F 強調物品區(熱鍵)]--------------------------------------------------------------------------------------------
 
 }
 ~*<^F:: {
-		if Toolbutton = 0
-		{
-			Toolbutton:= 1
-			lastTextModeSource:= "CTRLF"
-			ShowTip("偵測到使用Ctrl + F ,已切換為文字模式")
-			暫停讀秒循環喝水_Label()
-		}
+	if Toolbutton = 0
+	{
+		Toolbutton:= 1
+		lastTextModeSource:= "CTRLF"
+		ShowTip("偵測到使用Ctrl + F ,已切換為文字模式")
+		暫停讀秒循環喝水_Label()
+	}
 	return
 
 	;[滑鼠區(熱鍵)]---------------------------------------------------------------------------------------------------------
 
 }
 ~*LButton:: {
-		If (開始時間 != "" && !GetKeyState("LButton", "P"))
-			開始時間:= ""
-		If 開始時間
-			return
-		開始時間:= A_TickCount
-		Hotkey("*LButton up", 左鍵彈起標籤, "On")
+	If (開始時間 != "" && !GetKeyState("LButton", "P"))
+		開始時間:= ""
+	If 開始時間
+		return
+	開始時間:= A_TickCount
+	Hotkey("*LButton up", 左鍵彈起標籤, "On")
 	return
 
 }
 左鍵彈起標籤(*) {
 	global
-		Hotkey("*LButton up", 左鍵彈起標籤, "Off")
-		時間長度:= A_TickCount - 開始時間
-		if (時間長度 >= 100)
+	Hotkey("*LButton up", 左鍵彈起標籤, "Off")
+	時間長度:= A_TickCount - 開始時間
+	if (時間長度 >= 100)
+	{
+		if Toolbutton = 1
 		{
-			if Toolbutton = 1
-			{
-				Toolbutton:= 0
-				lastTextModeSource:= ""
-				ShowTip("偵測左鍵有長時間的按壓彈起,因此切換為遊戲模式")
-			}
+			Toolbutton:= 0
+			lastTextModeSource:= ""
+			ShowTip("偵測左鍵有長時間的按壓彈起,因此切換為遊戲模式")
 		}
-		開始時間:= ""
+	}
+	開始時間:= ""
 	return
 
 }
 ~*RButton:: {
-		if (WASD模式 != 1 && WASD模式 != "1" && WASD模式 != "true")
-			return
-		If (右鍵開始時間 != "" && !GetKeyState("RButton", "P"))
-			右鍵開始時間:= ""
-		If 右鍵開始時間
-			return
-		右鍵開始時間:= A_TickCount
-		Hotkey("*RButton up", 右鍵彈起標籤, "On")
+	if (WASD模式 != 1 && WASD模式 != "1" && WASD模式 != "true")
+		return
+	If (右鍵開始時間 != "" && !GetKeyState("RButton", "P"))
+		右鍵開始時間:= ""
+	If 右鍵開始時間
+		return
+	右鍵開始時間:= A_TickCount
+	Hotkey("*RButton up", 右鍵彈起標籤, "On")
 	return
 
 }
 右鍵彈起標籤(*) {
 	global
-		Hotkey("*RButton up", 右鍵彈起標籤, "Off")
-		右鍵時間長度:= A_TickCount - 右鍵開始時間
-		if (右鍵時間長度 >= 80 && Toolbutton = 1)
-		{
-			Toolbutton:= 0
-			lastTextModeSource:= ""
-			ShowTip("偵測右鍵長按（WASD模式），已切換為遊戲模式")
-		}
-		右鍵開始時間:= ""
+	Hotkey("*RButton up", 右鍵彈起標籤, "Off")
+	右鍵時間長度:= A_TickCount - 右鍵開始時間
+	if (右鍵時間長度 >= 80 && Toolbutton = 1)
+	{
+		Toolbutton:= 0
+		lastTextModeSource:= ""
+		ShowTip("偵測右鍵長按（WASD模式），已切換為遊戲模式")
+	}
+	右鍵開始時間:= ""
 	return
 
 }
 ~<!<^LButton:: {
-		if Toolbutton = 0
-		{
-			Toolbutton:= 1
-			lastTextModeSource:= "PASTE"
-			ShowTip("偵測到物品貼上,已切換為文字模式")
-			暫停讀秒循環喝水_Label()
-		}
+	if Toolbutton = 0
+	{
+		Toolbutton:= 1
+		lastTextModeSource:= "PASTE"
+		ShowTip("偵測到物品貼上,已切換為文字模式")
+		暫停讀秒循環喝水_Label()
+	}
 	return
 
 	;[滑鼠連點區(熱鍵)]------------------------------------------------------------------------------------------------------
 
 }
 ~*^LButton:: {
-		if (連點模式 = "[Ctrl + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
-			RunAutoClickLoop()
+	if (連點模式 = "[Ctrl + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
+		RunAutoClickLoop()
 	return
 
 }
 ~*+LButton:: {
-		if (連點模式 = "[Shift + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
-			RunAutoClickLoop()
+	if (連點模式 = "[Shift + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
+		RunAutoClickLoop()
 	return
 
 }
-~*^LButton Up:: {
-}
+~*^LButton Up::
 ~*+LButton Up:: {
-		clickStop := true
+	global clickStop
+	clickStop := true
 	return
-
 }
 ~*MButton:: {
-		if (IsSkillTriggerConfigured("MButton"))
-			HandleSkillKey("MButton")
-		if (連點模式 = "滑鼠滾輪按壓")
+	if (IsSkillTriggerConfigured("MButton"))
+		HandleSkillKey("MButton")
+	if (連點模式 = "滑鼠滾輪按壓")
+	{
+		Loop
 		{
-			Loop
-			{
-				if (!WinActive("ahk_group PoEGames") || !(GetKeyState("MButton") || GetKeyState("MButton", "P")))
-					break
-				Click
-				Sleep(滑鼠連點速度)
-			}
+			if (!WinActive("ahk_group PoEGames") || !(GetKeyState("MButton") || GetKeyState("MButton", "P")))
+				break
+			Click
+			Sleep(滑鼠連點速度)
 		}
+	}
 	return
 
 	;[滑鼠連點設置數據讀取]------------------------------------------------------------------------------------------------------
@@ -1719,19 +1713,19 @@ HK_Space_Label(*) {
 }
 讀取滑鼠連點速度(*) {
 	global
-		sec := GetProfileIniSection("按鍵模式切換")
-		滑鼠連點速度 := IniRead("sidtooldata.ini", sec, "滑鼠連點速度", "")
-		if 滑鼠連點速度 = error
-			滑鼠連點速度 := 25
+	sec := GetProfileIniSection("按鍵模式切換")
+	滑鼠連點速度 := IniRead("sidtooldata.ini", sec, "滑鼠連點速度", "")
+	if 滑鼠連點速度 = error
+		滑鼠連點速度 := 25
 	Return
 
 }
 讀取連點模式(*) {
 	global
-		sec := GetProfileIniSection("按鍵模式切換")
-		連點模式 := IniRead("sidtooldata.ini", sec, "連點模式", "[Ctrl / Shift + 左鍵]")
-		if (連點模式 = "ERROR" || 連點模式 = "")
-			連點模式 := "[Ctrl / Shift + 左鍵]"
+	sec := GetProfileIniSection("按鍵模式切換")
+	連點模式 := IniRead("sidtooldata.ini", sec, "連點模式", "[Ctrl / Shift + 左鍵]")
+	if (連點模式 = "ERROR" || 連點模式 = "")
+		連點模式 := "[Ctrl / Shift + 左鍵]"
 	Return
 
 	;[Ins循環技能區(熱鍵)]------------------------------------------------------------------------------------------
@@ -1739,12 +1733,12 @@ HK_Space_Label(*) {
 }
 HK_Insert_Label(*) {
 	global
-		if (Toolbutton = 1)
-		{
-			ShowTip("您現在是文字模式，已忽略循環技能切換")
-			return
-		}
-		safeZonePausedLoop := false
+	if (Toolbutton = 1)
+	{
+		ShowTip("您現在是文字模式，已忽略循環技能切換")
+		return
+	}
+	safeZonePausedLoop := false
 (StopUser = 0 ? (StopUser:= 1,ShowTip("循環技能已開啟")) : (StopUser:= 0,ShowTip("循環技能已關閉")))
 if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error" or 循環技能時間1 = "error" or 循環技能時間2 = "error" or 循環技能時間3 = "error")
 {
@@ -1781,6 +1775,7 @@ if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error
   return
   }
 return
+}
 
 RunLoopSkillSlot(skillRaw, timeRaw)
 {
@@ -1806,7 +1801,6 @@ ReleaseLoopSkillKey(skillRaw, timeRaw)
 		Send("{" . k . " up}")
 }
 
-}
 循環技能計時1(*) {
 	global
 	RunLoopSkillSlot(循環技能1, 循環技能時間1)
@@ -1834,8 +1828,9 @@ Return
 	ReleaseLoopSkillKey(循環技能2, 循環技能時間2)
 	ReleaseLoopSkillKey(循環技能3, 循環技能時間3)
 Return
+}
 
-	;[Ins循環技能數據儲存與讀取]------------------------------------------------------------------------------------------
+;[Ins循環技能數據儲存與讀取]------------------------------------------------------------------------------------------
 
 儲存循環技能設置(*) {
 	global
@@ -1849,7 +1844,6 @@ IniWrite(循環技能時間3, "sidtooldata.ini", sec, "循環技能時間3")
 Return
 
 }
-}
 讀取循環技能設置(*) {
 	global
 sec := GetProfileIniSection("循環技能")
@@ -1861,7 +1855,7 @@ sec := GetProfileIniSection("循環技能")
 循環技能時間3 := IniRead("sidtooldata.ini", sec, "循環技能時間3", "")
 Return
 
-;[End快速組隊(熱鍵)]------------------------------------------------------------------------------------------------------------
+	;[End快速組隊(熱鍵)]------------------------------------------------------------------------------------------------------------
 
 }
 HK_End_Label(*) {
@@ -1953,7 +1947,7 @@ Return
  快速組隊提醒 := IniRead("sidtooldata.ini", sec, "快速組隊提醒", "")
 Return
 
-;[F1返回角色(熱鍵)]------------------------------------------------------------------------------------------------------------
+	;[F1返回角色(熱鍵)]------------------------------------------------------------------------------------------------------------
 
 }
 HK_F1_Label(*) {
@@ -1995,7 +1989,7 @@ HK_WinF1_ModeLabel(*) {
 	}
 return
 
-;[F1返回角色(指令)]------------------------------------------------------------------------------------------------------
+	;[F1返回角色(指令)]------------------------------------------------------------------------------------------------------
 
 }
 返角(*) {
@@ -2029,7 +2023,7 @@ return
  F1模式 := IniRead("sidtooldata.ini", sec, "F1模式", "")
 Return
 
-;[F2回復模式(熱鍵)]------------------------------------------------------------------------------------------------------
+	;[F2回復模式(熱鍵)]------------------------------------------------------------------------------------------------------
 
 }
 HK_F2_Label(*) {
@@ -2141,7 +2135,7 @@ Return
 自動回復內容 := IniRead("sidtooldata.ini", "設定自動回復內容", "自動回復內容", "")
 Return
 
-;[F3清空背包區(熱鍵)]------------------------------------------------------------------------------------------------------------
+	;[F3清空背包區(熱鍵)]------------------------------------------------------------------------------------------------------------
 
 }
 HK_F3_Label(*) {
@@ -2281,7 +2275,7 @@ RefillPortalScroll()
 	return true
 }
 
-;[F3快速掃描背包區].............................................................................................................................
+	;[F3快速掃描背包區].............................................................................................................................
 
 }
 讀取背包初始顏色(*) {
@@ -2474,7 +2468,7 @@ global 存倉掃描顏色Array:= []
 }
 return
 
-;[F7座標定位區]------------------------------------------------------------------------------------------------------
+	;[F7座標定位區]------------------------------------------------------------------------------------------------------
 
 }
 FormatHotkeyDisplay(hkStr, fallback := "F7") {
@@ -2757,7 +2751,7 @@ if (!RegExMatch(背包左上_X, "^\d+$") || !RegExMatch(背包右下_X, "^\d+$")
 背包每格高:= 背包步長_Y
 return
 
-;[Neutron 介面溝通 bridge 函數]--------------------------------------------------------------------------------------
+	;[Neutron 介面溝通 bridge 函數]--------------------------------------------------------------------------------------
 
 }
 NeutronRunLabel(neutron, labelName) {
@@ -4559,7 +4553,7 @@ PreviewOverlayTimeout(*) {
 	HidePointPreviewMarkers(true)
 return
 
-;[探險討價還價(圖貞 Haggle) 快捷鍵]--------------------------------------------------------------------------------------
+	;[探險討價還價(圖貞 Haggle) 快捷鍵]--------------------------------------------------------------------------------------
 
 }
 $1:: {
@@ -4639,7 +4633,7 @@ else
 }
 return
 
-;[一鍵快速交換寶石(Gem Swap) 快捷鍵]----------------------------------------------------------------------------------
+	;[一鍵快速交換寶石(Gem Swap) 快捷鍵]----------------------------------------------------------------------------------
 
 }
 $4:: {
@@ -4715,7 +4709,7 @@ BlockInput("MouseMoveOff")
 ShowTip("寶石交換完成！ ")
 return
 
-;[自動洗詞系統 (PoE 1 通貨頁 / 批次洗背包地圖)]------------------------------------------------------------------------
+	;[自動洗詞系統 (PoE 1 通貨頁 / 批次洗背包地圖)]------------------------------------------------------------------------
 
 }
 EscapeJsonStr(s) {
@@ -5672,6 +5666,7 @@ HK_Inspect_Label(*) {
 	CoordMode("ToolTip", "Relative")
 	SetTimer(RemoveToolTip, -6000)
 return
+}
 
 SumDamageRangesAvg(textVal)
 {
@@ -5801,7 +5796,6 @@ AnalyzeItemQuickSummary(itemText)
 
 ;[PoE 2 專屬工作台 & 換界石/底材做裝流水線]------------------------------------------------------------------------
 
-}
 讀取PoE2設置(*) {
 	global
 	PoE2模式 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2模式", "換界石加工")
