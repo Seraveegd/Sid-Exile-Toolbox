@@ -1,57 +1,107 @@
-﻿#NoEnv
-#SingleInstance force
-#InstallKeybdHook
-#InstallMouseHook
-#MaxHotkeysPerInterval 400
-SetBatchLines -1
-ListLines, Off
-Process, Priority,, High
-SetKeyDelay, 0
-SetMouseDelay, -1
-SetDefaultMouseSpeed, 0
-SetWinDelay, 0
-SetControlDelay, 0
-CoordMode, Mouse, Screen
-CoordMode, Pixel, Screen
-SetTitleMatchMode, 3
-SetWorkingDir, %A_ScriptDir%
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+InstallKeybdHook()
+InstallMouseHook()
+; #MaxHotkeysPerInterval 400 (v2 uses A_MaxHotkeysPerInterval)
+; SetBatchLines -1 (removed in v2)
+; ListLines, Off (removed in v2)
+ProcessSetPriority("High")
+SetKeyDelay(0)
+SetMouseDelay(-1)
+SetDefaultMouseSpeed(0)
+SetWinDelay(0)
+SetControlDelay(0)
+CoordMode("Mouse", "Screen")
+CoordMode("Pixel", "Screen")
+SetTitleMatchMode(3)
+SetWorkingDir(A_ScriptDir)
 
 if A_IsCompiled
 {
-	FileCreateDir, %A_ScriptDir%\ui
-	FileInstall, ui\ui.html, ui\ui.html, 1
-	FileInstall, ui\ui.css, ui\ui.css, 1
-	FileInstall, ui\ui.js, ui\ui.js, 1
-	FileInstall, ui\bootstrap.min.css, ui\bootstrap.min.css, 1
-	FileInstall, ui\bootstrap.min.js, ui\bootstrap.min.js, 1
+	DirCreate(A_ScriptDir . "\ui")
+	FileInstall("ui\ui.html", "ui\ui.html", 1)
+	FileInstall("ui\ui.css", "ui\ui.css", 1)
+	FileInstall("ui\ui.js", "ui\ui.js", 1)
+	FileInstall("ui\bootstrap.min.css", "ui\bootstrap.min.css", 1)
+	FileInstall("ui\bootstrap.min.js", "ui\bootstrap.min.js", 1)
+	if !DirExist(A_ScriptDir . "\Lib\64bit")
+		DirCreate(A_ScriptDir . "\Lib\64bit")
+	FileInstall("Lib\64bit\WebView2Loader.dll", "Lib\64bit\WebView2Loader.dll", 1)
 }
 
-#Include Neutron.ahk
+#Include Lib\WebViewToo.ahk
 
-global neutron:= new NeutronWindow()
+class AhkDispatch {
+	__Call(Name, Params) {
+		global neutron
+		fn := %Name%
+		if (fn.MaxParams = 0 && !fn.IsVariadic)
+			return fn()
+		return fn(neutron, Params*)
+	}
+}
 
-; 為解決編譯後若檔案路徑包含中文導致 res:// 協定無法載入網頁的問題，
+class NeutronBridge {
+	Minimize() {
+		global neutron
+		neutron.Minimize()
+	}
+	Maximize() {
+		global neutron
+		if DllCall("IsZoomed", "Ptr", neutron.Hwnd)
+			neutron.Restore()
+		else
+			neutron.Maximize()
+	}
+	Close() {
+		global neutron
+		neutron.Hide()
+	}
+	DragTitleBar() {
+		global neutron
+		PostMessage(0xA1, 2, 0, , "ahk_id " . neutron.Hwnd)
+	}
+}
+
+global neutron := WebViewGui("+Resize -Caption -DPIScale", "Sid 流亡工具箱 - 菜單設置")
+neutron.OnEvent("Close", (*) => (neutron.Hide(), 1))
+neutron.Control.wv.AddHostObjectToScript("ahk", AhkDispatch())
+neutron.Control.wv.AddHostObjectToScript("neutron", NeutronBridge())
+
 ; 改為直接載入由 FileInstall 解壓縮至本地目錄的 ui\ui.html
 NeutronLoadLocal(neutron, "ui\ui.html")
 
-NeutronLoadLocal(neutronInstance, fileName) {
-	url:= A_ScriptDir "/" fileName
-	neutronInstance.wb.Navigate(url)
-	while neutronInstance.wb.readyState < 3
-		Sleep, 50
-	neutronInstance.wnd.neutron:= neutronInstance
-	neutronInstance.wnd.ahk:= new neutronInstance.Dispatch(neutronInstance)
-	while neutronInstance.wb.readyState < 4
-		Sleep, 50
+NeutronLoadLocal(wvInstance, fileName) {
+	url := "file:///" . StrReplace(A_ScriptDir, "\", "/") . "/" . StrReplace(fileName, "\", "/")
+	wvInstance.Navigate(url)
+}
+
+WebCallJS(funcName, args*) {
+	global neutron
+	jsArgs := ""
+	for idx, arg in args {
+		if (idx > 1)
+			jsArgs .= ", "
+		if (arg is Number)
+			jsArgs .= arg
+		else {
+			esc := StrReplace(String(arg), "\", "\\")
+			esc := StrReplace(esc, '"', '\"')
+			esc := StrReplace(esc, "`n", "\n")
+			esc := StrReplace(esc, "`r", "\r")
+			jsArgs .= '"' . esc . '"'
+		}
+	}
+	try neutron.ExecuteScriptAsync(funcName . "(" . jsArgs . ")")
 }
 
 ; === 腳本最上方（自動執行段） ===
-GroupAdd, PoEGames, Path of Exile
-GroupAdd, PoEGames, Path of Exile 2
-GroupAdd, PoEGames, ahk_class POEWindowClass
-GroupAdd, PoE2Win, Path of Exile 2
-GroupAdd, DualWins, ahk_group PoEGames
-GroupAdd, DualWins, % "ahk_id " . neutron.hWnd
+GroupAdd("PoEGames", "Path of Exile")
+GroupAdd("PoEGames", "Path of Exile 2")
+GroupAdd("PoEGames", "ahk_class POEWindowClass")
+GroupAdd("PoE2Win", "Path of Exile 2")
+GroupAdd("DualWins", "ahk_group PoEGames")
+GroupAdd("DualWins", "ahk_id " . neutron.hWnd)
 
 activeGameProfile := "PoE1"
 WASD模式 := 0
@@ -60,23 +110,23 @@ WASD模式 := 0
 狀態HUD顯示模式 := "icon_text"
 介面縮放比例 := "auto"
 
-gosub, LoadActiveProfileSettings
-gosub,讀取討價還價定位
-gosub,讀取洗詞設置
-gosub,讀取PoE2設置
-gosub,讀取介面設定
-gosub,讀取自動回復內容
-gosub,讀取自訂快捷鍵
-gosub,註冊動態熱鍵
-gosub,註冊動態連段熱鍵
+LoadActiveProfileSettings()
+讀取討價還價定位()
+讀取洗詞設置()
+讀取PoE2設置()
+讀取介面設定()
+讀取自動回復內容()
+讀取自訂快捷鍵()
+註冊動態熱鍵()
+註冊動態連段熱鍵()
 ApplyNeutronZoom(GetEffectiveUiScalePct())
 InitStatusHud()
-SetTimer, UpdateStatusHudTimer, 200
-SetTimer, CheckGameProfileTimer, 500
-SetTimer, MonitorClientLogTimer, 1000
+SetTimer(UpdateStatusHudTimer, 200)
+SetTimer(CheckGameProfileTimer, 500)
+SetTimer(MonitorClientLogTimer, 1000)
 if (!A_IsAdmin)
-	SetTimer, CheckPoEElevationTimer, 2000
-OnExit("OnToolboxExit")
+	SetTimer(CheckPoEElevationTimer, 2000)
+OnExit(OnToolboxExit)
 
 ;[寫入預設值]------------------------------------------------------------------------------------------------------
 
@@ -90,10 +140,10 @@ StatusHudTextHwnd := 0
 lastPoe1CraftSummary := ""
 lastPoe2CraftSummary := ""
 
-聲明顯示 = 0
-clickStop = false
-Toolbutton = 0
-lastTextModeSource =
+聲明顯示 := 0
+clickStop := false
+Toolbutton := 0
+lastTextModeSource := ""
 lastUISection := "intro"
 batchCaptureQueue := []
 batchCaptureTotal := 0
@@ -105,7 +155,7 @@ comboPendingK3 := ""
 comboPendingD2 := 100
 comboExpectedEndTick := 0
 comboPauseTipTick := 0
-activeDynSkillKeys := {}
+activeDynSkillKeys := Map()
 mineSeqId := 0
 minePendingSeq := 0
 minePendingDetKey := "D"
@@ -119,16 +169,16 @@ clientLogState := {PoE1: {path: "", pos: -1}, PoE2: {path: "", pos: -1}}
 safeZonePausedLoop := false
 safeZonePausedFlask := false
 safeZoneCurrentZone := ""
-Autodrinkbutton = 0
-偵測場景顏色 = 變化中
-Enter除錯提醒次數 = 0
-openI = 0
-StopUser = 0
-防呆藥水鎖1 = 無
-防呆藥水鎖2 = 無
-防呆藥水鎖3 = 無
-防呆藥水鎖4 = 無
-防呆藥水鎖5 = 無
+Autodrinkbutton := 0
+偵測場景顏色 := "變化中"
+Enter除錯提醒次數 := 0
+openI := 0
+StopUser := 0
+防呆藥水鎖1 := "無"
+防呆藥水鎖2 := "無"
+防呆藥水鎖3 := "無"
+防呆藥水鎖4 := "無"
+防呆藥水鎖5 := "無"
 ;=探險討價還價參數=
 vMouseMoveDelaySpeedMin:= 35
 vMouseMoveDelaySpeedMax:= 45
@@ -143,21 +193,21 @@ vLastMax:= 8
 vGemDelay:= 60
 寶石副手切換:= 0
 
-Menu, Tray, NoStandard
-Menu, Tray, Tip, Sid 流亡超級工具箱
-Menu, Tray, Add, 開啟設定面板, 呼叫菜單
-Menu, Tray, Add
-Menu, Tray, Add, PoE 1 設定, Tray_ProfilePoE1
-Menu, Tray, Add, PoE 2 設定, Tray_ProfilePoE2
-Menu, Tray, Add, 暫停 / 恢復熱鍵 (F9), Tray_TogglePause
-Menu, Tray, Add
-Menu, Tray, Add, 重新載入 (F11), Tray_Reload
-Menu, Tray, Add, 結束工具 (F12), Tray_Exit
-Menu, Tray, Default, 開啟設定面板
-Menu, Tray, Click, 1
+A_TrayMenu.Delete()
+A_IconTip := "Sid 流亡超級工具箱"
+A_TrayMenu.Add("開啟設定面板", 呼叫菜單)
+A_TrayMenu.Add()
+A_TrayMenu.Add("PoE 1 設定", Tray_ProfilePoE1)
+A_TrayMenu.Add("PoE 2 設定", Tray_ProfilePoE2)
+A_TrayMenu.Add("暫停 / 恢復熱鍵 (F9)", Tray_TogglePause)
+A_TrayMenu.Add()
+A_TrayMenu.Add("重新載入 (F11)", Tray_Reload)
+A_TrayMenu.Add("結束工具 (F12)", Tray_Exit)
+A_TrayMenu.Default := "開啟設定面板"
+A_TrayMenu.ClickCount := 1
 UpdateTrayProfileMenu()
 
-gosub,起始盒子
+起始盒子()
 return
 
 GetProfileIniSection(baseSection) {
@@ -165,104 +215,110 @@ GetProfileIniSection(baseSection) {
 	return (activeGameProfile = "PoE2") ? ("PoE2_" . baseSection) : baseSection
 }
 
-LoadActiveProfileSettings:
-	gosub,讀取F7背包定位內容
-	gosub,背包運算作業
-	gosub,讀取F1按鍵模式
-	gosub,讀取F3按鍵模式
-	gosub,讀取清包保留格
-	gosub,讀取補充傳送卷軸設置
-	gosub,讀取背包初始顏色
-	gosub,讀取回復模式
-	gosub,讀取快速組隊提醒功能_Label
-	gosub,讀取連點模式
-	gosub,讀取滑鼠連點速度
-	gosub,座標顏色讀取
-	gosub,讀取地雷設置
-	gosub,讀取技能連段數據
-	gosub,讀取循環技能設置
-	gosub,讀取藥劑觸發紀錄
-	gosub,讀取交換寶石定位
-	gosub,讀取專用設定
-	gosub,ApplyProfileDefaults
+LoadActiveProfileSettings(*) {
+	global
+	讀取F7背包定位內容()
+	背包運算作業()
+	讀取F1按鍵模式()
+	讀取F3按鍵模式()
+	讀取清包保留格()
+	讀取補充傳送卷軸設置()
+	讀取背包初始顏色()
+	讀取回復模式()
+	讀取快速組隊提醒功能_Label()
+	讀取連點模式()
+	讀取滑鼠連點速度()
+	座標顏色讀取()
+	讀取地雷設置()
+	讀取技能連段數據()
+	讀取循環技能設置()
+	讀取藥劑觸發紀錄()
+	讀取交換寶石定位()
+	讀取專用設定()
+	ApplyProfileDefaults()
 return
 
-ApplyProfileDefaults:
+}
+ApplyProfileDefaults(*) {
+	global
 	if (連點模式 = "ERROR" || 連點模式 = "")
 		連點模式 := "[Ctrl / Shift + 左鍵]"
 	if (清包模式 = "ERROR" || 清包模式 = "")
 		清包模式 := "自動式"
 	if (快速組隊提醒 = "ERROR" || 快速組隊提醒 = "")
-		快速組隊提醒 = 開啟
+		快速組隊提醒 := "開啟"
 	if (快速交易提醒 = "ERROR" || 快速交易提醒 = "")
-		快速交易提醒 = 開啟
+		快速交易提醒 := "開啟"
 	if (F1模式 = "ERROR" || F1模式 = "")
-		F1模式 = 原始鍵盤模式
+		F1模式 := "原始鍵盤模式"
 	if (回復模式 = "ERROR" || 回復模式 = "")
-		回復模式 = 暫離
+		回復模式 := "暫離"
 	if (命運卡兌換模式 = "ERROR" || 命運卡兌換模式 = "")
-		命運卡兌換模式 = 單次兌換模式
+		命運卡兌換模式 := "單次兌換模式"
 	if (循環技能1 = "ERROR" || 循環技能1 = "")
-		循環技能1 = T
+		循環技能1 := "T"
 	if (循環技能2 = "ERROR" || 循環技能2 = "")
-		循環技能2 = T
+		循環技能2 := "T"
 	if (循環技能3 = "ERROR" || 循環技能3 = "")
-		循環技能3 = T
+		循環技能3 := "T"
 	if (循環技能時間1 = "ERROR" || 循環技能時間1 = "")
-		循環技能時間1 = Off
+		循環技能時間1 := "Off"
 	if (循環技能時間2 = "ERROR" || 循環技能時間2 = "")
-		循環技能時間2 = Off
+		循環技能時間2 := "Off"
 	if (循環技能時間3 = "ERROR" || 循環技能時間3 = "")
-		循環技能時間3 = Off
+		循環技能時間3 := "Off"
 	if (藥劑觸發模式 = "ERROR" || 藥劑觸發模式 = "")
-		藥劑觸發模式 = 無
+		藥劑觸發模式 := "無"
 	if (使用技能時觸發的藥劑 = "ERROR" || 使用技能時觸發的藥劑 = "")
-		使用技能時觸發的藥劑 = 12345
+		使用技能時觸發的藥劑 := 12345
 	if (一鍵喝水時觸發的藥劑 = "ERROR" || 一鍵喝水時觸發的藥劑 = "")
 		一鍵喝水時觸發的藥劑 := (activeGameProfile = "PoE2") ? "12" : "12345"
 	if (啟用一鍵喝水 != 0 && 啟用一鍵喝水 != 1)
 		啟用一鍵喝水 := (activeGameProfile = "PoE2") ? 0 : 1
 	if (主要技能 = "ERROR" || 主要技能 = "")
-		主要技能 = Q
-	Loop,5
+		主要技能 := "Q"
+	Loop 5
 	{
 		if (藥劑持續時間%A_Index% = "ERROR" || 藥劑持續時間%A_Index% = "")
-			藥劑持續時間%A_Index% = Off
+			藥劑持續時間%A_Index% := "Off"
 	}
 	if (技1 = "ERROR" || 技1 = "")
-		技1 = Q
+		技1 := "Q"
 	if (技2 = "ERROR" || 技2 = "")
-		技2 = Off
+		技2 := "Off"
 	if (技3 = "ERROR" || 技3 = "")
-		技3 = Off
+		技3 := "Off"
 	if (技1延遲 = "ERROR" || 技1延遲 = "")
-		技1延遲 = 100
+		技1延遲 := 100
 	if (技2延遲 = "ERROR" || 技2延遲 = "")
-		技2延遲 = 100
+		技2延遲 := 100
 	if (技能連段功能 = "ERROR" || 技能連段功能 = "")
-		技能連段功能 = 關閉
+		技能連段功能 := "關閉"
 	if (地雷模式 = "ERROR" || 地雷模式 = "")
-		地雷模式 = 關閉
+		地雷模式 := "關閉"
 	if (地雷杖模式 = "ERROR" || 地雷杖模式 = "")
-		地雷杖模式 = 關閉
+		地雷杖模式 := "關閉"
 	if (地雷按鍵 = "ERROR" || 地雷按鍵 = "")
-		地雷按鍵 = Q
+		地雷按鍵 := "Q"
 	if (煙霧地雷 = "ERROR" || 煙霧地雷 = "")
-		煙霧地雷 = W
+		煙霧地雷 := "W"
 	if (引爆延遲1 = "ERROR" || 引爆延遲1 = "")
-		引爆延遲1 = 300
+		引爆延遲1 := 300
 	if (引爆延遲2 = "ERROR" || 引爆延遲2 = "")
-		引爆延遲2 = 300
+		引爆延遲2 := 300
 	if (地雷引爆鍵 = "" || 地雷引爆鍵 = "ERROR")
-		地雷引爆鍵 = D
+		地雷引爆鍵 := "D"
 return
 
-讀取專用設定:
+}
+讀取專用設定(*) {
+	global
 	sec := GetProfileIniSection("專用設定")
 	defWasd := (activeGameProfile = "PoE2") ? 1 : 0
-	IniRead, WASD模式, sidtooldata.ini, %sec%, WASD模式, %defWasd%
+	WASD模式 := IniRead("sidtooldata.ini", sec, "WASD模式", defWasd)
 return
 
+}
 SwitchActiveGameProfile(targetProfile, showTip := true) {
 	global activeGameProfile, StopUser, isComboRunning, DialogValidOffsets, neutron
 	global safeZonePausedLoop, safeZonePausedFlask
@@ -272,32 +328,32 @@ SwitchActiveGameProfile(targetProfile, showTip := true) {
 		return
 	ReleaseHeldDetonateKey()
 	isComboRunning := false
-	SetTimer, ComboStep2_Label, Off
-	SetTimer, ComboStep3_Label, Off
-	SetTimer, MineDetonate_Label, Off
-	SetTimer, SmokeDetonate_Label, Off
+	SetTimer(ComboStep2_Label, 0)
+	SetTimer(ComboStep3_Label, 0)
+	SetTimer(MineDetonate_Label, 0)
+	SetTimer(SmokeDetonate_Label, 0)
 	if (StopUser = 1)
 	{
 		StopUser := 0
-		gosub, 關閉循環技能_Label
+		關閉循環技能_Label()
 	}
-	gosub, 暫停讀秒循環喝水_Label
+	暫停讀秒循環喝水_Label()
 	safeZonePausedLoop := false
 	safeZonePausedFlask := false
 	DialogValidOffsets := {1: "", 2: ""}
 
 	activeGameProfile := targetProfile
 	lastUISection := SanitizeSectionForProfile(lastUISection, activeGameProfile)
-	gosub, LoadActiveProfileSettings
-	gosub, 註冊動態連段熱鍵
+	LoadActiveProfileSettings()
+	註冊動態連段熱鍵()
 	UpdateTrayProfileMenu()
 	UpdateStatusHud()
 	try {
-		neutron.wnd.syncDataFromAHK()
-		neutron.wnd.showSection(lastUISection)
+		WebCallJS("syncDataFromAHK")
+		WebCallJS("showSection", lastUISection)
 	}
 	if (showTip)
-		ToolTip("🔄 已切換至 【" . ((targetProfile = "PoE2") ? "PoE 2" : "PoE 1") . "】 專屬設定")
+		ShowTip("🔄 已切換至 【" . ((targetProfile = "PoE2") ? "PoE 2" : "PoE 1") . "】 專屬設定")
 }
 
 SanitizeSectionForProfile(sec, prof) {
@@ -312,85 +368,99 @@ SanitizeSectionForProfile(sec, prof) {
 	return sec
 }
 
-CheckGameProfileTimer:
+CheckGameProfileTimer(*) {
+	global
 	if (WinActive("Path of Exile 2"))
 		SwitchActiveGameProfile("PoE2", true)
 	else if (IsPoE1Active())
 		SwitchActiveGameProfile("PoE1", true)
 return
 
+}
 UpdateTrayProfileMenu() {
 	global activeGameProfile
 	try {
 		if (activeGameProfile = "PoE2")
 		{
-			Menu, Tray, Uncheck, PoE 1 設定
-			Menu, Tray, Check, PoE 2 設定
+			A_TrayMenu.Uncheck("PoE 1 設定")
+			A_TrayMenu.Check("PoE 2 設定")
 		}
 		else
 		{
-			Menu, Tray, Check, PoE 1 設定
-			Menu, Tray, Uncheck, PoE 2 設定
+			A_TrayMenu.Check("PoE 1 設定")
+			A_TrayMenu.Uncheck("PoE 2 設定")
 		}
 	}
 }
 
-Tray_ProfilePoE1:
+Tray_ProfilePoE1(*) {
+	global
 	SwitchActiveGameProfile("PoE1", true)
 return
 
-Tray_ProfilePoE2:
+}
+Tray_ProfilePoE2(*) {
+	global
 	SwitchActiveGameProfile("PoE2", true)
 return
 
+}
 HandleSuspendStateChanged() {
 	if (A_IsSuspended)
 	{
 		ReleaseHeldDetonateKey()
 		try {
-			Menu, Tray, Check, 暫停 / 恢復熱鍵 (F9)
+			A_TrayMenu.Check("暫停 / 恢復熱鍵 (F9)")
 		}
-		ToolTip("⏸ 工具已暫停（再按 F9 或由系統匣恢復）", 4500)
+		ShowTip("⏸ 工具已暫停（再按 F9 或由系統匣恢復）", 4500)
 	}
 	else
 	{
 		try {
-			Menu, Tray, Uncheck, 暫停 / 恢復熱鍵 (F9)
+			A_TrayMenu.Uncheck("暫停 / 恢復熱鍵 (F9)")
 		}
-		ToolTip("▶️ 已恢復工具熱鍵運作")
+		ShowTip("▶️ 已恢復工具熱鍵運作")
 	}
 	UpdateStatusHud()
 }
 
-Tray_TogglePause:
-	Suspend, Toggle
+Tray_TogglePause(*) {
+	global
+	Suspend(-1)
 	HandleSuspendStateChanged()
 return
 
-Tray_Reload:
-	Reload
+}
+Tray_Reload(*) {
+	global
+	Reload()
 return
 
-Tray_Exit:
-ExitApp
+}
+Tray_Exit(*) {
+	global
+ExitApp()
 return
 
 ;[菜單設置區]------------------------------------------------------------------------------------------------------
 
-呼叫菜單:
+}
+呼叫菜單(*) {
+	global
 	OpenUISection(lastUISection != "" ? lastUISection : "intro")
 return
 
-GetEffectiveUiScalePct(ByRef autoPct := 100, ByRef resText := "", ByRef workW := 1920, ByRef workH := 1040) {
+}
+GetEffectiveUiScalePct(&autoPct?, &resText?, &workW?, &workH?) {
 	global 介面縮放比例, neutron
 	monLeft := 0, monTop := 0, monRight := A_ScreenWidth, monBottom := A_ScreenHeight
 	workLeft := 0, workTop := 0, workRight := A_ScreenWidth, workBottom := A_ScreenHeight
-	SysGet, monCnt, MonitorCount
+	monCnt := SysGet(MonitorCount)
 	refX := 0, refY := 0
 	hasRef := false
 	if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
 	{
-		WinGetPos, wx, wy, ww, wh, % "ahk_id " . neutron.hWnd
+		WinGetPos(&wx, &wy, &ww, &wh, "ahk_id " . neutron.hWnd)
 		if (ww > 0 && wh > 0)
 		{
 			refX := wx + (ww // 2)
@@ -400,18 +470,18 @@ GetEffectiveUiScalePct(ByRef autoPct := 100, ByRef resText := "", ByRef workW :=
 	}
 	if (!hasRef)
 	{
-		MouseGetPos, mx, my
+		MouseGetPos(&mx, &my)
 		refX := mx
 		refY := my
 	}
 	matched := false
-	Loop, %monCnt%
+	Loop %monCnt%
 	{
-		SysGet, m, Monitor, %A_Index%
+		MonitorGet(A_Index, &mLeft, &mTop, &mRight, &mBottom)
 		if (refX >= mLeft && refX < mRight && refY >= mTop && refY < mBottom)
 		{
 			monLeft := mLeft, monTop := mTop, monRight := mRight, monBottom := mBottom
-			SysGet, mw, MonitorWorkArea, %A_Index%
+			MonitorGetWorkArea(A_Index, &mwLeft, &mwTop, &mwRight, &mwBottom)
 			workLeft := mwLeft, workTop := mwTop, workRight := mwRight, workBottom := mwBottom
 			matched := true
 			break
@@ -419,10 +489,10 @@ GetEffectiveUiScalePct(ByRef autoPct := 100, ByRef resText := "", ByRef workW :=
 	}
 	if (!matched)
 	{
-		SysGet, pri, MonitorPrimary
-		SysGet, m, Monitor, %pri%
+		pri := SysGet(MonitorPrimary)
+		MonitorGet(%pri%, &mLeft, &mTop, &mRight, &mBottom)
 		monLeft := mLeft, monTop := mTop, monRight := mRight, monBottom := mBottom
-		SysGet, mw, MonitorWorkArea, %pri%
+		MonitorGetWorkArea(%pri%, &mwLeft, &mwTop, &mwRight, &mwBottom)
 		workLeft := mwLeft, workTop := mwTop, workRight := mwRight, workBottom := mwBottom
 	}
 	monW := monRight - monLeft
@@ -464,17 +534,13 @@ ApplyNeutronZoom(pct) {
 	else if (pct > 225)
 		pct := 225
 	try {
-		neutron.wb.ExecWB(63, 2, ComObject(3, Round(pct)))
-		return
-	}
-	try {
-		neutron.doc.documentElement.style.zoom := Round(pct) / 100.0
+		neutron.ZoomFactor := Round(pct) / 100.0
 	}
 }
 
 ShowMainUIWindow(resizeOnly := false) {
 	global neutron
-	pct := GetEffectiveUiScalePct(autoPct, resText, workW, workH)
+	pct := GetEffectiveUiScalePct(&autoPct, &resText, &workW, &workH)
 	targetW := Round(960 * (pct / 100.0))
 	targetH := Round(680 * (pct / 100.0))
 	maxW := Round(workW * 0.92)
@@ -489,7 +555,7 @@ ShowMainUIWindow(resizeOnly := false) {
 		targetH := 580
 
 	ApplyNeutronZoom(pct)
-	if (neutron.hWnd && DllCall("IsZoomed", "Ptr", neutron.hWnd))
+	if (neutron.Hwnd && DllCall("IsZoomed", "Ptr", neutron.Hwnd))
 	{
 		if (!resizeOnly)
 			neutron.Show()
@@ -497,8 +563,8 @@ ShowMainUIWindow(resizeOnly := false) {
 	}
 	if (resizeOnly)
 	{
-		if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
-			Gui, % neutron.hWnd . ":Show", % "w" . targetW . " h" . targetH . " Center"
+		if (neutron.Hwnd && DllCall("IsWindowVisible", "Ptr", neutron.Hwnd))
+			neutron.Show("w" . targetW . " h" . targetH . " Center")
 		return
 	}
 	neutron.Show("w" . targetW . " h" . targetH . " Center")
@@ -509,11 +575,11 @@ OpenUISection(section) {
 	if (section != "")
 		lastUISection := section
 	lastUISection := SanitizeSectionForProfile(lastUISection, activeGameProfile)
-	SetTimer, 自動關閉起始視窗, Off
+	SetTimer(自動關閉起始視窗, 0)
 	try {
-		neutron.wnd.hideStartupModal()
-		neutron.wnd.syncDataFromAHK()
-		neutron.wnd.showSection(lastUISection)
+		WebCallJS("hideStartupModal")
+		WebCallJS("syncDataFromAHK")
+		WebCallJS("showSection", lastUISection)
 	}
 	ShowMainUIWindow(false)
 }
@@ -525,51 +591,56 @@ NeutronSetLastSection(neutron, section) {
 }
 
 NeutronCancelStartupAutoHide(neutron) {
-	SetTimer, 自動關閉起始視窗, Off
+	SetTimer(自動關閉起始視窗, 0)
 }
 
 ;[熱鍵設置]------------------------------------------------------------------------------------------------------
 
-#ifwinactive, ahk_group DualWins
+#HotIf WinActive("ahk_group DualWins")
 
-	F9::
-		Suspend, Toggle
+F9:: {
+		Suspend(-1)
 		HandleSuspendStateChanged()
 	return
 
-	F11::
-		reload
+}
+F11:: {
+		Reload()
 	return
 
-	F12::
+}
+F12:: {
 		pendingExitApp := true
 		try {
-			neutron.wnd.showExitModal()
+			WebCallJS("showExitModal")
 		}
 		ShowMainUIWindow(false)
-		SetTimer, 延遲結束工具, -3000
+		SetTimer(延遲結束工具, -3000)
 	return
 
-	延遲結束工具:
+}
+延遲結束工具(*) {
+	global
 		pendingExitApp := false
-	ExitApp
+	ExitApp()
 	return
 
-	~*esc::
+}
+~*esc:: {
 		if (pendingExitApp)
 		{
 			pendingExitApp := false
-			SetTimer, 延遲結束工具, Off
+			SetTimer(延遲結束工具, 0)
 			try {
-				neutron.wnd.hideExitModal()
+				WebCallJS("hideExitModal")
 			}
-			ToolTip("🛑 已取消結束工具")
+			ShowTip("🛑 已取消結束工具")
 			return
 		}
 		if (previewOverlayActive)
 		{
 			HidePointPreviewMarkers(true)
-			ToolTip("🛑 已關閉定位預覽")
+			ShowTip("🛑 已關閉定位預覽")
 			return
 		}
 		if (捕捉模式 = 1)
@@ -577,17 +648,17 @@ NeutronCancelStartupAutoHide(neutron) {
 			捕捉模式:= 0
 			batchCaptureQueue := []
 			batchCaptureTotal := 0
-			SetTimer, UpdateCaptureOverlay, Off
+			SetTimer(UpdateCaptureOverlay, 0)
 			HideCaptureOverlay()
 			DisarmOverlayCancelEsc()
-			ToolTip("🛑 已取消座標抓取")
+			ShowTip("🛑 已取消座標抓取")
 			OpenUISection(lastUISection != "" ? lastUISection : "intro")
 			return
 		}
 		if (autoCraftActive)
 		{
 			autoCraftStopRequested := true
-			ToolTip((activeGameProfile = "PoE2") ? "🛑 偵測到 Esc，正在停止 PoE 2 自動作業..." : "🛑 偵測到 Esc，正在停止自動洗詞...")
+			ShowTip((activeGameProfile = "PoE2") ? "🛑 偵測到 Esc，正在停止 PoE 2 自動作業..." : "🛑 偵測到 Esc，正在停止自動洗詞...")
 		}
 		if (pendingPartyInviteId != "")
 		{
@@ -595,7 +666,7 @@ NeutronCancelStartupAutoHide(neutron) {
 			pendingPartyInviteTick := 0
 			if (!autoCraftActive && WinActive("ahk_group PoEGames"))
 			{
-				ToolTip("🛑 已取消待確認組隊邀請")
+				ShowTip("🛑 已取消待確認組隊邀請")
 				return
 			}
 		}
@@ -603,22 +674,24 @@ NeutronCancelStartupAutoHide(neutron) {
 		Toolbutton:= 0
 		lastTextModeSource:= ""
 		isComboRunning:= false
-		SetTimer, ComboStep2_Label, Off
-		SetTimer, ComboStep3_Label, Off
-		SetTimer, MineDetonate_Label, Off
-		SetTimer, SmokeDetonate_Label, Off
+		SetTimer(ComboStep2_Label, 0)
+		SetTimer(ComboStep3_Label, 0)
+		SetTimer(MineDetonate_Label, 0)
+		SetTimer(SmokeDetonate_Label, 0)
 		ReleaseHeldDetonateKey()
 		if (!autoCraftActive && WinActive("ahk_group PoEGames"))
-			ToolTip("(ESC)，關閉面板，返回遊戲模式")
+			ShowTip("(ESC)，關閉面板，返回遊戲模式")
 	return
 
-	HK_OpenUI_Label:
-		SetTimer, 自動關閉起始視窗, Off
+}
+HK_OpenUI_Label(*) {
+	global
+		SetTimer(自動關閉起始視窗, 0)
 		if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
 		{
 			try {
-				neutron.wnd.flushPendingSaves()
-				neutron.wnd.hideStartupModal()
+				WebCallJS("flushPendingSaves")
+				WebCallJS("hideStartupModal")
 			}
 			neutron.Hide()
 		}
@@ -628,123 +701,157 @@ NeutronCancelStartupAutoHide(neutron) {
 		}
 	return
 
-#ifwinactive, ahk_group PoEGames
+}
+#HotIf WinActive("ahk_group PoEGames")
 
 	;[提示窗口基礎設定]------------------------------------------------------------------------------------------------------
 
-	ToolTip(label, durationMs := 3000)
+	ShowTip(label, durationMs := 3000)
 	{
 		if (label = "")
 		{
-			ToolTip,,,, 1
+			ToolTip("", , , 1)
 			return
 		}
 		isAlert := (durationMs >= 4500 || InStr(label, "⚠️") = 1 || InStr(label, "🛑") = 1 || InStr(label, "🎉") = 1)
-		CoordMode, ToolTip, Screen
+		CoordMode("ToolTip", "Screen")
 		if (isAlert)
 		{
-			ToolTip, %label%, 18, 92, 2
-			CoordMode, ToolTip, Relative
-			SetTimer, RemoveAlertToolTip, % "-" . ((durationMs > 0) ? durationMs : 5000)
+			ToolTip(label, 18, 92, 2)
+			CoordMode("ToolTip", "Relative")
+			SetTimer(RemoveAlertToolTip, "-" . ((durationMs > 0) ? durationMs : 5000))
 		}
 		else
 		{
-			ToolTip, %label%, 18, 42, 1
-			CoordMode, ToolTip, Relative
-			SetTimer, RemoveToolTip, % "-" . ((durationMs > 0) ? durationMs : 3000)
+			ToolTip(label, 18, 42, 1)
+			CoordMode("ToolTip", "Relative")
+			SetTimer(RemoveToolTip, "-" . ((durationMs > 0) ? durationMs : 3000))
 		}
 		return
 
-		RemoveToolTip:
-		ToolTip,,,, 1
+
+GetFlaskDuration(idx) {
+	global 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
+	if (idx = 1)
+		return 藥劑持續時間1
+	if (idx = 2)
+		return 藥劑持續時間2
+	if (idx = 3)
+		return 藥劑持續時間3
+	if (idx = 4)
+		return 藥劑持續時間4
+	if (idx = 5)
+		return 藥劑持續時間5
+	return "Off"
+}
+
+RemoveToolTip(*) {
+	global
+		ToolTip("", , , 1)
 		Return
 
-		RemoveAlertToolTip:
-		ToolTip,,,, 2
+}
+RemoveAlertToolTip(*) {
+	global
+		ToolTip("", , , 2)
 		Return
 	}
 
 	;[跳程指令區]---------------------------------------------------------------------------------------------------
 
-	起始盒子:
+}
+起始盒子(*) {
+	global
 		if (靜默啟動 = 1 || 靜默啟動 = "1" || 靜默啟動 = "true")
 		{
 			try {
-				neutron.wnd.syncDataFromAHK()
+				WebCallJS("syncDataFromAHK")
 			}
 			return
 		}
 		try {
-			neutron.wnd.syncDataFromAHK()
-			neutron.wnd.showStartupModal()
+			WebCallJS("syncDataFromAHK")
+			WebCallJS("showStartupModal")
 		}
 		ShowMainUIWindow(false)
-		SetTimer, 自動關閉起始視窗, -3000
+		SetTimer(自動關閉起始視窗, -3000)
 	return
 
-	自動關閉起始視窗:
+}
+自動關閉起始視窗(*) {
+	global
 		try {
-			neutron.wnd.hideStartupModal()
+			WebCallJS("hideStartupModal")
 		}
 		neutron.Hide()
 	return
 
 	;---------------------------------------------------------
 
-	彈跳網頁:
-		run,https://sid-1996.github.io/sid-automation-lab/index.html,,UseErrorLevel
+}
+彈跳網頁(*) {
+	global
+		Run("https://sid-1996.github.io/sid-automation-lab/index.html")
 	return
 
-	暫停讀秒循環喝水_Label:
-		SetTimer, 藥劑1, off
-		SetTimer, 藥劑2, off
-		SetTimer, 藥劑3, off
-		SetTimer, 藥劑4, off
-		SetTimer, 藥劑5, off
+}
+暫停讀秒循環喝水_Label(*) {
+	global
+		SetTimer(藥劑1, 0)
+		SetTimer(藥劑2, 0)
+		SetTimer(藥劑3, 0)
+		SetTimer(藥劑4, 0)
+		SetTimer(藥劑5, 0)
 		timedFlaskActiveFlags := [0, 0, 0, 0, 0]
 	return
 
-	儲存藥劑觸發紀錄:
+}
+儲存藥劑觸發紀錄(*) {
+	global
 		sec := GetProfileIniSection("藥劑觸發數據")
-		IniWrite,% 主要技能, sidtooldata.ini, %sec%, 主要技能
-		IniWrite,% 藥劑觸發模式, sidtooldata.ini, %sec%, 藥劑觸發模式
-		IniWrite,% 藥劑持續時間1, sidtooldata.ini, %sec%, 藥劑持續時間1
-		IniWrite,% 藥劑持續時間2, sidtooldata.ini, %sec%, 藥劑持續時間2
-		IniWrite,% 藥劑持續時間3, sidtooldata.ini, %sec%, 藥劑持續時間3
-		IniWrite,% 藥劑持續時間4, sidtooldata.ini, %sec%, 藥劑持續時間4
-		IniWrite,% 藥劑持續時間5, sidtooldata.ini, %sec%, 藥劑持續時間5
-		IniWrite,% 使用技能時觸發的藥劑, sidtooldata.ini, %sec%, 使用技能時觸發的藥劑
-		IniWrite,% 一鍵喝水時觸發的藥劑, sidtooldata.ini, %sec%, 一鍵喝水時觸發的藥劑
-		IniWrite,% 啟用一鍵喝水, sidtooldata.ini, %sec%, 啟用一鍵喝水
-		gosub, 註冊動態連段熱鍵
+		IniWrite(主要技能, "sidtooldata.ini", sec, "主要技能")
+		IniWrite(藥劑觸發模式, "sidtooldata.ini", sec, "藥劑觸發模式")
+		IniWrite(藥劑持續時間1, "sidtooldata.ini", sec, "藥劑持續時間1")
+		IniWrite(藥劑持續時間2, "sidtooldata.ini", sec, "藥劑持續時間2")
+		IniWrite(藥劑持續時間3, "sidtooldata.ini", sec, "藥劑持續時間3")
+		IniWrite(藥劑持續時間4, "sidtooldata.ini", sec, "藥劑持續時間4")
+		IniWrite(藥劑持續時間5, "sidtooldata.ini", sec, "藥劑持續時間5")
+		IniWrite(使用技能時觸發的藥劑, "sidtooldata.ini", sec, "使用技能時觸發的藥劑")
+		IniWrite(一鍵喝水時觸發的藥劑, "sidtooldata.ini", sec, "一鍵喝水時觸發的藥劑")
+		IniWrite(啟用一鍵喝水, "sidtooldata.ini", sec, "啟用一鍵喝水")
+		註冊動態連段熱鍵()
 	Return
 
-	讀取藥劑觸發紀錄:
+}
+讀取藥劑觸發紀錄(*) {
+	global
 		sec := GetProfileIniSection("藥劑觸發數據")
 		defOneKey := (activeGameProfile = "PoE2") ? 0 : 1
-		Iniread,	 主要技能,	sidtooldata.ini, %sec%, 主要技能
-		Iniread,	 藥劑觸發模式,	sidtooldata.ini, %sec%, 藥劑觸發模式
-		Iniread,	 藥劑持續時間1,	sidtooldata.ini, %sec%, 藥劑持續時間1
-		Iniread,	 藥劑持續時間2,	sidtooldata.ini, %sec%, 藥劑持續時間2
-		Iniread,	 藥劑持續時間3,	sidtooldata.ini, %sec%, 藥劑持續時間3
-		Iniread,	 藥劑持續時間4,	sidtooldata.ini, %sec%, 藥劑持續時間4
-		Iniread,	 藥劑持續時間5,	sidtooldata.ini, %sec%, 藥劑持續時間5
-		Iniread,	 使用技能時觸發的藥劑,	sidtooldata.ini, %sec%, 使用技能時觸發的藥劑
-		Iniread,	 一鍵喝水時觸發的藥劑,	sidtooldata.ini, %sec%, 一鍵喝水時觸發的藥劑
-		Iniread,	 啟用一鍵喝水,	sidtooldata.ini, %sec%, 啟用一鍵喝水, %defOneKey%
+		主要技能 := IniRead("sidtooldata.ini", sec, "主要技能", "")
+		藥劑觸發模式 := IniRead("sidtooldata.ini", sec, "藥劑觸發模式", "")
+		藥劑持續時間1 := IniRead("sidtooldata.ini", sec, "藥劑持續時間1", "")
+		藥劑持續時間2 := IniRead("sidtooldata.ini", sec, "藥劑持續時間2", "")
+		藥劑持續時間3 := IniRead("sidtooldata.ini", sec, "藥劑持續時間3", "")
+		藥劑持續時間4 := IniRead("sidtooldata.ini", sec, "藥劑持續時間4", "")
+		藥劑持續時間5 := IniRead("sidtooldata.ini", sec, "藥劑持續時間5", "")
+		使用技能時觸發的藥劑 := IniRead("sidtooldata.ini", sec, "使用技能時觸發的藥劑", "")
+		一鍵喝水時觸發的藥劑 := IniRead("sidtooldata.ini", sec, "一鍵喝水時觸發的藥劑", "")
+		啟用一鍵喝水 := IniRead("sidtooldata.ini", sec, "啟用一鍵喝水", defOneKey)
 		啟用一鍵喝水 := (啟用一鍵喝水 = 1 || 啟用一鍵喝水 = "1" || 啟用一鍵喝水 = "true") ? 1 : 0
 	Return
 
 	Return
 
-	座標顏色讀取:
+}
+座標顏色讀取(*) {
+	global
 		DialogValidOffsets := {1: "", 2: ""}
 		sec := GetProfileIniSection("顏色座標")
-		loop,9
+		Loop 9
 		{
-			IniRead,顏色%A_Index%_X,sidtooldata.ini,%sec%,顏色%A_Index%_X
-			IniRead,顏色%A_Index%_Y,sidtooldata.ini,%sec%,顏色%A_Index%_Y
-			IniRead,顏色%A_Index%_C,sidtooldata.ini,%sec%,顏色%A_Index%_C
+			顏色%A_Index%_X := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_X", "")
+			顏色%A_Index%_Y := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_Y", "")
+			顏色%A_Index%_C := IniRead("sidtooldata.ini", sec, "顏色" . A_Index . "_C", "")
 		}
 	return
 
@@ -763,16 +870,16 @@ NeutronCancelStartupAutoHide(neutron) {
 		if (!IsGameInputAllowed())
 			return
 		dur := 藥劑持續時間%slotIdx%
-		SetKeyDelay, 0, 20
+		SetKeyDelay(0, 20)
 		if (Format("{:U}", Trim(dur)) = "OFF" || dur = "" || dur = "ERROR")
 		{
-			Send, {%slotIdx%}
+			Send("{" . slotIdx . "}")
 		}
 		else if (防呆藥水鎖%slotIdx% = "無")
 		{
-			Send, {%slotIdx%}
+			Send("{" . slotIdx . "}")
 			防呆藥水鎖%slotIdx% := "有"
-			SetTimer, 防呆藥水%slotIdx%計時器, %dur%
+			SetTimer("防呆藥水" . slotIdx . "計時器", dur)
 		}
 	}
 
@@ -781,17 +888,17 @@ NeutronCancelStartupAutoHide(neutron) {
 		extra := RegExReplace(Trim(keyStr), "[1-5\s]", "")
 		if (extra = "" || !IsGameInputAllowed())
 			return
-		SetKeyDelay, 0, 20
+		SetKeyDelay(0, 20)
 		if (InStr(extra, "{"))
 		{
-			Send, %extra%
+			Send(extra)
 			return
 		}
-		Loop, Parse, extra
+		Loop Parse, extra
 		{
 			ch := A_LoopField
 			if (ch != "")
-				Send, {%ch%}
+				Send("{" . ch . "}")
 		}
 	}
 
@@ -799,91 +906,116 @@ NeutronCancelStartupAutoHide(neutron) {
 	{
 		if (IsGameInputAllowed())
 		{
-			SetKeyDelay, 0, 20
-			Send, {%slotIdx%}
+			SetKeyDelay(0, 20)
+			Send("{" . slotIdx . "}")
 		}
 	}
 
-	使用藥劑1:
+}
+使用藥劑1(*) {
+	global
 		UseFlaskSlot(1)
 	return
 
-	使用藥劑2:
+}
+使用藥劑2(*) {
+	global
 		UseFlaskSlot(2)
 	return
 
-	使用藥劑3:
+}
+使用藥劑3(*) {
+	global
 		UseFlaskSlot(3)
 	return
 
-	使用藥劑4:
+}
+使用藥劑4(*) {
+	global
 		UseFlaskSlot(4)
 	return
 
-	使用藥劑5:
+}
+使用藥劑5(*) {
+	global
 		UseFlaskSlot(5)
 	return
 
-	防呆藥水1計時器:
+}
+防呆藥水1計時器(*) {
+	global
 		if 防呆藥水鎖1 = 無
-			settimer,防呆藥水1計時器,off
+			SetTimer(防呆藥水1計時器, 0)
 		if 防呆藥水鎖1 = 有
-			防呆藥水鎖1 = 無
+			防呆藥水鎖1 := "無"
 	return
 
-	防呆藥水2計時器:
+}
+防呆藥水2計時器(*) {
+	global
 		if 防呆藥水鎖2 = 無
-			settimer,防呆藥水2計時器,off
+			SetTimer(防呆藥水2計時器, 0)
 		if 防呆藥水鎖2 = 有
-			防呆藥水鎖2 = 無
+			防呆藥水鎖2 := "無"
 	return
 
-	防呆藥水3計時器:
+}
+防呆藥水3計時器(*) {
+	global
 		if 防呆藥水鎖3 = 無
-			settimer,防呆藥水3計時器,off
+			SetTimer(防呆藥水3計時器, 0)
 		if 防呆藥水鎖3 = 有
-			防呆藥水鎖3 = 無
+			防呆藥水鎖3 := "無"
 	return
 
-	防呆藥水4計時器:
+}
+防呆藥水4計時器(*) {
+	global
 		if 防呆藥水鎖4 = 無
-			settimer,防呆藥水4計時器,off
+			SetTimer(防呆藥水4計時器, 0)
 		if 防呆藥水鎖4 = 有
-			防呆藥水鎖4 = 無
+			防呆藥水鎖4 := "無"
 	return
 
-	防呆藥水5計時器:
+}
+防呆藥水5計時器(*) {
+	global
 		if 防呆藥水鎖5 = 無
-			settimer,防呆藥水5計時器,off
+			SetTimer(防呆藥水5計時器, 0)
 		if 防呆藥水鎖5 = 有
-			防呆藥水鎖5 = 無
+			防呆藥水鎖5 := "無"
 	return
 
 	;[1|2|3|4|5藥劑按鍵區]---------------------------------------------------------------
 
-	~*1::
-		settimer,防呆藥水1計時器,off
-		防呆藥水鎖1 = 無
+}
+~*1:: {
+		SetTimer(防呆藥水1計時器, 0)
+		防呆藥水鎖1 := "無"
 	return
 
-	~*2::
-		settimer,防呆藥水2計時器,off
-		防呆藥水鎖2 = 無
+}
+~*2:: {
+		SetTimer(防呆藥水2計時器, 0)
+		防呆藥水鎖2 := "無"
 	return
 
-	~*3::
-		settimer,防呆藥水3計時器,off
-		防呆藥水鎖3 = 無
+}
+~*3:: {
+		SetTimer(防呆藥水3計時器, 0)
+		防呆藥水鎖3 := "無"
 	return
 
-	~*4::
-		settimer,防呆藥水4計時器,off
-		防呆藥水鎖4 = 無
+}
+~*4:: {
+		SetTimer(防呆藥水4計時器, 0)
+		防呆藥水鎖4 := "無"
 	return
 
-	~*5::
-		settimer,防呆藥水5計時器,off
-		防呆藥水鎖5 = 無
+}
+~*5:: {
+		SetTimer(防呆藥水5計時器, 0)
+		防呆藥水鎖5 := "無"
 	return
 
 	;[Q|W|E|R|T技能按鍵區]---------------------------------------------------------------
@@ -915,7 +1047,7 @@ NeutronCancelStartupAutoHide(neutron) {
 					if (A_TickCount - comboPauseTipTick >= 3000)
 					{
 						comboPauseTipTick := A_TickCount
-						ToolTip("⏸ 目前為文字模式，技能連段已暫停（長按左鍵或按 Esc 返回遊戲模式）")
+						ShowTip("⏸ 目前為文字模式，技能連段已暫停（長按左鍵或按 Esc 返回遊戲模式）")
 					}
 				}
 			}
@@ -923,7 +1055,7 @@ NeutronCancelStartupAutoHide(neutron) {
 		}
 		if (藥劑觸發模式 = "使用技能時喝水" && Format("{:U}", NormalizeSkillKeyName(主要技能)) = Format("{:U}", keyName))
 		{
-			Loop, 5
+			Loop 5
 			{
 				if (!IsGameInputAllowed())
 					return
@@ -935,7 +1067,7 @@ NeutronCancelStartupAutoHide(neutron) {
 		{
 			cfgKey1 := NormalizeSkillKeyName(技1)
 			if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
-				gosub, 技能連段
+				技能連段()
 		}
 		if (地雷模式 = "開啟" && activeGameProfile = "PoE1" && IsPoE1Active())
 		{
@@ -950,7 +1082,7 @@ NeutronCancelStartupAutoHide(neutron) {
 				minePendingSeq := mineSeqId
 				minePendingDetKey := cfgDetKey
 				dMine := (引爆延遲1 > 0) ? Round(引爆延遲1) : 10
-				SetTimer, MineDetonate_Label, % "-" . dMine
+				SetTimer(MineDetonate_Label, "-" . dMine)
 			}
 			if (cfgSmokeKey != "" && Format("{:U}", cfgSmokeKey) = Format("{:U}", keyName))
 			{
@@ -959,7 +1091,7 @@ NeutronCancelStartupAutoHide(neutron) {
 				smokePendingSeq := smokeSeqId
 				smokePendingDetKey := cfgDetKey
 				dSmoke := (引爆延遲2 > 0) ? Round(引爆延遲2) : 10
-				SetTimer, SmokeDetonate_Label, % "-" . dSmoke
+				SetTimer(SmokeDetonate_Label, "-" . dSmoke)
 			}
 		}
 	}
@@ -969,45 +1101,54 @@ NeutronCancelStartupAutoHide(neutron) {
 		global heldDetonateKey
 		k := (explicitKey != "") ? explicitKey : heldDetonateKey
 		if (k != "")
-			Send, {%k% up}
+			Send("{" . k . " up}")
 		if (explicitKey = "" || explicitKey = heldDetonateKey)
 			heldDetonateKey := ""
 	}
 
-	MineDetonate_Label:
+}
+MineDetonate_Label(*) {
+	global
 		if (minePendingSeq != mineSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
 			return
 		SendComboSkillKey(minePendingDetKey)
 		if (地雷杖模式 = "開啟" && IsGameInputAllowed())
 		{
-			Send, {%minePendingDetKey% down}
+			Send("{" . minePendingDetKey . " down}")
 			heldDetonateKey := minePendingDetKey
 		}
 	return
 
-	SmokeDetonate_Label:
+}
+SmokeDetonate_Label(*) {
+	global
 		if (smokePendingSeq != smokeSeqId || 地雷模式 != "開啟" || !IsGameInputAllowed())
 			return
 		SendComboSkillKey(smokePendingDetKey)
 	return
 
-	~*Q::
+}
+~*Q:: {
 		HandleSkillKey("Q")
 	return
 
-	~*W::
+}
+~*W:: {
 		HandleSkillKey("W")
 	return
 
-	~*E::
+}
+~*E:: {
 		HandleSkillKey("E")
 	return
 
-	~*R::
+}
+~*R:: {
 		HandleSkillKey("R")
 	return
 
-	~*T::
+}
+~*T:: {
 		HandleSkillKey("T")
 	return
 
@@ -1059,18 +1200,20 @@ NeutronCancelStartupAutoHide(neutron) {
 		prefix := preserveShift ? "{Blind}" : ""
 		if (RegExMatch(keyName, "i)^(RButton|MButton|XButton1|XButton2)$"))
 		{
-			Send, % prefix . "{" . keyName . " down}"
-			Sleep, 25
-			Send, % prefix . "{" . keyName . " up}"
+			Send(prefix . "{" . keyName . " down}")
+			Sleep(25)
+			Send(prefix . "{" . keyName . " up}")
 		}
 		else
 		{
-			SetKeyDelay, 0, 25
-			Send, % prefix . "{" . keyName . "}"
+			SetKeyDelay(0, 25)
+			Send(prefix . "{" . keyName . "}")
 		}
 	}
 
-	技能連段:
+}
+技能連段(*) {
+	global
 		if (isComboRunning && A_TickCount <= comboExpectedEndTick)
 			return
 		if (!IsGameInputAllowed())
@@ -1098,22 +1241,24 @@ NeutronCancelStartupAutoHide(neutron) {
 		comboPendingD2 := d2
 		isComboRunning := true
 
-		SetTimer, ComboStep2_Label, Off
-		SetTimer, ComboStep3_Label, Off
+		SetTimer(ComboStep2_Label, 0)
+		SetTimer(ComboStep3_Label, 0)
 
 		if (k2 != "")
 		{
 			comboExpectedEndTick := A_TickCount + d1 + ((k3 != "") ? d2 : 0) + 500
-			SetTimer, ComboStep2_Label, % "-" . d1
+			SetTimer(ComboStep2_Label, "-" . d1)
 		}
 		else
 		{
 			comboExpectedEndTick := A_TickCount + d2 + 500
-			SetTimer, ComboStep3_Label, % "-" . d2
+			SetTimer(ComboStep3_Label, "-" . d2)
 		}
 	return
 
-	ComboStep2_Label:
+}
+ComboStep2_Label(*) {
+	global
 		if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
 		{
 			isComboRunning := false
@@ -1123,7 +1268,7 @@ NeutronCancelStartupAutoHide(neutron) {
 			SendComboSkillKey(comboPendingK2)
 		if (comboPendingK3 != "" && IsGameInputAllowed())
 		{
-			SetTimer, ComboStep3_Label, % "-" . comboPendingD2
+			SetTimer(ComboStep3_Label, "-" . comboPendingD2)
 		}
 		else
 		{
@@ -1131,7 +1276,9 @@ NeutronCancelStartupAutoHide(neutron) {
 		}
 	return
 
-	ComboStep3_Label:
+}
+ComboStep3_Label(*) {
+	global
 		if (!isComboRunning || comboPendingSeq != comboSeqId || !IsGameInputAllowed())
 		{
 			isComboRunning := false
@@ -1155,29 +1302,35 @@ NeutronCancelStartupAutoHide(neutron) {
 		return false
 	}
 
-	HK_DynamicComboSkill_Label:
+}
+HK_DynamicComboSkill_Label(*) {
+	global
 		dynTrigger := RegExReplace(A_ThisHotkey, "^[~*$^!+#]+", "")
 		if (dynTrigger != "")
 			HandleSkillKey(dynTrigger)
 	return
 
-	解開動態連段熱鍵:
+}
+解開動態連段熱鍵(*) {
+	global
 		if (IsObject(activeDynSkillKeys))
 		{
-			Hotkey, IfWinActive, ahk_group PoEGames
+			Hotkey("IfWinActive", "ahk_group PoEGames")
 			for dynK, _ in activeDynSkillKeys
 			{
 				try {
-					Hotkey, ~*%dynK%, Off
+					Hotkey("~*" . dynK, "Off")
 				}
 			}
-			Hotkey, IfWinActive
+			Hotkey("IfWinActive", "`"`"")
 		}
-		activeDynSkillKeys := {}
+		activeDynSkillKeys := Map()
 	return
 
-	註冊動態連段熱鍵:
-		gosub, 解開動態連段熱鍵
+}
+註冊動態連段熱鍵(*) {
+	global
+		解開動態連段熱鍵()
 		candidates := []
 		if (技能連段功能 = "開啟")
 			candidates.Push(NormalizeSkillKeyName(技1))
@@ -1189,81 +1342,93 @@ NeutronCancelStartupAutoHide(neutron) {
 		if (藥劑觸發模式 = "使用技能時喝水")
 			candidates.Push(NormalizeSkillKeyName(主要技能))
 
-		Hotkey, IfWinActive, ahk_group PoEGames
+		HotIfWinActive("ahk_group PoEGames")
 		for _, dynKey in candidates
 		{
 			if (!IsValidSkillKeyName(dynKey) || IsWasdProtectedKey(dynKey))
 				continue
 			upperDyn := Format("{:U}", dynKey)
-			if upperDyn in Q,W,E,R,T,SPACE,MBUTTON,LBUTTON,1,2,3,4,5,F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12,INSERT,END,ESC,ESCAPE,ENTER
+			if RegExMatch(upperDyn, "^(Q|W|E|R|T|SPACE|MBUTTON|LBUTTON|1|2|3|4|5|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12|INSERT|END|ESC|ESCAPE|ENTER)$")
 				continue
-			if (activeDynSkillKeys.HasKey(upperDyn))
+			if (activeDynSkillKeys.Has(upperDyn))
 				continue
 			try {
-				Hotkey, ~*%dynKey%, HK_DynamicComboSkill_Label, On
+				Hotkey("~*" . dynKey, HK_DynamicComboSkill_Label, "On")
 				activeDynSkillKeys[upperDyn] := dynKey
 			}
 		}
-		Hotkey, IfWinActive
+		HotIf()
 	return
 
-	儲存並讀取技能連段數據:
+}
+儲存並讀取技能連段數據(*) {
+	global
 		sec := GetProfileIniSection("連段設置")
-		IniWrite, % 技1, sidtooldata.ini, %sec%, 技1
-		IniWrite, % 技2, sidtooldata.ini, %sec%, 技2
-		IniWrite, % 技3, sidtooldata.ini, %sec%, 技3
-		IniWrite, % 技1延遲, sidtooldata.ini, %sec%, 技1延遲
-		IniWrite, % 技2延遲, sidtooldata.ini, %sec%, 技2延遲
-		IniWrite, % 技能連段功能, sidtooldata.ini, %sec%, 技能連段功能
-		gosub, 讀取技能連段數據
-		gosub, 註冊動態連段熱鍵
+		IniWrite(技1, "sidtooldata.ini", sec, "技1")
+		IniWrite(技2, "sidtooldata.ini", sec, "技2")
+		IniWrite(技3, "sidtooldata.ini", sec, "技3")
+		IniWrite(技1延遲, "sidtooldata.ini", sec, "技1延遲")
+		IniWrite(技2延遲, "sidtooldata.ini", sec, "技2延遲")
+		IniWrite(技能連段功能, "sidtooldata.ini", sec, "技能連段功能")
+		讀取技能連段數據()
+		註冊動態連段熱鍵()
 	Return
 
-	讀取技能連段數據:
+}
+讀取技能連段數據(*) {
+	global
 		sec := GetProfileIniSection("連段設置")
-		IniRead, 技1		, sidtooldata.ini, %sec%, 技1
-		IniRead, 技2		, sidtooldata.ini, %sec%, 技2
-		IniRead, 技3		, sidtooldata.ini, %sec%, 技3
-		IniRead, 技1延遲	, sidtooldata.ini, %sec%, 技1延遲
-		IniRead, 技2延遲	, sidtooldata.ini, %sec%, 技2延遲
-		IniRead, 技能連段功能	, sidtooldata.ini, %sec%, 技能連段功能
+		技1 := IniRead("sidtooldata.ini", sec, "技1", "")
+		技2 := IniRead("sidtooldata.ini", sec, "技2", "")
+		技3 := IniRead("sidtooldata.ini", sec, "技3", "")
+		技1延遲 := IniRead("sidtooldata.ini", sec, "技1延遲", "")
+		技2延遲 := IniRead("sidtooldata.ini", sec, "技2延遲", "")
+		技能連段功能 := IniRead("sidtooldata.ini", sec, "技能連段功能", "")
 	Return
 
-	儲存並讀取地雷設置:
+}
+儲存並讀取地雷設置(*) {
+	global
 		sec := GetProfileIniSection("地雷設置")
-		IniWrite, % 地雷模式, sidtooldata.ini, %sec%, 地雷模式
-		IniWrite, % 地雷杖模式, sidtooldata.ini, %sec%, 地雷杖模式
-		IniWrite, % 地雷按鍵, sidtooldata.ini, %sec%, 地雷按鍵
-		IniWrite, % 引爆延遲1, sidtooldata.ini, %sec%, 引爆延遲1
-		IniWrite, % 煙霧地雷, sidtooldata.ini, %sec%, 煙霧地雷
-		IniWrite, % 引爆延遲2, sidtooldata.ini, %sec%, 引爆延遲2
-		IniWrite, % 地雷引爆鍵, sidtooldata.ini, %sec%, 地雷引爆鍵
-		gosub, 讀取地雷設置
+		IniWrite(地雷模式, "sidtooldata.ini", sec, "地雷模式")
+		IniWrite(地雷杖模式, "sidtooldata.ini", sec, "地雷杖模式")
+		IniWrite(地雷按鍵, "sidtooldata.ini", sec, "地雷按鍵")
+		IniWrite(引爆延遲1, "sidtooldata.ini", sec, "引爆延遲1")
+		IniWrite(煙霧地雷, "sidtooldata.ini", sec, "煙霧地雷")
+		IniWrite(引爆延遲2, "sidtooldata.ini", sec, "引爆延遲2")
+		IniWrite(地雷引爆鍵, "sidtooldata.ini", sec, "地雷引爆鍵")
+		讀取地雷設置()
 		if (地雷模式 != "開啟" || 地雷杖模式 != "開啟")
 			ReleaseHeldDetonateKey()
-		gosub, 註冊動態連段熱鍵
+		註冊動態連段熱鍵()
 	Return
 
-	讀取地雷設置:
+}
+讀取地雷設置(*) {
+	global
 		sec := GetProfileIniSection("地雷設置")
-		IniRead, 地雷模式,	sidtooldata.ini, %sec%, 地雷模式
-		IniRead,地雷杖模式,	sidtooldata.ini, %sec%, 地雷杖模式
-		IniRead, 地雷按鍵,	sidtooldata.ini, %sec%, 地雷按鍵
-		IniRead, 引爆延遲1,	sidtooldata.ini, %sec%, 引爆延遲1
-		IniRead, 煙霧地雷,	sidtooldata.ini, %sec%, 煙霧地雷
-		IniRead, 引爆延遲2,	sidtooldata.ini, %sec%, 引爆延遲2
-		IniRead, 地雷引爆鍵, sidtooldata.ini, %sec%, 地雷引爆鍵, D
+		地雷模式 := IniRead("sidtooldata.ini", sec, "地雷模式", "")
+		地雷杖模式 := IniRead("sidtooldata.ini", sec, "地雷杖模式", "")
+		地雷按鍵 := IniRead("sidtooldata.ini", sec, "地雷按鍵", "")
+		引爆延遲1 := IniRead("sidtooldata.ini", sec, "引爆延遲1", "")
+		煙霧地雷 := IniRead("sidtooldata.ini", sec, "煙霧地雷", "")
+		引爆延遲2 := IniRead("sidtooldata.ini", sec, "引爆延遲2", "")
+		地雷引爆鍵 := IniRead("sidtooldata.ini", sec, "地雷引爆鍵", "D")
 	Return
 
 	;[查價工具視窗指令]------------------------------------------------------------------------------------------------------
 
-	引導查價安裝網址:
-		run,https://forum.gamer.com.tw/C.php?bsn=18966&snA=123938,,UseErrorLevel
+}
+引導查價安裝網址(*) {
+	global
+		Run("https://forum.gamer.com.tw/C.php?bsn=18966&snA=123938")
 	return
 
 	;[Space空白一鍵喝水區(熱鍵)]------------------------------------------------------------------------------------------
 
-	HK_Space_Label:
+}
+HK_Space_Label(*) {
+	global
 		if Toolbutton = 0
 		{
 			if (IsSkillTriggerConfigured("Space"))
@@ -1277,37 +1442,38 @@ NeutronCancelStartupAutoHide(neutron) {
 			dialogState := IsPoEDialogActive(20)
 			if (dialogState > 0)
 			{
-				ToolTip("偵測到對話框(" . dialogState . ")，略過本次 Space 喝水（未鎖定文字模式）")
+				ShowTip("偵測到對話框(" . dialogState . ")，略過本次 Space 喝水（未鎖定文字模式）")
 				return
 			}
-			ToolTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
+			ShowTip("觸發一鍵喝水，打字誤觸建議您使用[F9]暫停工具。 ")
 			if (一鍵喝水時觸發的藥劑 = "error" || 一鍵喝水時觸發的藥劑 = "")
 			{
-				ToolTip("⚠️ 尚未設定一鍵喝水所需藥劑，正在開啟「藥劑觸發設置」...", 4000)
+				ShowTip("⚠️ 尚未設定一鍵喝水所需藥劑，正在開啟「藥劑觸發設置」...", 4000)
 				OpenUISection("flask")
 				return
 			}
 			else if (藥劑觸發模式 = "無")
 			{
-				SetKeyDelay, 0, 20
-				send %一鍵喝水時觸發的藥劑%
+				SetKeyDelay(0, 20)
+				Send(一鍵喝水時觸發的藥劑)
 			}
 			if (藥劑觸發模式 = "讀秒循環喝水")
 			{
-				SetKeyDelay, 0, 20
+				SetKeyDelay(0, 20)
 				if !IsObject(timedFlaskActiveFlags)
 					timedFlaskActiveFlags := [0, 0, 0, 0, 0]
-				Loop, 5
+				Loop 5
 				{
 					idx := A_Index
-					if 一鍵喝水時觸發的藥劑 contains %idx%
+					if InStr(一鍵喝水時觸發的藥劑, idx)
 					{
-						send {%idx%}
-						SetTimer, 藥劑%idx%, off
-						durVal := 藥劑持續時間%idx%
+						Send("{" . idx . "}")
+						flaskTimerFn := %("藥劑" . idx)%
+						SetTimer(flaskTimerFn, 0)
+						durVal := GetFlaskDuration(idx)
 						if (Format("{:U}", Trim(durVal)) != "OFF" && durVal > 0)
 						{
-							SetTimer, 藥劑%idx%, %durVal%
+							SetTimer(flaskTimerFn, durVal)
 							timedFlaskActiveFlags[idx] := 1
 						}
 					}
@@ -1317,35 +1483,35 @@ NeutronCancelStartupAutoHide(neutron) {
 			}
 			if (藥劑觸發模式 = "純藥劑防呆")
 			{
-				if 一鍵喝水時觸發的藥劑 contains 1
-					gosub,使用藥劑1
-				if 一鍵喝水時觸發的藥劑 contains 2
-					gosub,使用藥劑2
-				if 一鍵喝水時觸發的藥劑 contains 3
-					gosub,使用藥劑3
-				if 一鍵喝水時觸發的藥劑 contains 4
-					gosub,使用藥劑4
-				if 一鍵喝水時觸發的藥劑 contains 5
-					gosub,使用藥劑5
+				if InStr(一鍵喝水時觸發的藥劑, "1")
+					使用藥劑1()
+				if InStr(一鍵喝水時觸發的藥劑, "2")
+					使用藥劑2()
+				if InStr(一鍵喝水時觸發的藥劑, "3")
+					使用藥劑3()
+				if InStr(一鍵喝水時觸發的藥劑, "4")
+					使用藥劑4()
+				if InStr(一鍵喝水時觸發的藥劑, "5")
+					使用藥劑5()
 				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
 			}
 			if (藥劑觸發模式 = "使用技能時喝水")
 			{
-				防呆藥水鎖1 = 無
-				防呆藥水鎖2 = 無
-				防呆藥水鎖3 = 無
-				防呆藥水鎖4 = 無
-				防呆藥水鎖5 = 無
-				if 一鍵喝水時觸發的藥劑 contains 1
-					gosub,使用藥劑1
-				if 一鍵喝水時觸發的藥劑 contains 2
-					gosub,使用藥劑2
-				if 一鍵喝水時觸發的藥劑 contains 3
-					gosub,使用藥劑3
-				if 一鍵喝水時觸發的藥劑 contains 4
-					gosub,使用藥劑4
-				if 一鍵喝水時觸發的藥劑 contains 5
-					gosub,使用藥劑5
+				防呆藥水鎖1 := "無"
+				防呆藥水鎖2 := "無"
+				防呆藥水鎖3 := "無"
+				防呆藥水鎖4 := "無"
+				防呆藥水鎖5 := "無"
+				if InStr(一鍵喝水時觸發的藥劑, "1")
+					使用藥劑1()
+				if InStr(一鍵喝水時觸發的藥劑, "2")
+					使用藥劑2()
+				if InStr(一鍵喝水時觸發的藥劑, "3")
+					使用藥劑3()
+				if InStr(一鍵喝水時觸發的藥劑, "4")
+					使用藥劑4()
+				if InStr(一鍵喝水時觸發的藥劑, "5")
+					使用藥劑5()
 				TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
 			}
 
@@ -1354,34 +1520,45 @@ NeutronCancelStartupAutoHide(neutron) {
 
 	;[Space讀秒循環喝水計時器指令]-------------------------------------------------------------------------------------------------
 
-	藥劑1:
+}
+藥劑1(*) {
+	global
 		RunTimedFlaskSlot(1)
 	return
 
-	藥劑2:
+}
+藥劑2(*) {
+	global
 		RunTimedFlaskSlot(2)
 	return
 
-	藥劑3:
+}
+藥劑3(*) {
+	global
 		RunTimedFlaskSlot(3)
 	return
 
-	藥劑4:
+}
+藥劑4(*) {
+	global
 		RunTimedFlaskSlot(4)
 	return
 
-	藥劑5:
+}
+藥劑5(*) {
+	global
 		RunTimedFlaskSlot(5)
 	return
 
 	;[Enter偵測對話框區(熱鍵)]------------------------------------------------------------------------------------------
 
-	~enter::
+}
+~enter:: {
 		if (顏色5_X = "error" or 顏色5_Y = "error" or 顏色6_X = "error" or 顏色6_Y = "error" or 顏色5_X = "" or 顏色5_Y = "" or 顏色6_X = "" or 顏色6_Y = "")
 		{
 			if Enter除錯提醒次數 = 0
 			{
-				ToolTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
+				ShowTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
 				Enter除錯提醒次數:= 1
 			}
 			return
@@ -1389,13 +1566,13 @@ NeutronCancelStartupAutoHide(neutron) {
 
 		; 短暫延遲等待遊戲 UI 渲染完成 (約 90ms)
 		wasEnterTextMode := (Toolbutton = 1 && lastTextModeSource = "ENTER")
-		Sleep, 90
+		Sleep(90)
 
 		if (wasEnterTextMode)
 		{
 			Toolbutton := 0
 			lastTextModeSource := ""
-			ToolTip("對話框已關閉，已切換為遊戲模式")
+			ShowTip("對話框已關閉，已切換為遊戲模式")
 			return
 		}
 
@@ -1410,42 +1587,46 @@ NeutronCancelStartupAutoHide(neutron) {
 
 			Toolbutton := 1
 			lastTextModeSource := "ENTER"
-			ToolTip("偵測到對話框(" . dialogState . ")，已切換為文字模式")
-			gosub,暫停讀秒循環喝水_Label
+			ShowTip("偵測到對話框(" . dialogState . ")，已切換為文字模式")
+			暫停讀秒循環喝水_Label()
 		}
 		else
 		{
 			Toolbutton := 0
 			lastTextModeSource := ""
-			ToolTip("對話框已關閉，已切換為遊戲模式")
+			ShowTip("對話框已關閉，已切換為遊戲模式")
 		}
 	return
 
 	;[Ctrl + F 強調物品區(熱鍵)]--------------------------------------------------------------------------------------------
 
-	~*<^F::
+}
+~*<^F:: {
 		if Toolbutton = 0
 		{
 			Toolbutton:= 1
 			lastTextModeSource:= "CTRLF"
-			ToolTip("偵測到使用Ctrl + F ,已切換為文字模式")
-			gosub,暫停讀秒循環喝水_Label
+			ShowTip("偵測到使用Ctrl + F ,已切換為文字模式")
+			暫停讀秒循環喝水_Label()
 		}
 	return
 
 	;[滑鼠區(熱鍵)]---------------------------------------------------------------------------------------------------------
 
-	~*LButton::
+}
+~*LButton:: {
 		If (開始時間 != "" && !GetKeyState("LButton", "P"))
 			開始時間:= ""
 		If 開始時間
 			return
 		開始時間:= A_TickCount
-		Hotkey, *LButton up, 左鍵彈起標籤, On
+		Hotkey("*LButton up", 左鍵彈起標籤, "On")
 	return
 
-	左鍵彈起標籤:
-		Hotkey, *LButton up, 左鍵彈起標籤, Off
+}
+左鍵彈起標籤(*) {
+	global
+		Hotkey("*LButton up", 左鍵彈起標籤, "Off")
 		時間長度:= A_TickCount - 開始時間
 		if (時間長度 >= 100)
 		{
@@ -1453,13 +1634,14 @@ NeutronCancelStartupAutoHide(neutron) {
 			{
 				Toolbutton:= 0
 				lastTextModeSource:= ""
-				ToolTip("偵測左鍵有長時間的按壓彈起,因此切換為遊戲模式")
+				ShowTip("偵測左鍵有長時間的按壓彈起,因此切換為遊戲模式")
 			}
 		}
 		開始時間:= ""
 	return
 
-	~*RButton::
+}
+~*RButton:: {
 		if (WASD模式 != 1 && WASD模式 != "1" && WASD模式 != "true")
 			return
 		If (右鍵開始時間 != "" && !GetKeyState("RButton", "P"))
@@ -1467,49 +1649,57 @@ NeutronCancelStartupAutoHide(neutron) {
 		If 右鍵開始時間
 			return
 		右鍵開始時間:= A_TickCount
-		Hotkey, *RButton up, 右鍵彈起標籤, On
+		Hotkey("*RButton up", 右鍵彈起標籤, "On")
 	return
 
-	右鍵彈起標籤:
-		Hotkey, *RButton up, 右鍵彈起標籤, Off
+}
+右鍵彈起標籤(*) {
+	global
+		Hotkey("*RButton up", 右鍵彈起標籤, "Off")
 		右鍵時間長度:= A_TickCount - 右鍵開始時間
 		if (右鍵時間長度 >= 80 && Toolbutton = 1)
 		{
 			Toolbutton:= 0
 			lastTextModeSource:= ""
-			ToolTip("偵測右鍵長按（WASD模式），已切換為遊戲模式")
+			ShowTip("偵測右鍵長按（WASD模式），已切換為遊戲模式")
 		}
 		右鍵開始時間:= ""
 	return
 
-	~<!<^LButton::
+}
+~<!<^LButton:: {
 		if Toolbutton = 0
 		{
 			Toolbutton:= 1
 			lastTextModeSource:= "PASTE"
-			ToolTip("偵測到物品貼上,已切換為文字模式")
-			gosub,暫停讀秒循環喝水_Label
+			ShowTip("偵測到物品貼上,已切換為文字模式")
+			暫停讀秒循環喝水_Label()
 		}
 	return
 
 	;[滑鼠連點區(熱鍵)]------------------------------------------------------------------------------------------------------
 
-	~*^LButton::
+}
+~*^LButton:: {
 		if (連點模式 = "[Ctrl + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
 			RunAutoClickLoop()
 	return
 
-	~*+LButton::
+}
+~*+LButton:: {
 		if (連點模式 = "[Shift + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
 			RunAutoClickLoop()
 	return
 
-	~*^LButton Up::
-	~*+LButton Up::
+}
+~*^LButton Up:: {
+}
+~*+LButton Up:: {
 		clickStop := true
 	return
 
-	~*MButton::
+}
+~*MButton:: {
 		if (IsSkillTriggerConfigured("MButton"))
 			HandleSkillKey("MButton")
 		if (連點模式 = "滑鼠滾輪按壓")
@@ -1519,69 +1709,75 @@ NeutronCancelStartupAutoHide(neutron) {
 				if (!WinActive("ahk_group PoEGames") || !(GetKeyState("MButton") || GetKeyState("MButton", "P")))
 					break
 				Click
-				Sleep, % 滑鼠連點速度
+				Sleep(滑鼠連點速度)
 			}
 		}
 	return
 
 	;[滑鼠連點設置數據讀取]------------------------------------------------------------------------------------------------------
 
-	讀取滑鼠連點速度:
+}
+讀取滑鼠連點速度(*) {
+	global
 		sec := GetProfileIniSection("按鍵模式切換")
-		Iniread, 滑鼠連點速度, sidtooldata.ini, %sec%, 滑鼠連點速度
+		滑鼠連點速度 := IniRead("sidtooldata.ini", sec, "滑鼠連點速度", "")
 		if 滑鼠連點速度 = error
-			滑鼠連點速度 = 25
+			滑鼠連點速度 := 25
 	Return
 
-	讀取連點模式:
+}
+讀取連點模式(*) {
+	global
 		sec := GetProfileIniSection("按鍵模式切換")
-		Iniread, 連點模式, sidtooldata.ini, %sec%, 連點模式, [Ctrl / Shift + 左鍵]
+		連點模式 := IniRead("sidtooldata.ini", sec, "連點模式", "[Ctrl / Shift + 左鍵]")
 		if (連點模式 = "ERROR" || 連點模式 = "")
 			連點模式 := "[Ctrl / Shift + 左鍵]"
 	Return
 
 	;[Ins循環技能區(熱鍵)]------------------------------------------------------------------------------------------
 
-	HK_Insert_Label:
+}
+HK_Insert_Label(*) {
+	global
 		if (Toolbutton = 1)
 		{
-			ToolTip("您現在是文字模式，已忽略循環技能切換")
+			ShowTip("您現在是文字模式，已忽略循環技能切換")
 			return
 		}
 		safeZonePausedLoop := false
-(StopUser = 0 ? (StopUser:= 1,ToolTip("循環技能已開啟")) : (StopUser:= 0,ToolTip("循環技能已關閉")))
+(StopUser = 0 ? (StopUser:= 1,ShowTip("循環技能已開啟")) : (StopUser:= 0,ShowTip("循環技能已關閉")))
 if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error" or 循環技能時間1 = "error" or 循環技能時間2 = "error" or 循環技能時間3 = "error")
 {
-  StopUser = 0
-  ToolTip("⚠️ 尚未完成循環技能設置，已為您開啟「⚔️ 技能連段與循環」...", 4000)
+  StopUser := 0
+  ShowTip("⚠️ 尚未完成循環技能設置，已為您開啟「⚔️ 技能連段與循環」...", 4000)
   OpenUISection("loop")
   return
 }
   if StopUser = 1
   {
-  Settimer,循環技能1,off
-  Settimer,循環技能2,off
-  Settimer,循環技能3,off
+  SetTimer(循環技能計時1, 0)
+  SetTimer(循環技能計時2, 0)
+  SetTimer(循環技能計時3, 0)
   if (Format("{:U}", Trim(循環技能時間1)) != "OFF" && 循環技能時間1 > 0)
   {
-    Gosub,循環技能1
-    Settimer,循環技能1,%循環技能時間1%,-1
+    循環技能計時1()
+    SetTimer(循環技能計時1, 循環技能時間1)
   }
   if (Format("{:U}", Trim(循環技能時間2)) != "OFF" && 循環技能時間2 > 0)
   {
-    Gosub,循環技能2
-    Settimer,循環技能2,%循環技能時間2%,-1
+    循環技能計時2()
+    SetTimer(循環技能計時2, 循環技能時間2)
   }
   if (Format("{:U}", Trim(循環技能時間3)) != "OFF" && 循環技能時間3 > 0)
   {
-    Gosub,循環技能3
-    Settimer,循環技能3,%循環技能時間3%,-1
+    循環技能計時3()
+    SetTimer(循環技能計時3, 循環技能時間3)
   }
   return
   }
   if StopUser = 0
   {
-  Gosub,關閉循環技能_Label
+  關閉循環技能_Label()
   return
   }
 return
@@ -1607,25 +1803,33 @@ ReleaseLoopSkillKey(skillRaw, timeRaw)
 		return
 	k := NormalizeSkillKeyName(skillRaw)
 	if (IsValidSkillKeyName(k))
-		Send, {%k% up}
+		Send("{" . k . " up}")
 }
 
-循環技能1:
+}
+循環技能計時1(*) {
+	global
 	RunLoopSkillSlot(循環技能1, 循環技能時間1)
 Return
 
-循環技能2:
+}
+循環技能計時2(*) {
+	global
 	RunLoopSkillSlot(循環技能2, 循環技能時間2)
 Return
 
-循環技能3:
+}
+循環技能計時3(*) {
+	global
 	RunLoopSkillSlot(循環技能3, 循環技能時間3)
 Return
 
-關閉循環技能_Label:
-	Settimer,循環技能1,off
-	Settimer,循環技能2,off
-	Settimer,循環技能3,off
+}
+關閉循環技能_Label(*) {
+	global
+	SetTimer(循環技能計時1, 0)
+	SetTimer(循環技能計時2, 0)
+	SetTimer(循環技能計時3, 0)
 	ReleaseLoopSkillKey(循環技能1, 循環技能時間1)
 	ReleaseLoopSkillKey(循環技能2, 循環技能時間2)
 	ReleaseLoopSkillKey(循環技能3, 循環技能時間3)
@@ -1633,44 +1837,50 @@ Return
 
 	;[Ins循環技能數據儲存與讀取]------------------------------------------------------------------------------------------
 
-	儲存循環技能設置:
+儲存循環技能設置(*) {
+	global
 		sec := GetProfileIniSection("循環技能")
-iniWrite,% 循環技能1,	sidtooldata.ini, %sec%, 循環技能1
-iniWrite,% 循環技能2,	sidtooldata.ini, %sec%, 循環技能2
-iniWrite,% 循環技能3,	sidtooldata.ini, %sec%, 循環技能3
-iniWrite,% 循環技能時間1, sidtooldata.ini, %sec%, 循環技能時間1
-iniWrite,% 循環技能時間2, sidtooldata.ini, %sec%, 循環技能時間2
-iniWrite,% 循環技能時間3, sidtooldata.ini, %sec%, 循環技能時間3
+IniWrite(循環技能1, "sidtooldata.ini", sec, "循環技能1")
+IniWrite(循環技能2, "sidtooldata.ini", sec, "循環技能2")
+IniWrite(循環技能3, "sidtooldata.ini", sec, "循環技能3")
+IniWrite(循環技能時間1, "sidtooldata.ini", sec, "循環技能時間1")
+IniWrite(循環技能時間2, "sidtooldata.ini", sec, "循環技能時間2")
+IniWrite(循環技能時間3, "sidtooldata.ini", sec, "循環技能時間3")
 Return
 
-讀取循環技能設置:
+}
+}
+讀取循環技能設置(*) {
+	global
 sec := GetProfileIniSection("循環技能")
-iniread,循環技能1 , sidtooldata.ini, %sec%, 循環技能1
-iniread,循環技能2 , sidtooldata.ini, %sec%, 循環技能2
-iniread,循環技能3 , sidtooldata.ini, %sec%, 循環技能3
-iniread,循環技能時間1 , sidtooldata.ini, %sec%, 循環技能時間1
-iniread,循環技能時間2 , sidtooldata.ini, %sec%, 循環技能時間2
-iniread,循環技能時間3 , sidtooldata.ini, %sec%, 循環技能時間3
+循環技能1 := IniRead("sidtooldata.ini", sec, "循環技能1", "")
+循環技能2 := IniRead("sidtooldata.ini", sec, "循環技能2", "")
+循環技能3 := IniRead("sidtooldata.ini", sec, "循環技能3", "")
+循環技能時間1 := IniRead("sidtooldata.ini", sec, "循環技能時間1", "")
+循環技能時間2 := IniRead("sidtooldata.ini", sec, "循環技能時間2", "")
+循環技能時間3 := IniRead("sidtooldata.ini", sec, "循環技能時間3", "")
 Return
 
 ;[End快速組隊(熱鍵)]------------------------------------------------------------------------------------------------------------
 
-HK_End_Label:
+}
+HK_End_Label(*) {
+	global
 if (快速組隊提醒 = "關閉")
 {
-	ClipSaved := ClipboardAll
-	Gosub,獲取對方id
+	ClipSaved := ClipboardAll()
+	獲取對方id()
 	if (移除後完好的ID = "")
 	{
-		Clipboard := ClipSaved
+		A_Clipboard := ClipSaved
 		ClipSaved := ""
-		ToolTip("⚠️ 未偵測到可邀請的密語玩家 ID", 3500)
+		ShowTip("⚠️ 未偵測到可邀請的密語玩家 ID", 3500)
 		return
 	}
-	WinActivate, ahk_group PoEGames
-	WinWaitActive, ahk_group PoEGames, , 1
+	WinActivate("ahk_group PoEGames")
+	WinWaitActive("ahk_group PoEGames", , 1)
 	SendChatSlashCommand("/invite " . 移除後完好的ID)
-	Clipboard := ClipSaved
+	A_Clipboard := ClipSaved
 	ClipSaved := ""
 }
 else
@@ -1680,174 +1890,190 @@ else
 		targetId := pendingPartyInviteId
 		pendingPartyInviteId := ""
 		pendingPartyInviteTick := 0
-		WinActivate, ahk_group PoEGames
-		WinWaitActive, ahk_group PoEGames, , 1
+		WinActivate("ahk_group PoEGames")
+		WinWaitActive("ahk_group PoEGames", , 1)
 		SendChatSlashCommand("/invite " . targetId)
-		ToolTip("📨 已送出組隊邀請：/invite " . targetId, 3000)
+		ShowTip("📨 已送出組隊邀請：/invite " . targetId, 3000)
 		return
 	}
-	ClipSaved := ClipboardAll
-	Gosub,獲取對方id
-	Clipboard := ClipSaved
+	ClipSaved := ClipboardAll()
+	獲取對方id()
+	A_Clipboard := ClipSaved
 	ClipSaved := ""
 	if (移除後完好的ID = "")
 	{
 		pendingPartyInviteId := ""
 		pendingPartyInviteTick := 0
-		ToolTip("⚠️ 未偵測到可邀請的密語玩家 ID", 3500)
+		ShowTip("⚠️ 未偵測到可邀請的密語玩家 ID", 3500)
 		return
 	}
 	pendingPartyInviteId := 移除後完好的ID
 	pendingPartyInviteTick := A_TickCount
 	hkEndDisp := FormatHotkeyDisplay(快捷鍵_End, "End")
-	ToolTip("🤝 待確認組隊玩家：【" . 移除後完好的ID . "】`r10 秒內再按一次 [" . hkEndDisp . "] 送出邀請，按 Esc 取消", 10000)
+	ShowTip("🤝 待確認組隊玩家：【" . 移除後完好的ID . "】`r10 秒內再按一次 [" . hkEndDisp . "] 送出邀請，按 Esc 取消", 10000)
 }
 Return
 
-獲取對方id:
-Clipboard := ""
-Send ^{enter}
-sleep 25
-Send ^{a}
-sleep 20
-Send ^{c}
-ClipWait, 0.25
-copiedChat := Clipboard
-Send {enter}
+}
+獲取對方id(*) {
+	global
+A_Clipboard := ""
+Send("^{enter}")
+Sleep(25)
+Send("^{a}")
+Sleep(20)
+Send("^{c}")
+ClipWait(0.25)
+copiedChat := A_Clipboard
+Send("{enter}")
 移除後完好的ID := ""
-if (RegExMatch(copiedChat, "^@([^\s]+)", mId))
-	移除後完好的ID := Trim(mId1)
+if (RegExMatch(copiedChat, "^@([^\s]+)", &mId))
+	移除後完好的ID := Trim(mId[1])
 return
 
-HK_WinEnd_ModeLabel:
+}
+HK_WinEnd_ModeLabel(*) {
+	global
 	if (快速組隊提醒 = "開啟")
 		快速組隊提醒:= "關閉"
 	else
 		快速組隊提醒:= "開啟"
 	sec := GetProfileIniSection("按鍵模式切換")
-	IniWrite, % 快速組隊提醒, sidtooldata.ini, %sec%, 快速組隊提醒
-	ToolTip("快速組隊提醒功能已變更為: " . 快速組隊提醒)
+	IniWrite(快速組隊提醒, "sidtooldata.ini", sec, "快速組隊提醒")
+	ShowTip("快速組隊提醒功能已變更為: " . 快速組隊提醒)
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 Return
 
-讀取快速組隊提醒功能_Label:
+}
+讀取快速組隊提醒功能_Label(*) {
+	global
  sec := GetProfileIniSection("按鍵模式切換")
- Iniread, 快速組隊提醒, sidtooldata.ini, %sec%, 快速組隊提醒
+ 快速組隊提醒 := IniRead("sidtooldata.ini", sec, "快速組隊提醒", "")
 Return
 
 ;[F1返回角色(熱鍵)]------------------------------------------------------------------------------------------------------------
 
-HK_F1_Label:
+}
+HK_F1_Label(*) {
+	global
 if Toolbutton = 1
 {
-ToolTip(GetTextModeExitHint())
+ShowTip(GetTextModeExitHint())
 }
 else
 {
 	if (F1模式 = "error" || F1模式 = "")
 	{
 		hkF1Disp := FormatHotkeyDisplay(快捷鍵_F1, "F1")
-		ToolTip("ℹ️ 尚未選擇返角模式，請按 Win + " . hkF1Disp . " 切換或於設定視窗調整。", 4000)
+		ShowTip("ℹ️ 尚未選擇返角模式，請按 Win + " . hkF1Disp . " 切換或於設定視窗調整。", 4000)
 		return
 	}
 	if F1模式 = 返角模式
-	gosub,返角
+	返角()
 	if F1模式 = 原始鍵盤模式
 	{
 	cleanF1Key:= CleanKeyName(快捷鍵_F1)
-	send {%cleanF1Key%}
+	Send("{" . cleanF1Key . "}")
 	}
 }
 return
 
-HK_WinF1_ModeLabel:
+}
+HK_WinF1_ModeLabel(*) {
+	global
 	if (F1模式 = "返角模式")
 		F1模式:= "原始鍵盤模式"
 	else
 		F1模式:= "返角模式"
 	sec := GetProfileIniSection("按鍵模式切換")
-	IniWrite, % F1模式, sidtooldata.ini, %sec%, F1模式
-	ToolTip("F1按鍵已變更為: " . F1模式)
+	IniWrite(F1模式, "sidtooldata.ini", sec, "F1模式")
+	ShowTip("F1按鍵已變更為: " . F1模式)
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 return
 
 ;[F1返回角色(指令)]------------------------------------------------------------------------------------------------------
 
-返角:
+}
+返角(*) {
+	global
 Critical
-	gosub,暫停讀秒循環喝水_Label
+	暫停讀秒循環喝水_Label()
 	BlockInput On
-        Send {Enter}
-        Sleep 100
-        Send {NumpadDiv}
-        Send {Shift down}
-	Send exit
-        Send {Shift up}
-        Send {Enter}
+        Send("{Enter}")
+        Sleep(100)
+        Send("{NumpadDiv}")
+        Send("{Shift down}")
+	Send("exit")
+        Send("{Shift up}")
+        Send("{Enter}")
 	BlockInput Off
-	ToolTip("3秒後自動Enter登入")
-	Sleep 1000
-	ToolTip("2秒後自動Enter登入")
-	Sleep 1000
-	ToolTip("1秒後自動Enter登入")
-	Sleep 1000
-	ToolTip("0秒後自動Enter登入")
+	ShowTip("3秒後自動Enter登入")
+	Sleep(1000)
+	ShowTip("2秒後自動Enter登入")
+	Sleep(1000)
+	ShowTip("1秒後自動Enter登入")
+	Sleep(1000)
+	ShowTip("0秒後自動Enter登入")
 	if WinActive("ahk_group PoEGames")
-		Send {Enter}
+		Send("{Enter}")
 return
 
-讀取F1按鍵模式:
+}
+讀取F1按鍵模式(*) {
+	global
  sec := GetProfileIniSection("按鍵模式切換")
- Iniread, F1模式, sidtooldata.ini, %sec%, F1模式
+ F1模式 := IniRead("sidtooldata.ini", sec, "F1模式", "")
 Return
 
 ;[F2回復模式(熱鍵)]------------------------------------------------------------------------------------------------------
 
-HK_F2_Label:
+}
+HK_F2_Label(*) {
+	global
 if Toolbutton = 1
 {
-ToolTip(GetTextModeExitHint())
+ShowTip(GetTextModeExitHint())
 }
 else
 {
 	if (回復模式 = "error" || 回復模式 = "")
 	{
 		hkF2Disp := FormatHotkeyDisplay(快捷鍵_F2, "F2")
-		ToolTip("ℹ️ 尚未選擇回復模式，請按 Win + " . hkF2Disp . " 切換或於設定視窗調整。", 4000)
+		ShowTip("ℹ️ 尚未選擇回復模式，請按 Win + " . hkF2Disp . " 切換或於設定視窗調整。", 4000)
 		return
 	}
 	if 回復模式 = 暫離
 	{
 	  if StopUser = 0
 	  {
-	  Gosub,暫離
+	  暫離()
 	  }
 	  if StopUser = 1
 	  {
-	  StopUser = 0
-	  Gosub,關閉循環技能_Label
+	  StopUser := 0
+	  關閉循環技能_Label()
 	  hkInsDisp := FormatHotkeyDisplay(快捷鍵_Insert, "Insert")
-	  ToolTip("已關閉 [" . hkInsDisp . "] 技能循環，進入暫離狀態。 ")
-	  Gosub,暫離
+	  ShowTip("已關閉 [" . hkInsDisp . "] 技能循環，進入暫離狀態。 ")
+	  暫離()
 	  }
 	}
 	if 回復模式 = 勿擾
-	Gosub,勿擾
+	勿擾()
 	if 回復模式 = 自動回復
 	{
 		if (自動回復內容 = "error" || Trim(自動回復內容) = "")
 		{
-			ToolTip("⚠️ 尚未設定自動回復內容，請於「⚙️ 總覽與快速開關 → 💬 快速指令」填寫。", 4000)
+			ShowTip("⚠️ 尚未設定自動回復內容，請於「⚙️ 總覽與快速開關 → 💬 快速指令」填寫。", 4000)
 			OpenUISection("intro")
 			return
 		}
 		else
 		{
-			Gosub,自動回復
+			自動回復()
 		}
 	}
 	return
@@ -1855,31 +2081,39 @@ else
 }
 return
 
+}
 SendChatSlashCommand(cmdText) {
 	cleanCmd := RegExReplace(cmdText, "[\r\n]+", " ")
 	ReleaseInputModifiers()
 	BlockInput On
-	Send {Enter}
-	Sleep 55
-	Send, {Text}%cleanCmd%
-	Sleep 45
-	Send {Enter}
+	Send("{Enter}")
+	Sleep(55)
+	Send("{Text}" . cleanCmd)
+	Sleep(45)
+	Send("{Enter}")
 	BlockInput Off
 }
 
-暫離:
+暫離(*) {
+	global
 	SendChatSlashCommand("/afk")
 return
 
-勿擾:
+}
+勿擾(*) {
+	global
 	SendChatSlashCommand("/dnd")
 Return
 
-自動回復:
+}
+自動回復(*) {
+	global
 	SendChatSlashCommand("/autoreply " . 自動回復內容)
 Return
 
-HK_WinF2_ModeLabel:
+}
+HK_WinF2_ModeLabel(*) {
+	global
 	if (回復模式 = "暫離")
 		回復模式:= "勿擾"
 	else if (回復模式 = "勿擾")
@@ -1887,35 +2121,41 @@ HK_WinF2_ModeLabel:
 	else
 		回復模式:= "暫離"
 	sec := GetProfileIniSection("按鍵模式切換")
-	IniWrite, % 回復模式, sidtooldata.ini, %sec%, 回復模式
-	ToolTip("F2回復模式已切換為: " . 回復模式)
+	IniWrite(回復模式, "sidtooldata.ini", sec, "回復模式")
+	ShowTip("F2回復模式已切換為: " . 回復模式)
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 return
 
-讀取回復模式:
+}
+讀取回復模式(*) {
+	global
  sec := GetProfileIniSection("按鍵模式切換")
- Iniread, 回復模式, sidtooldata.ini, %sec%, 回復模式
+ 回復模式 := IniRead("sidtooldata.ini", sec, "回復模式", "")
 Return
 
-讀取自動回復內容:
-iniread, 自動回復內容, sidtooldata.ini, 設定自動回復內容, 自動回復內容
+}
+讀取自動回復內容(*) {
+	global
+自動回復內容 := IniRead("sidtooldata.ini", "設定自動回復內容", "自動回復內容", "")
 Return
 
 ;[F3清空背包區(熱鍵)]------------------------------------------------------------------------------------------------------------
 
-HK_F3_Label:
+}
+HK_F3_Label(*) {
+	global
 if Toolbutton = 1
 {
-ToolTip(GetTextModeExitHint())
+ShowTip(GetTextModeExitHint())
 }
 else
 {
 Critical
 	if (背包左上_X = "error" or 背包右下_X = "error" or 背包左上_X = "ERROR" or 背包右下_X = "ERROR" or 背包左上_X = "" or 背包右下_X = "" or 背包左上_X = "未設定" or 背包右下_X = "未設定" or !RegExMatch(背包左上_X, "^\d+$") or !RegExMatch(背包右下_X, "^\d+$"))
 	{
-		ToolTip("⚠️ 尚未設定背包首末格座標，已為您開啟「📍 座標與顏色定位」...", 4500)
+		ShowTip("⚠️ 尚未設定背包首末格座標，已為您開啟「📍 座標與顏色定位」...", 4500)
 		OpenUISection("anchor")
 		return
 	}
@@ -1926,34 +2166,36 @@ Critical
 	}
 	if (InStr(清包模式, "按壓"))
 	{
-	gosub,一鍵清包
+	一鍵清包()
 	}
 	if (InStr(清包模式, "自動"))
 	{
-	gosub,一鍵清包
+	一鍵清包()
 	}
 	if (InStr(清包模式, "掃描"))
 	{
 		if (背包初始顏色1 = "error" and 背包初始顏色2 = "error")
 		{
-			ToolTip("⚠️ 掃描式清包尚未校準空背包背景色！請清空背包後至「🎒 清包設置 → 📸 擷取空背包背景色」。", 5000)
+			ShowTip("⚠️ 掃描式清包尚未校準空背包背景色！請清空背包後至「🎒 清包設置 → 📸 擷取空背包背景色」。", 5000)
 			return
 		}
 		else
 		{
-			gosub,快速掃描並存倉
+			快速掃描並存倉()
 		}
 	}
 	if 清包模式 = 變更顏色定位
 	{
-	gosub,快速掃描背包顏色並儲存
+	快速掃描背包顏色並儲存()
 	return
 	}
 return
 }
 return
 
-HK_WinF3_ModeLabel:
+}
+HK_WinF3_ModeLabel(*) {
+	global
 	if (清包模式 = "按壓式")
 		清包模式:= "自動式"
 	else if (清包模式 = "自動式")
@@ -1961,34 +2203,38 @@ HK_WinF3_ModeLabel:
 	else
 		清包模式:= "按壓式"
 	sec := GetProfileIniSection("按鍵模式切換")
-	IniWrite, % 清包模式, sidtooldata.ini, %sec%, 清包模式
-	ToolTip("F3清包模式已變更為: " . 清包模式)
+	IniWrite(清包模式, "sidtooldata.ini", sec, "清包模式")
+	ShowTip("F3清包模式已變更為: " . 清包模式)
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 return
 
-讀取F3按鍵模式:
+}
+讀取F3按鍵模式(*) {
+	global
  sec := GetProfileIniSection("按鍵模式切換")
- Iniread, 清包模式, sidtooldata.ini, %sec%, 清包模式, 自動式
+ 清包模式 := IniRead("sidtooldata.ini", sec, "清包模式", "自動式")
  if (清包模式 = "ERROR" || 清包模式 = "")
 	清包模式 := "自動式"
  else if (InStr(清包模式, "快搜") || 清包模式 = "掃描快搜翻頁")
 	清包模式 := "掃描式"
 Return
 
-讀取清包保留格:
+}
+讀取清包保留格(*) {
+	global
 	sec := GetProfileIniSection("清包設置")
-	IniRead, 清包保留格, sidtooldata.ini, %sec%, 清包保留格, %A_Space%
+	清包保留格 := IniRead("sidtooldata.ini", sec, "清包保留格", A_Space)
 	if (清包保留格 = "ERROR")
 		清包保留格:= ""
 	清包保留格:= Trim(清包保留格)
 	global 清包保留Array:= {}
-	Loop, 60
+	Loop 60
 		清包保留Array[A_Index] := 0
 	if (清包保留格 != "")
 	{
-		Loop, Parse, 清包保留格, `,
+		Loop Parse, 清包保留格, "`,"
 		{
 			idx:= Trim(A_LoopField)
 			if (idx >= 1 && idx <= 60)
@@ -1997,16 +2243,20 @@ Return
 	}
 return
 
-儲存清包保留格:
+}
+儲存清包保留格(*) {
+	global
 	sec := GetProfileIniSection("清包設置")
-	IniWrite, % 清包保留格, sidtooldata.ini, %sec%, 清包保留格
+	IniWrite(清包保留格, "sidtooldata.ini", sec, "清包保留格")
 return
 
-讀取補充傳送卷軸設置:
+}
+讀取補充傳送卷軸設置(*) {
+	global
 	sec := GetProfileIniSection("清包設置")
-	IniRead, 補充傳送卷軸, sidtooldata.ini, %sec%, 補充傳送卷軸, 0
-	IniRead, 傳送卷軸_X, sidtooldata.ini, %sec%, 傳送卷軸_X, 0
-	IniRead, 傳送卷軸_Y, sidtooldata.ini, %sec%, 傳送卷軸_Y, 0
+	補充傳送卷軸 := IniRead("sidtooldata.ini", sec, "補充傳送卷軸", "0")
+	傳送卷軸_X := IniRead("sidtooldata.ini", sec, "傳送卷軸_X", "0")
+	傳送卷軸_Y := IniRead("sidtooldata.ini", sec, "傳送卷軸_Y", "0")
 return
 
 RefillPortalScroll()
@@ -2014,93 +2264,99 @@ RefillPortalScroll()
 	global 傳送卷軸_X, 傳送卷軸_Y
 	if (傳送卷軸_X <= 0 || 傳送卷軸_Y <= 0)
 	{
-		ToolTip("⚠️ 已啟用補充傳送卷軸，請先於「清包設置」抓取傳送卷軸座標！")
+		ShowTip("⚠️ 已啟用補充傳送卷軸，請先於「清包設置」抓取傳送卷軸座標！")
 		return false
 	}
 	; 加強移動與按壓停留時間，避免 SetMouseDelay, -1 造成 Ctrl+點擊漏接而變成先清倉
-	MouseMove, %傳送卷軸_X%, %傳送卷軸_Y%, 0
-	Sleep, 60
-	Send, {Ctrl down}
-	Sleep, 50
-	Click, Down
-	Sleep, 35
-	Click, Up
-	Sleep, 50
-	Send, {Ctrl up}
-	Sleep, 80
+	MouseMove(傳送卷軸_X, 傳送卷軸_Y, 0)
+	Sleep(60)
+	Send("{Ctrl down}")
+	Sleep(50)
+	Click("Down")
+	Sleep(35)
+	Click("Up")
+	Sleep(50)
+	Send("{Ctrl up}")
+	Sleep(80)
 	return true
 }
 
 ;[F3快速掃描背包區].............................................................................................................................
 
-讀取背包初始顏色:
-	Loop, 60
+}
+讀取背包初始顏色(*) {
+	global
+	Loop 60
 		背包初始顏色%A_Index% := "error"
 	sec := GetProfileIniSection("快速掃描顏色")
-	IniRead, colorSection, sidtooldata.ini, %sec%
+	colorSection := IniRead("sidtooldata.ini", sec)
 	if (colorSection != "" && colorSection != "ERROR")
 	{
-		Loop, Parse, colorSection, `n, `r
+		Loop Parse, colorSection, "`n", "`r"
 		{
-			if (RegExMatch(A_LoopField, "^背包初始顏色(\d+)=(.*)$", m))
-				背包初始顏色%m1% := m2
+			if (RegExMatch(A_LoopField, "^背包初始顏色(\d+)=(.*)$", &m))
+				背包初始顏色%m[1]% := m[2]
 		}
 	}
 return
 
-快速掃描背包顏色並儲存:
+}
+快速掃描背包顏色並儲存(*) {
+	global
 	迴圈狀態:= 0
 	掃描顏色Array:= []
-	ToolTip, 開始掃描背包顏色..., 0, 0, 1
-	loop % 掃描水平數量
+	ToolTip("開始掃描背包顏色...", 0, 0, 1)
+	Loop 掃描水平數量
 	{
 		colIdx:= A_Index
 		PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		loop % 掃描垂直數量
+		Loop 掃描垂直數量
 		{
 			rowIdx:= A_Index
 			PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-			PixelGetColor, pcol, % PosX, % PosY, Fast RGB
+			pcol := PixelGetColor(PosX, PosY)
 			掃描顏色Array.Push(pcol)
 			迴圈狀態:= 迴圈狀態 + 1
 			背包初始顏色%迴圈狀態% := pcol
 		}
-		ToolTip, % "掃描進度: " . 迴圈狀態 . " / 60", 0, 22, 2
+		ToolTip("掃描進度: " . 迴圈狀態 . " / 60", 0, 22, 2)
 	}
-	ToolTip,,,,2
-	ToolTip,,,,1
+	ToolTip("", , , 2)
+	ToolTip("", , , 1)
 	; 掃描完成後批次寫入 INI
 	sec := GetProfileIniSection("快速掃描顏色")
 	for idx, val in 掃描顏色Array
-		iniWrite, % val, sidtooldata.ini, %sec%, 背包初始顏色%idx%
-	ToolTip("✅ 已完成 60 格空背包背景色擷取與儲存！", 4000)
+		IniWrite(val, "sidtooldata.ini", sec, "背包初始顏色" . idx)
+	ShowTip("✅ 已完成 60 格空背包背景色擷取與儲存！", 4000)
 return
 
+}
 NeutronCalibrateBagColors(neutron) {
 	global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y, lastUISection
 	if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
 	{
-		ToolTip("⚠️ 請先至「📍 座標與顏色定位」抓取背包首末格座標！", 4000)
+		ShowTip("⚠️ 請先至「📍 座標與顏色定位」抓取背包首末格座標！", 4000)
 		return
 	}
 	neutron.Hide()
 	if WinExist("ahk_group PoEGames")
 	{
-		WinActivate, ahk_group PoEGames
-		WinWaitActive, ahk_group PoEGames,, 1
+		WinActivate("ahk_group PoEGames")
+		WinWaitActive("ahk_group PoEGames", , 1)
 	}
-	Sleep, 250
-	gosub, 快速掃描背包顏色並儲存
+	Sleep(250)
+	快速掃描背包顏色並儲存()
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 	OpenUISection(lastUISection != "" ? lastUISection : "clearbag")
 }
 
-一鍵清包:
+一鍵清包(*) {
+	global
 cleanF3Key:= CleanKeyName(快捷鍵_F3)
-send {ctrl down}
-loop % 掃描水平數量
+Send("{ctrl down}")
+Loop 掃描水平數量
 {
 colIdx:= A_Index
 PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
@@ -2108,9 +2364,9 @@ PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
 	{
 		if not(GetKeyState(cleanF3Key,"P"))
 		{
-		send {ctrl up}
-		send {%cleanF3Key% up}
-		ToolTip,,,,3
+		Send("{ctrl up}")
+		Send("{" . cleanF3Key . " up}")
+		ToolTip("", , , 3)
 		return
 		}
 	}
@@ -2118,106 +2374,109 @@ PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
 	{
 		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
-		send {%cleanF3Key% up}
-		send {ctrl up}
-		ToolTip,,,,3
+		Send("{" . cleanF3Key . " up}")
+		Send("{ctrl up}")
+		ToolTip("", , , 3)
 		return
 		}
 	}
-loop % 掃描垂直數量
+Loop 掃描垂直數量
 {
 rowIdx:= A_Index
 slotIdx:= (colIdx - 1) * 掃描垂直數量 + rowIdx
 if (清包保留Array[slotIdx])
 	continue
 PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-MouseClick,, % PosX, % PosY,1,0
+MouseClick(, PosX, PosY, 1, 0)
 	if (InStr(清包模式, "按壓"))
 	{
-		ToolTip, % "鬆開[" . cleanF3Key . "]停止。", 0,22,3
+		ToolTip("鬆開[" . cleanF3Key . "]停止。", 0, 22, 3)
 		if not(GetKeyState(cleanF3Key,"P"))
 		{
-		send {ctrl up}
-		send {%cleanF3Key% up}
-		ToolTip,,,,3
+		Send("{ctrl up}")
+		Send("{" . cleanF3Key . " up}")
+		ToolTip("", , , 3)
 		return
 		}
 	}
 	if (InStr(清包模式, "自動"))
 	{
-		ToolTip, % "按[Esc]或[~]停止。", 0,22,3
+		ToolTip("按[Esc]或[~]停止。", 0, 22, 3)
 		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
-		send {%cleanF3Key% up}
-		send {ctrl up}
-		ToolTip,,,,3
+		Send("{" . cleanF3Key . " up}")
+		Send("{ctrl up}")
+		ToolTip("", , , 3)
 		return
 		}
 	}
 }
 }
-ToolTip,,,,3
-send {ctrl up}
+ToolTip("", , , 3)
+Send("{ctrl up}")
 return
 
-快速掃描並存倉:
+}
+快速掃描並存倉(*) {
+	global
 迴圈狀態:= 0
-CoordMode, Pixel, Screen
+CoordMode("Pixel", "Screen")
 global 存倉掃描顏色Array:= []
 {
  存倉掃描顏色Array:= []
- send {ctrl down}
- loop % 掃描水平數量
+ Send("{ctrl down}")
+ Loop 掃描水平數量
 	{
 	if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 	{
-	send {ctrl up}
-	send {Shift up}
-	ToolTip,,,,3
-	ToolTip,,,,2
-	ToolTip,,,,1
+	Send("{ctrl up}")
+	Send("{Shift up}")
+	ToolTip("", , , 3)
+	ToolTip("", , , 2)
+	ToolTip("", , , 1)
 	Break
 	Return
 	}
 	colIdx:= A_Index
 	PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-	loop % 掃描垂直數量
+	Loop 掃描垂直數量
 		{
 		rowIdx:= A_Index
 		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
-		send {ctrl up}
-		send {Shift up}
-		ToolTip,,,,3
-		ToolTip,,,,2
-		ToolTip,,,,1
+		Send("{ctrl up}")
+		Send("{Shift up}")
+		ToolTip("", , , 3)
+		ToolTip("", , , 2)
+		ToolTip("", , , 1)
 		Break
 		Return
 		}
 		PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-		ToolTip, % "掃描: " PosX "/" PosY "，按[Esc]或[~]停止。", 0,0,1
-		PixelGetColor, pcol2, % PosX, % PosY, Fast RGB
+		ToolTip("掃描: " PosX "/" PosY "，按[Esc]或[~]停止。", 0, 0, 1)
+		pcol2 := PixelGetColor(PosX, PosY)
 		存倉掃描顏色Array.Push(pcol2)
 		迴圈狀態:= 迴圈狀態 +1
-		ToolTip, % "掃描格子數: " 迴圈狀態 " /60 ，按[Esc]或[~]停止。"  , 0,22,2
+		ToolTip("掃描格子數: " 迴圈狀態 " /60 ，按[Esc]或[~]停止。", 0, 22, 2)
 			if (清包保留Array[迴圈狀態])
 				continue
 			if (!IsColorWithinTolerance(pcol2, 背包初始顏色%迴圈狀態%, 12))
 			{
-			MouseClick,, % PosX, % PosY,1,0
+			MouseClick(, PosX, PosY, 1, 0)
 			}
 		}
 	}
- ToolTip,,,,3
- ToolTip,,,,2
- ToolTip,,,,1
- ToolTip("背包已淨空或停止。 ")
- send {ctrl up}
+ ToolTip("", , , 3)
+ ToolTip("", , , 2)
+ ToolTip("", , , 1)
+ ShowTip("背包已淨空或停止。 ")
+ Send("{ctrl up}")
 }
 return
 
 ;[F7座標定位區]------------------------------------------------------------------------------------------------------
 
+}
 FormatHotkeyDisplay(hkStr, fallback := "F7") {
 	s := RegExReplace(Trim(hkStr), "^[~*$]+", "")
 	if (s = "")
@@ -2246,40 +2505,43 @@ FormatHotkeyDisplay(hkStr, fallback := "F7") {
 	return (keyPart != "") ? (mods . keyPart) : fallback
 }
 
-HK_WinF7_ModeLabel:
+HK_WinF7_ModeLabel(*) {
+	global
 	hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
-	ToolTip("ℹ️ 目前的抓取座標熱鍵為 [" . hkF7Disp . "]，請直接按該鍵觸發（無 Win 組合切換模式）。", 3000)
+	ShowTip("ℹ️ 目前的抓取座標熱鍵為 [" . hkF7Disp . "]，請直接按該鍵觸發（無 Win 組合切換模式）。", 3000)
 return
 
-HK_F7_Label:
+}
+HK_F7_Label(*) {
+	global
 	if (捕捉模式 = 1)
 	{
-		SetTimer, UpdateCaptureOverlay, Off
+		SetTimer(UpdateCaptureOverlay, 0)
 		HideCaptureOverlay()
-		MouseGetPos, capX, capY
-		PixelGetColor, capC, %capX%, %capY%, RGB
-		ToolTip("")
+		MouseGetPos(&capX, &capY)
+		capC := PixelGetColor(capX, capY)
+		ShowTip("")
 		if (捕捉類型 = "color")
 		{
 			if (捕捉代號 = 5 || 捕捉代號 = 6)
 			{
 				; F7 抓點當下探測左右同色安全寬度，確保基準點未貼邊或點到雜訊
 				leftSpan := 0
-				Loop, 20
+				Loop 20
 				{
 					testX := capX - (A_Index * 6)
 					if (testX < 0)
 						break
-					PixelGetColor, testC, %testX%, %capY%, Fast RGB
+					testC := PixelGetColor(testX, capY)
 					if !IsColorWithinTolerance(testC, capC, 20)
 						break
 					leftSpan += 6
 				}
 				rightSpan := 0
-				Loop, 20
+				Loop 20
 				{
 					testX := capX + (A_Index * 6)
-					PixelGetColor, testC, %testX%, %capY%, Fast RGB
+					testC := PixelGetColor(testX, capY)
 					if !IsColorWithinTolerance(testC, capC, 20)
 						break
 					rightSpan += 6
@@ -2287,7 +2549,7 @@ HK_F7_Label:
 				totalSpan := leftSpan + rightSpan
 				if (totalSpan < 24)
 				{
-					ToolTip("⚠️ 偵測到的背景同色寬度過窄 (" . totalSpan . "px)，可能點到邊框或雜訊，建議重抓輸入框內側！")
+					ShowTip("⚠️ 偵測到的背景同色寬度過窄 (" . totalSpan . "px)，可能點到邊框或雜訊，建議重抓輸入框內側！")
 				}
 				else
 				{
@@ -2296,17 +2558,17 @@ HK_F7_Label:
 						capX += 24
 					else if (rightSpan < 18 && leftSpan >= 36)
 						capX -= 24
-					ToolTip("已設定對話框(" . (捕捉代號 - 4) . ")偵測點，安全寬度約 " . totalSpan . "px")
+					ShowTip("已設定對話框(" . (捕捉代號 - 4) . ")偵測點，安全寬度約 " . totalSpan . "px")
 				}
 			}
 			PosX:= ["","","","","顏色5_X","顏色6_X"]
 			PosY:= ["","","","","顏色5_Y","顏色6_Y"]
 			CosA:= ["","","","","顏色5_C","顏色6_C"]
 			secColor := GetProfileIniSection("顏色座標")
-			iniWrite,% capX, sidtooldata.ini, %secColor%, % PosX[捕捉代號]
-			iniWrite,% capY, sidtooldata.ini, %secColor%, % PosY[捕捉代號]
-			iniWrite,% capC, sidtooldata.ini, %secColor%, % CosA[捕捉代號]
-			gosub,座標顏色讀取
+			IniWrite(capX, "sidtooldata.ini", secColor, PosX[捕捉代號])
+			IniWrite(capY, "sidtooldata.ini", secColor, PosY[捕捉代號])
+			IniWrite(capC, "sidtooldata.ini", secColor, CosA[捕捉代號])
+			座標顏色讀取()
 		}
 		else if (捕捉類型 = "bag")
 		{
@@ -2314,11 +2576,11 @@ HK_F7_Label:
 			PosY:= ["背包左上_Y","背包右下_Y"]
 			CosA:= ["背包左上_C","背包右下_C"]
 			secBag := GetProfileIniSection("背包定位")
-			iniWrite,% capX, sidtooldata.ini, %secBag%, % PosX[捕捉代號]
-			iniWrite,% capY, sidtooldata.ini, %secBag%, % PosY[捕捉代號]
-			iniWrite,% capC, sidtooldata.ini, %secBag%, % CosA[捕捉代號]
-			gosub,讀取F7背包定位內容
-			gosub,背包運算作業
+			IniWrite(capX, "sidtooldata.ini", secBag, PosX[捕捉代號])
+			IniWrite(capY, "sidtooldata.ini", secBag, PosY[捕捉代號])
+			IniWrite(capC, "sidtooldata.ini", secBag, CosA[捕捉代號])
+			讀取F7背包定位內容()
+			背包運算作業()
 		}
 		else if (捕捉類型 = "haggle")
 		{
@@ -2326,19 +2588,19 @@ HK_F7_Label:
 			{
 				確認按鈕_X:= capX
 				確認按鈕_Y:= capY
-				iniWrite,% capX, sidtooldata.ini, 討價還價定位, 確認按鈕_X
-				iniWrite,% capY, sidtooldata.ini, 討價還價定位, 確認按鈕_Y
-				ToolTip("已設定討價還價【確認按鈕】座標: " . capX . ", " . capY)
+				IniWrite(capX, "sidtooldata.ini", "討價還價定位", "確認按鈕_X")
+				IniWrite(capY, "sidtooldata.ini", "討價還價定位", "確認按鈕_Y")
+				ShowTip("已設定討價還價【確認按鈕】座標: " . capX . ", " . capY)
 			}
 			else if (捕捉代號 = 2)
 			{
 				重骰按鈕_X:= capX
 				重骰按鈕_Y:= capY
-				iniWrite,% capX, sidtooldata.ini, 討價還價定位, 重骰按鈕_X
-				iniWrite,% capY, sidtooldata.ini, 討價還價定位, 重骰按鈕_Y
-				ToolTip("已設定討價還價【重骰按鈕】座標: " . capX . ", " . capY)
+				IniWrite(capX, "sidtooldata.ini", "討價還價定位", "重骰按鈕_X")
+				IniWrite(capY, "sidtooldata.ini", "討價還價定位", "重骰按鈕_Y")
+				ShowTip("已設定討價還價【重骰按鈕】座標: " . capX . ", " . capY)
 			}
-			gosub,讀取討價還價定位
+			讀取討價還價定位()
 		}
 		else if (捕捉類型 = "gemSwap")
 		{
@@ -2347,19 +2609,19 @@ HK_F7_Label:
 			{
 				寶石1_X:= capX
 				寶石1_Y:= capY
-				iniWrite,% capX, sidtooldata.ini, %secGem%, 寶石1_X
-				iniWrite,% capY, sidtooldata.ini, %secGem%, 寶石1_Y
-				ToolTip("已設定【交換寶石1】座標: " . capX . ", " . capY)
+				IniWrite(capX, "sidtooldata.ini", secGem, "寶石1_X")
+				IniWrite(capY, "sidtooldata.ini", secGem, "寶石1_Y")
+				ShowTip("已設定【交換寶石1】座標: " . capX . ", " . capY)
 			}
 			else if (捕捉代號 = 2)
 			{
 				寶石2_X:= capX
 				寶石2_Y:= capY
-				iniWrite,% capX, sidtooldata.ini, %secGem%, 寶石2_X
-				iniWrite,% capY, sidtooldata.ini, %secGem%, 寶石2_Y
-				ToolTip("已設定【交換寶石2】座標: " . capX . ", " . capY)
+				IniWrite(capX, "sidtooldata.ini", secGem, "寶石2_X")
+				IniWrite(capY, "sidtooldata.ini", secGem, "寶石2_Y")
+				ShowTip("已設定【交換寶石2】座標: " . capX . ", " . capY)
 			}
-			gosub,讀取交換寶石定位
+			讀取交換寶石定位()
 		}
 		else if (捕捉類型 = "craft")
 		{
@@ -2369,21 +2631,21 @@ HK_F7_Label:
 			cName := craftNames[捕捉代號]
 			if (cKey != "")
 			{
-				iniWrite, % capX, sidtooldata.ini, 自動洗詞定位, % cKey . "_X"
-				iniWrite, % capY, sidtooldata.ini, 自動洗詞定位, % cKey . "_Y"
-				ToolTip("已設定【" . cName . "】座標: " . capX . ", " . capY)
+				IniWrite(capX, "sidtooldata.ini", "自動洗詞定位", cKey . "_X")
+				IniWrite(capY, "sidtooldata.ini", "自動洗詞定位", cKey . "_Y")
+				ShowTip("已設定【" . cName . "】座標: " . capX . ", " . capY)
 			}
-			gosub, 讀取洗詞設置
+			讀取洗詞設置()
 		}
 		else if (捕捉類型 = "portalScroll")
 		{
 			傳送卷軸_X := capX
 			傳送卷軸_Y := capY
 			secBag := GetProfileIniSection("清包設置")
-			iniWrite, % capX, sidtooldata.ini, %secBag%, 傳送卷軸_X
-			iniWrite, % capY, sidtooldata.ini, %secBag%, 傳送卷軸_Y
-			ToolTip("已設定【傳送卷軸】座標: " . capX . ", " . capY)
-			gosub, 讀取補充傳送卷軸設置
+			IniWrite(capX, "sidtooldata.ini", secBag, "傳送卷軸_X")
+			IniWrite(capY, "sidtooldata.ini", secBag, "傳送卷軸_Y")
+			ShowTip("已設定【傳送卷軸】座標: " . capX . ", " . capY)
+			讀取補充傳送卷軸設置()
 		}
 		else if (捕捉類型 = "poe2Bench")
 		{
@@ -2392,40 +2654,40 @@ HK_F7_Label:
 			p2N := GetAnchorDisplayName("poe2Bench", 捕捉代號)
 			if (p2K != "")
 			{
-				iniWrite, % capX, sidtooldata.ini, PoE2_工作台定位, % p2K . "_X"
-				iniWrite, % capY, sidtooldata.ini, PoE2_工作台定位, % p2K . "_Y"
-				ToolTip("已設定 PoE 2【" . p2N . "】座標: " . capX . ", " . capY)
+				IniWrite(capX, "sidtooldata.ini", "PoE2_工作台定位", p2K . "_X")
+				IniWrite(capY, "sidtooldata.ini", "PoE2_工作台定位", p2K . "_Y")
+				ShowTip("已設定 PoE 2【" . p2N . "】座標: " . capX . ", " . capY)
 			}
-			gosub, 讀取PoE2設置
+			讀取PoE2設置()
 		}
 		try {
-			neutron.wnd.updateAnchorPoint(捕捉類型, 捕捉代號, capX, capY, capC)
+			WebCallJS("updateAnchorPoint", 捕捉類型, 捕捉代號, capX, capY, capC)
 		} catch {
-			neutron.wnd.eval("updateAnchorPoint('" . 捕捉類型 . "'," . 捕捉代號 . "," . capX . "," . capY . ",'" . capC . "')")
+			WebCallJS("eval", "updateAnchorPoint('" . 捕捉類型 . "'," . 捕捉代號 . "," . capX . "," . capY . ",'" . capC . "')")
 		}
 		try {
-			neutron.wnd.syncDataFromAHK()
+			WebCallJS("syncDataFromAHK")
 		}
 		if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
 		{
 			; 短暫於最終採樣座標顯示亮青色鎖定框，讓使用者確認實際檢測區塊落點
 			ShowCaptureOverlay(capX, capY, "00E5FF")
-			Sleep, 1000
+			Sleep(1000)
 			HideCaptureOverlay()
 		}
-		if (IsObject(batchCaptureQueue) && batchCaptureQueue.Length() > 0)
+		if (IsObject(batchCaptureQueue) && batchCaptureQueue.Length > 0)
 		{
 			savedLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
 			nextItem := batchCaptureQueue.RemoveAt(1)
 			捕捉類型 := nextItem.type
 			捕捉代號 := nextItem.id
 			捕捉模式 := 1
-			stepNum := batchCaptureTotal - batchCaptureQueue.Length()
+			stepNum := batchCaptureTotal - batchCaptureQueue.Length
 			nextLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
 			hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
 			if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
-				SetTimer, UpdateCaptureOverlay, 30
-			ToolTip("✅ 已儲存【" . savedLabel . "】`r⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 [" . hkF7Disp . "] (Esc 取消)", 8000)
+				SetTimer(UpdateCaptureOverlay, 30)
+			ShowTip("✅ 已儲存【" . savedLabel . "】`r⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 [" . hkF7Disp . "] (Esc 取消)", 8000)
 			return
 		}
 		batchCaptureQueue := []
@@ -2436,33 +2698,41 @@ HK_F7_Label:
 	}
 	return
 
-讀取F7背包定位內容:
+}
+讀取F7背包定位內容(*) {
+	global
 	sec := GetProfileIniSection("背包定位")
-iniread,背包左上_X, sidtooldata.ini, %sec%, 背包左上_X
-iniread,背包左上_Y, sidtooldata.ini, %sec%, 背包左上_Y
-iniread,背包左上_C, sidtooldata.ini, %sec%, 背包左上_C
-iniread,背包右下_X, sidtooldata.ini, %sec%, 背包右下_X
-iniread,背包右下_Y, sidtooldata.ini, %sec%, 背包右下_Y
-iniread,背包右下_C, sidtooldata.ini, %sec%, 背包右下_C
+背包左上_X := IniRead("sidtooldata.ini", sec, "背包左上_X", "")
+背包左上_Y := IniRead("sidtooldata.ini", sec, "背包左上_Y", "")
+背包左上_C := IniRead("sidtooldata.ini", sec, "背包左上_C", "")
+背包右下_X := IniRead("sidtooldata.ini", sec, "背包右下_X", "")
+背包右下_Y := IniRead("sidtooldata.ini", sec, "背包右下_Y", "")
+背包右下_C := IniRead("sidtooldata.ini", sec, "背包右下_C", "")
 return
 
-讀取討價還價定位:
-iniread, 確認按鈕_X, sidtooldata.ini, 討價還價定位, 確認按鈕_X, 0
-iniread, 確認按鈕_Y, sidtooldata.ini, 討價還價定位, 確認按鈕_Y, 0
-iniread, 重骰按鈕_X, sidtooldata.ini, 討價還價定位, 重骰按鈕_X, 0
-iniread, 重骰按鈕_Y, sidtooldata.ini, 討價還價定位, 重骰按鈕_Y, 0
+}
+讀取討價還價定位(*) {
+	global
+確認按鈕_X := IniRead("sidtooldata.ini", "討價還價定位", "確認按鈕_X", "0")
+確認按鈕_Y := IniRead("sidtooldata.ini", "討價還價定位", "確認按鈕_Y", "0")
+重骰按鈕_X := IniRead("sidtooldata.ini", "討價還價定位", "重骰按鈕_X", "0")
+重骰按鈕_Y := IniRead("sidtooldata.ini", "討價還價定位", "重骰按鈕_Y", "0")
 return
 
-讀取交換寶石定位:
+}
+讀取交換寶石定位(*) {
+	global
 	sec := GetProfileIniSection("交換寶石定位")
-iniread, 寶石1_X, sidtooldata.ini, %sec%, 寶石1_X, 0
-iniread, 寶石1_Y, sidtooldata.ini, %sec%, 寶石1_Y, 0
-iniread, 寶石2_X, sidtooldata.ini, %sec%, 寶石2_X, 0
-iniread, 寶石2_Y, sidtooldata.ini, %sec%, 寶石2_Y, 0
-iniread, 寶石副手切換, sidtooldata.ini, %sec%, 副手切換, 0
+寶石1_X := IniRead("sidtooldata.ini", sec, "寶石1_X", "0")
+寶石1_Y := IniRead("sidtooldata.ini", sec, "寶石1_Y", "0")
+寶石2_X := IniRead("sidtooldata.ini", sec, "寶石2_X", "0")
+寶石2_Y := IniRead("sidtooldata.ini", sec, "寶石2_Y", "0")
+寶石副手切換 := IniRead("sidtooldata.ini", sec, "副手切換", "0")
 return
 
-背包運算作業:
+}
+背包運算作業(*) {
+	global
 if (!RegExMatch(背包左上_X, "^\d+$") || !RegExMatch(背包右下_X, "^\d+$"))
 {
 	掃描開始左上_X := 0
@@ -2489,9 +2759,10 @@ return
 
 ;[Neutron 介面溝通 bridge 函數]--------------------------------------------------------------------------------------
 
+}
 NeutronRunLabel(neutron, labelName) {
 	if IsLabel(labelName)
-		gosub %labelName%
+		%labelName%()
 }
 
 NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, enableOneKey := 1, silent := 0) {
@@ -2506,11 +2777,11 @@ NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks,
 	藥劑持續時間4:= dur4
 	藥劑持續時間5:= dur5
 	啟用一鍵喝水 := (enableOneKey = 1 || enableOneKey = "1" || enableOneKey = "true") ? 1 : 0
-	gosub, 儲存藥劑觸發紀錄
-	gosub, 讀取藥劑觸發紀錄
-	gosub, 註冊動態連段熱鍵
+	儲存藥劑觸發紀錄()
+	讀取藥劑觸發紀錄()
+	註冊動態連段熱鍵()
 	if (!silent)
-		ToolTip("藥劑觸發設置已儲存！ ")
+		ShowTip("藥劑觸發設置已儲存！ ")
 }
 
 NeutronSaveSkillComboConfig(neutron, status, key1, delay1, key2, delay2, key3, silent:=0) {
@@ -2521,9 +2792,9 @@ NeutronSaveSkillComboConfig(neutron, status, key1, delay1, key2, delay2, key3, s
 	技2:= key2
 	技2延遲:= delay2
 	技3:= key3
-	gosub, 儲存並讀取技能連段數據
+	儲存並讀取技能連段數據()
 	if (!silent)
-		ToolTip("技能連段設置已儲存！ ")
+		ShowTip("技能連段設置已儲存！ ")
 }
 
 NeutronSaveLoopSkillConfig(neutron, s1, t1, s2, t2, s3, t3, silent:=0) {
@@ -2534,10 +2805,10 @@ NeutronSaveLoopSkillConfig(neutron, s1, t1, s2, t2, s3, t3, silent:=0) {
 	循環技能時間2:= t2
 	循環技能3:= s3
 	循環技能時間3:= t3
-	gosub, 儲存循環技能設置
-	gosub, 讀取循環技能設置
+	儲存循環技能設置()
+	讀取循環技能設置()
 	if (!silent)
-		ToolTip("循環技能設置已儲存！ ")
+		ShowTip("循環技能設置已儲存！ ")
 }
 
 NeutronToggleLoopSkill(neutron, targetOn := -1) {
@@ -2547,7 +2818,7 @@ NeutronToggleLoopSkill(neutron, targetOn := -1) {
 	if (wantOn = 1)
 	{
 		hasValid := false
-		Loop, 3
+		Loop 3
 		{
 			sk := NormalizeSkillKeyName(循環技能%A_Index%)
 			tm := Format("{:U}", Trim(循環技能時間%A_Index%))
@@ -2561,38 +2832,38 @@ NeutronToggleLoopSkill(neutron, targetOn := -1) {
 		{
 			StopUser := 0
 			safeZonePausedLoop := false
-			ToolTip("⚠️ 尚未設定有效的循環技能與間隔時間（請至「⚔️ 技能連段與循環」填寫）", 4500)
+			ShowTip("⚠️ 尚未設定有效的循環技能與間隔時間（請至「⚔️ 技能連段與循環」填寫）", 4500)
 			UpdateStatusHud()
 			try {
-				neutron.wnd.syncDataFromAHK()
+				WebCallJS("syncDataFromAHK")
 			}
 			return
 		}
 		safeZonePausedLoop := false
 		StopUser := 1
-		SetTimer, 循環技能1, Off
-		SetTimer, 循環技能2, Off
-		SetTimer, 循環技能3, Off
-		Loop, 3
+		SetTimer(循環技能計時1, 0)
+		SetTimer(循環技能計時2, 0)
+		SetTimer(循環技能計時3, 0)
+		Loop 3
 		{
 			sk := NormalizeSkillKeyName(循環技能%A_Index%)
 			tm := Format("{:U}", Trim(循環技能時間%A_Index%))
 			tMs := 循環技能時間%A_Index% + 0
 			if (IsValidSkillKeyName(sk) && tm != "OFF" && tMs > 0)
-				SetTimer, 循環技能%A_Index%, %tMs%, -1
+				SetTimer("循環技能" . A_Index, tMs)
 		}
-		ToolTip("🔄 定時循環技能已開啟")
+		ShowTip("🔄 定時循環技能已開啟")
 	}
 	else
 	{
 		StopUser := 0
 		safeZonePausedLoop := false
-		gosub, 關閉循環技能_Label
-		ToolTip("⏸ 定時循環技能已關閉")
+		關閉循環技能_Label()
+		ShowTip("⏸ 定時循環技能已關閉")
 	}
 	UpdateStatusHud()
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 }
 
@@ -2606,9 +2877,9 @@ NeutronSaveMineConfig(neutron, mode, staffMode, key, delay1, smokeKey, delay2, s
 	引爆延遲2:= delay2
 	if (detonateKey != "__NOT_PASSED__")
 		地雷引爆鍵:= detonateKey
-	gosub, 儲存並讀取地雷設置
+	儲存並讀取地雷設置()
 	if (!silent)
-		ToolTip("自動引爆地雷設置已儲存！ ")
+		ShowTip("自動引爆地雷設置已儲存！ ")
 }
 
 NeutronSaveClickerConfig(neutron, mode, speed, silent:=0) {
@@ -2616,34 +2887,34 @@ NeutronSaveClickerConfig(neutron, mode, speed, silent:=0) {
 	連點模式:= mode
 	滑鼠連點速度:= speed
 	sec := GetProfileIniSection("按鍵模式切換")
-	IniWrite,% 連點模式, sidtooldata.ini, %sec%, 連點模式
-	IniWrite,% 滑鼠連點速度, sidtooldata.ini, %sec%, 滑鼠連點速度
-	gosub, 讀取連點模式
-	gosub, 讀取滑鼠連點速度
+	IniWrite(連點模式, "sidtooldata.ini", sec, "連點模式")
+	IniWrite(滑鼠連點速度, "sidtooldata.ini", sec, "滑鼠連點速度")
+	讀取連點模式()
+	讀取滑鼠連點速度()
 	if (!silent)
-		ToolTip("滑鼠連點設置已儲存！ ")
+		ShowTip("滑鼠連點設置已儲存！ ")
 }
 
 NeutronSaveClearBagConfig(neutron, mode, ignoredSlots:="__NOT_PASSED__", refillPortal:="__NOT_PASSED__", silent:=0) {
 	global
 	清包模式:= mode
 	secMode := GetProfileIniSection("按鍵模式切換")
-	IniWrite,% 清包模式, sidtooldata.ini, %secMode%, 清包模式
+	IniWrite(清包模式, "sidtooldata.ini", secMode, "清包模式")
 	if (ignoredSlots != "__NOT_PASSED__")
 	{
 		清包保留格:= ignoredSlots
-		gosub, 儲存清包保留格
-		gosub, 讀取清包保留格
+		儲存清包保留格()
+		讀取清包保留格()
 	}
 	if (refillPortal != "__NOT_PASSED__")
 	{
 		補充傳送卷軸 := (refillPortal = 1 || refillPortal = "1" || refillPortal = "true" || refillPortal = "+checked") ? 1 : 0
 		secBag := GetProfileIniSection("清包設置")
-		IniWrite, % 補充傳送卷軸, sidtooldata.ini, %secBag%, 補充傳送卷軸
-		gosub, 讀取補充傳送卷軸設置
+		IniWrite(補充傳送卷軸, "sidtooldata.ini", secBag, "補充傳送卷軸")
+		讀取補充傳送卷軸設置()
 	}
 	if (!silent)
-		ToolTip("清包設置已儲存！ ")
+		ShowTip("清包設置已儲存！ ")
 }
 
 NeutronSwitchProfile(neutron, profileName) {
@@ -2654,24 +2925,26 @@ NeutronSaveProfileSettings(neutron, wasdEnabled, silent:=0) {
 	global WASD模式
 	WASD模式 := (wasdEnabled = 1 || wasdEnabled = "1" || wasdEnabled = "true") ? 1 : 0
 	sec := GetProfileIniSection("專用設定")
-	IniWrite, % WASD模式, sidtooldata.ini, %sec%, WASD模式
-	gosub, 註冊動態連段熱鍵
+	IniWrite(WASD模式, "sidtooldata.ini", sec, "WASD模式")
+	註冊動態連段熱鍵()
 	if (!silent)
-		ToolTip("已更新 WASD 移動保護設定！")
+		ShowTip("已更新 WASD 移動保護設定！")
 }
 
-讀取介面設定:
-	IniRead, 啟用狀態HUD, sidtooldata.ini, 介面設定, 啟用狀態HUD, 1
-	IniRead, 狀態HUD顯示模式, sidtooldata.ini, 介面設定, 狀態HUD顯示模式, icon_text
+讀取介面設定(*) {
+	global
+	啟用狀態HUD := IniRead("sidtooldata.ini", "介面設定", "啟用狀態HUD", "1")
+	狀態HUD顯示模式 := IniRead("sidtooldata.ini", "介面設定", "狀態HUD顯示模式", "icon_text")
 	if (狀態HUD顯示模式 != "icon" && 狀態HUD顯示模式 != "icon_text")
 		狀態HUD顯示模式 := "icon_text"
-	IniRead, 介面縮放比例, sidtooldata.ini, 介面設定, 介面縮放比例, auto
+	介面縮放比例 := IniRead("sidtooldata.ini", "介面設定", "介面縮放比例", "auto")
 	if (介面縮放比例 = "" || 介面縮放比例 = "ERROR")
 		介面縮放比例 := "auto"
-	IniRead, 藏身處自動暫停循環, sidtooldata.ini, 介面設定, 藏身處自動暫停循環, 1
-	IniRead, 靜默啟動, sidtooldata.ini, 介面設定, 靜默啟動, 0
+	藏身處自動暫停循環 := IniRead("sidtooldata.ini", "介面設定", "藏身處自動暫停循環", "1")
+	靜默啟動 := IniRead("sidtooldata.ini", "介面設定", "靜默啟動", "0")
 return
 
+}
 NeutronSaveUiScaleConfig(neutron, scaleVal) {
 	global 介面縮放比例
 	raw := Trim(scaleVal)
@@ -2688,28 +2961,28 @@ NeutronSaveUiScaleConfig(neutron, scaleVal) {
 			num := 225
 		介面縮放比例 := num
 	}
-	IniWrite, % 介面縮放比例, sidtooldata.ini, 介面設定, 介面縮放比例
+	IniWrite(介面縮放比例, "sidtooldata.ini", "介面設定", "介面縮放比例")
 	ShowMainUIWindow(true)
 	UpdateStatusHud()
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 }
 
 NeutronSaveSilentStartupConfig(neutron, enabled) {
 	global 靜默啟動
 	靜默啟動 := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
-	IniWrite, % 靜默啟動, sidtooldata.ini, 介面設定, 靜默啟動
+	IniWrite(靜默啟動, "sidtooldata.ini", "介面設定", "靜默啟動")
 }
 
 NeutronSaveHudConfig(neutron, enabled, hudMode := "") {
 	global 啟用狀態HUD, 狀態HUD顯示模式
 	啟用狀態HUD := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
-	IniWrite, % 啟用狀態HUD, sidtooldata.ini, 介面設定, 啟用狀態HUD
+	IniWrite(啟用狀態HUD, "sidtooldata.ini", "介面設定", "啟用狀態HUD")
 	if (hudMode = "icon" || hudMode = "icon_text")
 	{
 		狀態HUD顯示模式 := hudMode
-		IniWrite, % 狀態HUD顯示模式, sidtooldata.ini, 介面設定, 狀態HUD顯示模式
+		IniWrite(狀態HUD顯示模式, "sidtooldata.ini", "介面設定", "狀態HUD顯示模式")
 	}
 	UpdateStatusHud()
 }
@@ -2717,7 +2990,7 @@ NeutronSaveHudConfig(neutron, enabled, hudMode := "") {
 NeutronSaveHideoutAutoPauseConfig(neutron, enabled) {
 	global 藏身處自動暫停循環, safeZonePausedLoop, safeZonePausedFlask
 	藏身處自動暫停循環 := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
-	IniWrite, % 藏身處自動暫停循環, sidtooldata.ini, 介面設定, 藏身處自動暫停循環
+	IniWrite(藏身處自動暫停循環, "sidtooldata.ini", "介面設定", "藏身處自動暫停循環")
 	if (!藏身處自動暫停循環)
 	{
 		safeZonePausedLoop := false
@@ -2733,21 +3006,23 @@ NeutronSaveQuickModeConfig(neutron, f1Mode, f2Mode, autoReplyText, partyConfirm,
 	快速組隊提醒 := (partyConfirm = "關閉" || partyConfirm = "0" || partyConfirm = "false") ? "關閉" : "開啟"
 
 	secMode := GetProfileIniSection("按鍵模式切換")
-	IniWrite, % F1模式, sidtooldata.ini, %secMode%, F1模式
-	IniWrite, % 回復模式, sidtooldata.ini, %secMode%, 回復模式
-	IniWrite, % 快速組隊提醒, sidtooldata.ini, %secMode%, 快速組隊提醒
-	IniWrite, % 自動回復內容, sidtooldata.ini, 設定自動回復內容, 自動回復內容
+	IniWrite(F1模式, "sidtooldata.ini", secMode, "F1模式")
+	IniWrite(回復模式, "sidtooldata.ini", secMode, "回復模式")
+	IniWrite(快速組隊提醒, "sidtooldata.ini", secMode, "快速組隊提醒")
+	IniWrite(自動回復內容, "sidtooldata.ini", "設定自動回復內容", "自動回復內容")
 	if (!silent)
-		ToolTip("快速指令與開關設定已儲存！ ")
+		ShowTip("快速指令與開關設定已儲存！ ")
 }
 
-MonitorClientLogTimer:
+MonitorClientLogTimer(*) {
+	global
 	targetProf := IsPoE2Active() ? "PoE2" : (IsPoE1Active() ? "PoE1" : "")
 	if (targetProf = "")
 		return
 	PollClientLogForProfile(targetProf)
 return
 
+}
 PollClientLogForProfile(prof) {
 	global clientLogState, safeZoneCurrentZone
 	if (!IsObject(clientLogState) || !IsObject(clientLogState[prof]))
@@ -2756,10 +3031,10 @@ PollClientLogForProfile(prof) {
 	if (logPath = "" || !FileExist(logPath))
 	{
 		winTitle := (prof = "PoE2") ? "Path of Exile 2" : "Path of Exile"
-		WinGet, exePath, ProcessPath, %winTitle%
+		exePath := WinGetProcessPath(winTitle)
 		if (exePath = "")
 			return
-		SplitPath, exePath,, exeDir
+		SplitPath(exePath, , &exeDir)
 		cand := exeDir . "\logs\Client.txt"
 		if (!FileExist(cand))
 			cand := exeDir . "\logs\KakaoClient.txt"
@@ -2790,13 +3065,13 @@ PollClientLogForProfile(prof) {
 	f.Close()
 
 	lastZone := ""
-	Loop, Parse, newChunk, `n, `r
+	Loop Parse, newChunk, "`n", "`r"
 	{
-		ln := A_LoopField
-		if (RegExMatch(ln, "You have entered (.+?)\.\s*$", zm))
-			lastZone := Trim(zm1)
-		else if (RegExMatch(ln, "你已進入[：:]\s*(.+?)(?:。|\s)*$", zm))
-			lastZone := Trim(zm1)
+		lineTxt := A_LoopField
+		if (RegExMatch(lineTxt, "You have entered (.+?)\.\s*$", &zm))
+			lastZone := Trim(zm[1])
+		else if (RegExMatch(lineTxt, "你已進入[：:]\s*(.+?)(?:。|\s)*$", &zm))
+			lastZone := Trim(zm[1])
 	}
 	if (lastZone != "" && lastZone != safeZoneCurrentZone)
 	{
@@ -2805,14 +3080,14 @@ PollClientLogForProfile(prof) {
 	}
 }
 
-IsZoneHideoutOrTown(zoneName, ByRef zoneType) {
+IsZoneHideoutOrTown(zoneName, &zoneType) {
 	if (InStr(zoneName, "Hideout") || InStr(zoneName, "藏身處"))
 	{
 		zoneType := "HIDEOUT"
 		return true
 	}
 	townList := "Lioneye's Watch,The Forest Encampment,The Sarn Encampment,Highgate,Overseer's Tower,Oriath Docks,Oriath,Karui Shores,Rogue Harbour,Kingsmarch,Menagerie,Clearfell Encampment,The Ardura Caravan,Ziggurat Encampment,The Refuge,獅眼守望,森林營地,薩恩營地,統治者之殿,監守高塔,奧瑞亞,卡魯濱岸,流亡港灣,金司馬區,獸園,皆伐營地,阿杜拉商隊,通靈塔營地,避難所"
-	Loop, Parse, townList, `,
+	Loop Parse, townList, "`,"
 	{
 		if (InStr(zoneName, A_LoopField))
 		{
@@ -2840,14 +3115,14 @@ HandleZoneChanged(zoneName) {
 		{
 			StopUser := 0
 			safeZonePausedLoop := true
-			gosub, 關閉循環技能_Label
+			關閉循環技能_Label()
 			didPause := true
 		}
 		if (藥劑觸發模式 = "讀秒循環喝水" && IsObject(timedFlaskActiveFlags))
 		{
 			anyFlask := false
 			safeZoneSavedFlaskFlags := [0, 0, 0, 0, 0]
-			Loop, 5
+			Loop 5
 			{
 				if (timedFlaskActiveFlags[A_Index] = 1)
 				{
@@ -2858,12 +3133,12 @@ HandleZoneChanged(zoneName) {
 			if (anyFlask)
 			{
 				safeZonePausedFlask := true
-				gosub, 暫停讀秒循環喝水_Label
+				暫停讀秒循環喝水_Label()
 				didPause := true
 			}
 		}
 		if (didPause)
-			ToolTip("🏕️ 已進入安全區（" . zoneName . "），自動暫停循環")
+			ShowTip("🏕️ 已進入安全區（" . zoneName . "），自動暫停循環")
 	}
 	else
 	{
@@ -2872,11 +3147,11 @@ HandleZoneChanged(zoneName) {
 		{
 			safeZonePausedLoop := false
 			StopUser := 1
-			Loop, 3
+			Loop 3
 			{
 				tVal := 循環技能時間%A_Index%
 				if (Format("{:U}", Trim(tVal)) != "OFF" && tVal > 0)
-					SetTimer, 循環技能%A_Index%, %tVal%, -1
+					SetTimer("循環技能" . A_Index, tVal)
 			}
 			didResume := true
 		}
@@ -2885,38 +3160,41 @@ HandleZoneChanged(zoneName) {
 			safeZonePausedFlask := false
 			if !IsObject(timedFlaskActiveFlags)
 				timedFlaskActiveFlags := [0, 0, 0, 0, 0]
-			Loop, 5
+			Loop 5
 			{
 				idx := A_Index
 				durVal := 藥劑持續時間%idx%
 				if (safeZoneSavedFlaskFlags[idx] = 1 && Format("{:U}", Trim(durVal)) != "OFF" && durVal > 0)
 				{
-					SetTimer, 藥劑%idx%, %durVal%
+					SetTimer("藥劑" . idx, durVal)
 					timedFlaskActiveFlags[idx] := 1
 					didResume := true
 				}
 			}
 		}
 		if (didResume)
-			ToolTip("⚔️ 已進入戰鬥區域（" . zoneName . "），自動恢復循環")
+			ShowTip("⚔️ 已進入戰鬥區域（" . zoneName . "），自動恢復循環")
 	}
 }
 
 InitStatusHud() {
-	global StatusHudHwnd, StatusHudTextHwnd
+	global StatusHudGui, StatusHudHwnd, StatusHudTextCtrl, StatusHudTextHwnd
 	dpiScale := A_ScreenDPI / 96.0
 	if (dpiScale < 1)
 		dpiScale := 1.0
 	initW := Round(140 * dpiScale)
 	initH := Round(26 * dpiScale)
 	r := Round(13 * dpiScale)
-	Gui, StatusHud:New, +AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20 +HwndStatusHudHwnd
-	Gui, StatusHud:Margin, 0, 0
-	Gui, StatusHud:Font, s9 Bold cFFFFFF, Microsoft JhengHei
-	Gui, StatusHud:Add, Text, x0 y0 w%initW% h%initH% Center +0x200 HwndStatusHudTextHwnd, ● PoE 1 遊戲
-	Gui, StatusHud:Color, 22C55E
-	Gui, StatusHud:Show, x12 y12 w%initW% h%initH% Hide NoActivate
-	WinSet, Region, 0-0 W%initW% H%initH% R%r%-%r%, ahk_id %StatusHudHwnd%
+	StatusHudGui := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20")
+	StatusHudGui.MarginX := 0
+	StatusHudGui.MarginY := 0
+	StatusHudGui.SetFont("s9 Bold cFFFFFF", "Microsoft JhengHei")
+	StatusHudTextCtrl := StatusHudGui.Add("Text", "x0 y0 w" initW " h" initH " Center +0x200", "● PoE 1 遊戲")
+	StatusHudGui.BackColor := "22C55E"
+	StatusHudGui.Show("x12 y12 w" initW " h" initH " Hide NoActivate")
+	StatusHudHwnd := StatusHudGui.Hwnd
+	StatusHudTextHwnd := StatusHudTextCtrl.Hwnd
+	WinSetRegion("0-0 W" . initW . " H" . initH . " R" . r . "-" . r, "ahk_id " . StatusHudHwnd)
 }
 
 MeasureHudTextWidth(hCtrl, txt) {
@@ -2925,8 +3203,8 @@ MeasureHudTextWidth(hCtrl, txt) {
 		return 0
 	hFont := DllCall("SendMessage", "Ptr", hCtrl, "UInt", 0x0031, "Ptr", 0, "Ptr", 0, "Ptr")
 	hOldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
-	VarSetCapacity(sz, 8, 0)
-	DllCall("GetTextExtentPoint32W", "Ptr", hdc, "WStr", txt, "Int", StrLen(txt), "Ptr", &sz)
+	sz := Buffer(8, 0)
+	DllCall("GetTextExtentPoint32W", "Ptr", hdc, "WStr", txt, "Int", StrLen(txt), "Ptr", sz)
 	w := NumGet(sz, 0, "Int")
 	if (hOldFont)
 		DllCall("SelectObject", "Ptr", hdc, "Ptr", hOldFont, "Ptr")
@@ -2934,10 +3212,12 @@ MeasureHudTextWidth(hCtrl, txt) {
 	return w
 }
 
-UpdateStatusHudTimer:
+UpdateStatusHudTimer(*) {
+	global
 	UpdateStatusHud()
 return
 
+}
 BuildHudOverviewText() {
 	global Toolbutton, autoCraftActive, 技能連段功能, 技1, 技2, 技3
 	global StopUser, 地雷模式, 地雷引爆鍵, 清包模式, 藥劑觸發模式, isPoEElevatedWarning
@@ -2964,7 +3244,7 @@ BuildHudOverviewText() {
 }
 
 UpdateStatusHud() {
-	global 啟用狀態HUD, 狀態HUD顯示模式, Toolbutton, autoCraftActive, StatusHudHwnd, StatusHudTextHwnd
+	global 啟用狀態HUD, 狀態HUD顯示模式, Toolbutton, autoCraftActive, StatusHudGui, StatusHudHwnd, StatusHudTextCtrl, StatusHudTextHwnd
 	global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask
 	static lastState := "", lastHudPt := 0, hudHoverShown := false, curHudW := 140, curHudH := 26
 	enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
@@ -2973,12 +3253,12 @@ UpdateStatusHud() {
 		ReleaseHeldDetonateKey()
 		if (hudHoverShown)
 		{
-			ToolTip,,,, 4
+			ToolTip("", , , 4)
 			hudHoverShown := false
 		}
 		if (lastState != "HIDE")
 		{
-			Gui, StatusHud:Hide
+			try StatusHudGui.Hide()
 			lastState := "HIDE"
 		}
 		return
@@ -3044,8 +3324,8 @@ UpdateStatusHud() {
 		}
 		if (hudPt != lastHudPt)
 		{
-			Gui, StatusHud:Font, s%hudPt% Bold cFFFFFF, Microsoft JhengHei
-			GuiControl, StatusHud:Font, %StatusHudTextHwnd%
+			StatusHudGui.SetFont("s" hudPt " Bold cFFFFFF", "Microsoft JhengHei")
+			StatusHudTextCtrl.SetFont("s" hudPt " Bold cFFFFFF", "Microsoft JhengHei")
 			lastHudPt := hudPt
 		}
 		if (hudMode = "icon")
@@ -3061,32 +3341,32 @@ UpdateStatusHud() {
 			curHudW := (tw + padX > minW) ? (tw + padX) : minW
 			curHudH := Round(26 * effScale)
 		}
-		GuiControl, StatusHud:Move, %StatusHudTextHwnd%, x0 y0 w%curHudW% h%curHudH%
-		GuiControl, StatusHud:, %StatusHudTextHwnd%, %hudLabel%
-		Gui, StatusHud:Color, %color%
-		Gui, StatusHud:Show, x12 y12 w%curHudW% h%curHudH% NoActivate
+		StatusHudTextCtrl.Move(0, 0, curHudW, curHudH)
+		StatusHudTextCtrl.Text := hudLabel
+		StatusHudGui.BackColor := color
+		StatusHudGui.Show("x12 y12 w" curHudW " h" curHudH " NoActivate")
 		if (hudMode = "icon")
-			WinSet, Region, 0-0 W%curHudW% H%curHudH% E, ahk_id %StatusHudHwnd%
+			WinSetRegion("0-0 W" . curHudW . " H" . curHudH . " E", "ahk_id " . StatusHudHwnd)
 		else
 		{
 			r := Round(curHudH / 2)
-			WinSet, Region, 0-0 W%curHudW% H%curHudH% R%r%-%r%, ahk_id %StatusHudHwnd%
+			WinSetRegion("0-0 W" . curHudW . " H" . curHudH . " R" . r . "-" . r, "ahk_id " . StatusHudHwnd)
 		}
 		lastState := stateKey
 	}
-	MouseGetPos, mx, my
+	MouseGetPos(&mx, &my)
 	if (mx >= 4 && mx <= (12 + curHudW + 10) && my >= 4 && my <= (12 + curHudH + 10))
 	{
-		CoordMode, ToolTip, Screen
+		CoordMode("ToolTip", "Screen")
 		overview := BuildHudOverviewText()
 		tipY := 12 + curHudH + 8
-		ToolTip, %overview%, 12, %tipY%, 4
-		CoordMode, ToolTip, Relative
+		ToolTip(overview, 12, %tipY%, 4)
+		CoordMode("ToolTip", "Relative")
 		hudHoverShown := true
 	}
 	else if (hudHoverShown)
 	{
-		ToolTip,,,, 4
+		ToolTip("", , , 4)
 		hudHoverShown := false
 	}
 }
@@ -3094,10 +3374,10 @@ UpdateStatusHud() {
 RestartAsAdmin() {
 	try {
 		if A_IsCompiled
-			Run, *RunAs "%A_ScriptFullPath%"
+			Run("*RunAs `"" . A_ScriptFullPath . "`"")
 		else
-			Run, *RunAs "%A_AhkPath%" "%A_ScriptFullPath%"
-		ExitApp
+			Run("*RunAs `"" . A_AhkPath . "`" `"" . A_ScriptFullPath . "`"")
+		ExitApp()
 	}
 }
 
@@ -3105,11 +3385,12 @@ NeutronRestartAsAdmin(neutron) {
 	RestartAsAdmin()
 }
 
-CheckPoEElevationTimer:
+CheckPoEElevationTimer(*) {
+	global
 	if (A_IsAdmin)
 	{
 		isPoEElevatedWarning := false
-		SetTimer, CheckPoEElevationTimer, Off
+		SetTimer(CheckPoEElevationTimer, 0)
 		return
 	}
 	if !WinExist("ahk_group PoEGames")
@@ -3117,7 +3398,7 @@ CheckPoEElevationTimer:
 		isPoEElevatedWarning := false
 		return
 	}
-	WinGet, poePid, PID, ahk_group PoEGames
+	poePid := WinGetPID("ahk_group PoEGames")
 	if (!poePid)
 		return
 	if (IsProcessElevated(poePid))
@@ -3126,9 +3407,9 @@ CheckPoEElevationTimer:
 		if (!elevationWarningDismissed)
 		{
 			elevationWarningDismissed := true
-			ToolTip("⚠️ 偵測到《流亡黯道》以系統管理員身分執行！連點／洗詞／喝水將被系統阻擋，請打開設定面板按「🛡️ 以管理員重啟」", 8000)
+			ShowTip("⚠️ 偵測到《流亡黯道》以系統管理員身分執行！連點／洗詞／喝水將被系統阻擋，請打開設定面板按「🛡️ 以管理員重啟」", 8000)
 			try {
-				neutron.wnd.syncDataFromAHK()
+				WebCallJS("syncDataFromAHK")
 			}
 		}
 	}
@@ -3138,6 +3419,7 @@ CheckPoEElevationTimer:
 	}
 return
 
+}
 IsProcessElevated(pid) {
 	; PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, TOKEN_QUERY = 0x0008, TokenElevation = 20
 	hProc := DllCall("OpenProcess", "UInt", 0x1000, "Int", 0, "UInt", pid, "Ptr")
@@ -3212,52 +3494,54 @@ GetAnchorDisplayName(type, id) {
 FocusGameForOverlay() {
 	if (WinExist("ahk_group PoEGames"))
 	{
-		WinActivate, ahk_group PoEGames
-		WinWaitActive, ahk_group PoEGames,, 0.6
+		WinActivate("ahk_group PoEGames")
+		WinWaitActive("ahk_group PoEGames", , 0.6)
 	}
 }
 
 ArmOverlayCancelEsc() {
-	Hotkey, IfWinActive
+	Hotkey("IfWinActive", "`"`"")
 	try {
-		Hotkey, ~*Esc, CancelOverlayOrCapture_Label, On
+		Hotkey("~*Esc", CancelOverlayOrCapture_Label, "On")
 	}
 }
 
 DisarmOverlayCancelEsc() {
-	Hotkey, IfWinActive
+	Hotkey("IfWinActive", "`"`"")
 	try {
-		Hotkey, ~*Esc, Off
+		Hotkey("~*Esc", "Off")
 	}
 }
 
-CancelOverlayOrCapture_Label:
+CancelOverlayOrCapture_Label(*) {
+	global
 	if (previewOverlayActive)
 	{
 		HidePointPreviewMarkers(true)
-		ToolTip("🛑 已關閉定位預覽")
+		ShowTip("🛑 已關閉定位預覽")
 	}
 	else if (捕捉模式 = 1)
 	{
 		捕捉模式 := 0
 		batchCaptureQueue := []
 		batchCaptureTotal := 0
-		SetTimer, UpdateCaptureOverlay, Off
+		SetTimer(UpdateCaptureOverlay, 0)
 		HideCaptureOverlay()
 		DisarmOverlayCancelEsc()
-		ToolTip("🛑 已取消座標抓取")
+		ShowTip("🛑 已取消座標抓取")
 		OpenUISection(lastUISection != "" ? lastUISection : "intro")
 	}
 return
 
+}
 ArmAnchorCaptureHotkey() {
 	global 快捷鍵_F7
 	hkF7Val:= (快捷鍵_F7 != "" && 快捷鍵_F7 != "ERROR") ? 快捷鍵_F7: "*F7"
-	Hotkey, IfWinActive, ahk_group PoEGames
+	Hotkey("IfWinActive", "ahk_group PoEGames")
 	try {
-		Hotkey, %hkF7Val%, HK_F7_Label, On
+		Hotkey(hkF7Val, HK_F7_Label, "On")
 	}
-	Hotkey, IfWinActive
+	Hotkey("IfWinActive", "`"`"")
 }
 
 StartAnchorCapture(neutron, type, id) {
@@ -3274,25 +3558,25 @@ StartAnchorCapture(neutron, type, id) {
 	hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
 	if (type = "color" && (id = 5 || id = 6))
 	{
-		SetTimer, UpdateCaptureOverlay, 30
-		ToolTip("📍 請將滑鼠框對準對話框黑幕（綠框=安全、紅框=貼邊），按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
+		SetTimer(UpdateCaptureOverlay, 30)
+		ShowTip("📍 請將滑鼠框對準對話框黑幕（綠框=安全、紅框=貼邊），按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
 	}
 	else
 	{
-		ToolTip("📍 請將滑鼠游標移至【" . GetAnchorDisplayName(type, id) . "】，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
+		ShowTip("📍 請將滑鼠游標移至【" . GetAnchorDisplayName(type, id) . "】，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
 	}
 }
 
 StartBatchAnchorCapture(neutron, type, idsStr) {
 	global
 	batchCaptureQueue := []
-	Loop, Parse, idsStr, % ","
+	Loop Parse, idsStr, ","
 	{
 		idNum := Trim(A_LoopField) + 0
 		if (idNum > 0)
 			batchCaptureQueue.Push({type: type, id: idNum})
 	}
-	batchCaptureTotal := batchCaptureQueue.Length()
+	batchCaptureTotal := batchCaptureQueue.Length
 	if (batchCaptureTotal <= 0)
 		return
 	firstItem := batchCaptureQueue.RemoveAt(1)
@@ -3306,8 +3590,8 @@ StartBatchAnchorCapture(neutron, type, idsStr) {
 	firstLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
 	hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
 	if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
-		SetTimer, UpdateCaptureOverlay, 30
-	ToolTip("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)", 8000)
+		SetTimer(UpdateCaptureOverlay, 30)
+	ShowTip("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)", 8000)
 }
 
 NeutronClearAnchorPoint(neutron, type, id) {
@@ -3315,42 +3599,42 @@ NeutronClearAnchorPoint(neutron, type, id) {
 	if (type = "color" && (id = 5 || id = 6))
 	{
 		sec := GetProfileIniSection("顏色座標")
-		IniWrite, % "", sidtooldata.ini, %sec%, 顏色%id%_X
-		IniWrite, % "", sidtooldata.ini, %sec%, 顏色%id%_Y
-		IniWrite, % "", sidtooldata.ini, %sec%, 顏色%id%_C
+		IniWrite("", "sidtooldata.ini", sec, "顏色" . id . "_X")
+		IniWrite("", "sidtooldata.ini", sec, "顏色" . id . "_Y")
+		IniWrite("", "sidtooldata.ini", sec, "顏色" . id . "_C")
 		DialogValidOffsets[id - 4] := ""
-		gosub, 座標顏色讀取
+		座標顏色讀取()
 	}
 	else if (type = "bag" && (id = 1 || id = 2))
 	{
 		sec := GetProfileIniSection("背包定位")
 		keyBase := (id = 1) ? "背包左上" : "背包右下"
-		IniWrite, % "", sidtooldata.ini, %sec%, %keyBase%_X
-		IniWrite, % "", sidtooldata.ini, %sec%, %keyBase%_Y
-		IniWrite, % "", sidtooldata.ini, %sec%, %keyBase%_C
-		gosub, 讀取F7背包定位內容
-		gosub, 背包運算作業
+		IniWrite("", "sidtooldata.ini", sec, keyBase . "_X")
+		IniWrite("", "sidtooldata.ini", sec, keyBase . "_Y")
+		IniWrite("", "sidtooldata.ini", sec, keyBase . "_C")
+		讀取F7背包定位內容()
+		背包運算作業()
 	}
 	else if (type = "haggle" && (id = 1 || id = 2))
 	{
 		keyBase := (id = 1) ? "確認按鈕" : "重骰按鈕"
-		IniWrite, 0, sidtooldata.ini, 討價還價定位, %keyBase%_X
-		IniWrite, 0, sidtooldata.ini, 討價還價定位, %keyBase%_Y
-		gosub, 讀取討價還價定位
+		IniWrite("0", "sidtooldata.ini", "討價還價定位", keyBase . "_X")
+		IniWrite("0", "sidtooldata.ini", "討價還價定位", keyBase . "_Y")
+		讀取討價還價定位()
 	}
 	else if (type = "gemSwap" && (id = 1 || id = 2))
 	{
 		secGem := GetProfileIniSection("交換寶石定位")
-		IniWrite, 0, sidtooldata.ini, %secGem%, 寶石%id%_X
-		IniWrite, 0, sidtooldata.ini, %secGem%, 寶石%id%_Y
-		gosub, 讀取交換寶石定位
+		IniWrite("0", "sidtooldata.ini", secGem, "寶石" . id . "_X")
+		IniWrite("0", "sidtooldata.ini", secGem, "寶石" . id . "_Y")
+		讀取交換寶石定位()
 	}
 	else if (type = "portalScroll")
 	{
 		secBag := GetProfileIniSection("清包設置")
-		IniWrite, 0, sidtooldata.ini, %secBag%, 傳送卷軸_X
-		IniWrite, 0, sidtooldata.ini, %secBag%, 傳送卷軸_Y
-		gosub, 讀取補充傳送卷軸設置
+		IniWrite("0", "sidtooldata.ini", secBag, "傳送卷軸_X")
+		IniWrite("0", "sidtooldata.ini", secBag, "傳送卷軸_Y")
+		讀取補充傳送卷軸設置()
 	}
 	else if (type = "craft")
 	{
@@ -3358,9 +3642,9 @@ NeutronClearAnchorPoint(neutron, type, id) {
 		cKey := craftKeys[id]
 		if (cKey != "")
 		{
-			IniWrite, 0, sidtooldata.ini, 自動洗詞定位, %cKey%_X
-			IniWrite, 0, sidtooldata.ini, 自動洗詞定位, %cKey%_Y
-			gosub, 讀取洗詞設置
+			IniWrite("0", "sidtooldata.ini", "自動洗詞定位", cKey . "_X")
+			IniWrite("0", "sidtooldata.ini", "自動洗詞定位", cKey . "_Y")
+			讀取洗詞設置()
 		}
 	}
 	else if (type = "poe2Bench")
@@ -3369,179 +3653,179 @@ NeutronClearAnchorPoint(neutron, type, id) {
 		p2K := p2Keys[id]
 		if (p2K != "")
 		{
-			IniWrite, 0, sidtooldata.ini, PoE2_工作台定位, %p2K%_X
-			IniWrite, 0, sidtooldata.ini, PoE2_工作台定位, %p2K%_Y
-			gosub, 讀取PoE2設置
+			IniWrite("0", "sidtooldata.ini", "PoE2_工作台定位", p2K . "_X")
+			IniWrite("0", "sidtooldata.ini", "PoE2_工作台定位", p2K . "_Y")
+			讀取PoE2設置()
 		}
 	}
 	try {
-		neutron.wnd.updateAnchorPoint(type, id, 0, 0, "")
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("updateAnchorPoint", type, id, 0, 0, "")
+		WebCallJS("syncDataFromAHK")
 	}
-	ToolTip("🗑️ 已清除【" . GetAnchorDisplayName(type, id) . "】座標")
+	ShowTip("🗑️ 已清除【" . GetAnchorDisplayName(type, id) . "】座標")
 }
 
 NeutronGetSettings(neutron) {
 	global
 	json:= "{"
-	json .= """flaskMode"":""" . 藥劑觸發模式 . ""","
-	json .= """enableOneKeyFlask"":""" . 啟用一鍵喝水 . ""","
-	json .= """mainSkill"":""" . 主要技能 . ""","
-	json .= """skillFlasks"":""" . 使用技能時觸發的藥劑 . ""","
-	json .= """spaceFlasks"":""" . 一鍵喝水時觸發的藥劑 . ""","
-	json .= """dur1"":""" . 藥劑持續時間1 . ""","
-	json .= """dur2"":""" . 藥劑持續時間2 . ""","
-	json .= """dur3"":""" . 藥劑持續時間3 . ""","
-	json .= """dur4"":""" . 藥劑持續時間4 . ""","
-	json .= """dur5"":""" . 藥劑持續時間5 . ""","
-	json .= """comboStatus"":""" . 技能連段功能 . ""","
-	json .= """comboKey1"":""" . 技1 . ""","
-	json .= """comboDelay1"":""" . 技1延遲 . ""","
-	json .= """comboKey2"":""" . 技2 . ""","
-	json .= """comboDelay2"":""" . 技2延遲 . ""","
-	json .= """comboKey3"":""" . 技3 . ""","
-	json .= """loop1"":""" . 循環技能1 . ""","
-	json .= """loopT1"":""" . 循環技能時間1 . ""","
-	json .= """loop2"":""" . 循環技能2 . ""","
-	json .= """loopT2"":""" . 循環技能時間2 . ""","
-	json .= """loop3"":""" . 循環技能3 . ""","
-	json .= """loopT3"":""" . 循環技能時間3 . ""","
-	json .= """mineMode"":""" . 地雷模式 . ""","
-	json .= """mineStaffMode"":""" . 地雷杖模式 . ""","
-	json .= """mineKey"":""" . 地雷按鍵 . ""","
-	json .= """mineDelay1"":""" . 引爆延遲1 . ""","
-	json .= """smokeKey"":""" . 煙霧地雷 . ""","
-	json .= """mineDelay2"":""" . 引爆延遲2 . ""","
-	json .= """detonateKey"":""" . 地雷引爆鍵 . ""","
-	json .= """clickMode"":""" . 連點模式 . ""","
-	json .= """clickSpeed"":""" . 滑鼠連點速度 . ""","
-	json .= """clearBagMode"":""" . 清包模式 . ""","
-	json .= """clearBagIgnoreSlots"":""" . 清包保留格 . ""","
-	json .= """clearBagRefillPortal"":""" . 補充傳送卷軸 . ""","
+	json .= "`"flaskMode`":`"" . 藥劑觸發模式 . "`","
+	json .= "`"enableOneKeyFlask`":`"" . 啟用一鍵喝水 . "`","
+	json .= "`"mainSkill`":`"" . 主要技能 . "`","
+	json .= "`"skillFlasks`":`"" . 使用技能時觸發的藥劑 . "`","
+	json .= "`"spaceFlasks`":`"" . 一鍵喝水時觸發的藥劑 . "`","
+	json .= "`"dur1`":`"" . 藥劑持續時間1 . "`","
+	json .= "`"dur2`":`"" . 藥劑持續時間2 . "`","
+	json .= "`"dur3`":`"" . 藥劑持續時間3 . "`","
+	json .= "`"dur4`":`"" . 藥劑持續時間4 . "`","
+	json .= "`"dur5`":`"" . 藥劑持續時間5 . "`","
+	json .= "`"comboStatus`":`"" . 技能連段功能 . "`","
+	json .= "`"comboKey1`":`"" . 技1 . "`","
+	json .= "`"comboDelay1`":`"" . 技1延遲 . "`","
+	json .= "`"comboKey2`":`"" . 技2 . "`","
+	json .= "`"comboDelay2`":`"" . 技2延遲 . "`","
+	json .= "`"comboKey3`":`"" . 技3 . "`","
+	json .= "`"loop1`":`"" . 循環技能1 . "`","
+	json .= "`"loopT1`":`"" . 循環技能時間1 . "`","
+	json .= "`"loop2`":`"" . 循環技能2 . "`","
+	json .= "`"loopT2`":`"" . 循環技能時間2 . "`","
+	json .= "`"loop3`":`"" . 循環技能3 . "`","
+	json .= "`"loopT3`":`"" . 循環技能時間3 . "`","
+	json .= "`"mineMode`":`"" . 地雷模式 . "`","
+	json .= "`"mineStaffMode`":`"" . 地雷杖模式 . "`","
+	json .= "`"mineKey`":`"" . 地雷按鍵 . "`","
+	json .= "`"mineDelay1`":`"" . 引爆延遲1 . "`","
+	json .= "`"smokeKey`":`"" . 煙霧地雷 . "`","
+	json .= "`"mineDelay2`":`"" . 引爆延遲2 . "`","
+	json .= "`"detonateKey`":`"" . 地雷引爆鍵 . "`","
+	json .= "`"clickMode`":`"" . 連點模式 . "`","
+	json .= "`"clickSpeed`":`"" . 滑鼠連點速度 . "`","
+	json .= "`"clearBagMode`":`"" . 清包模式 . "`","
+	json .= "`"clearBagIgnoreSlots`":`"" . 清包保留格 . "`","
+	json .= "`"clearBagRefillPortal`":`"" . 補充傳送卷軸 . "`","
 	effPct := GetEffectiveUiScalePct(autoPct, resText)
-	json .= """enableStatusHud"":""" . 啟用狀態HUD . ""","
-	json .= """statusHudMode"":""" . 狀態HUD顯示模式 . ""","
-	json .= """uiScale"":""" . 介面縮放比例 . ""","
-	json .= """effectiveUiScale"":""" . effPct . ""","
-	json .= """autoRecommendedScale"":""" . autoPct . ""","
-	json .= """screenResLabel"":""" . EscapeJsonStr(resText) . ""","
-	json .= """silentStartup"":""" . 靜默啟動 . ""","
-	json .= """hideoutAutoPause"":""" . 藏身處自動暫停循環 . ""","
-	json .= """activeProfile"":""" . activeGameProfile . ""","
-	json .= """wasdMode"":""" . WASD模式 . ""","
-	json .= """portalScroll_X"":""" . 傳送卷軸_X . ""","
-	json .= """portalScroll_Y"":""" . 傳送卷軸_Y . ""","
-	json .= """hk_F1"":""" . 快捷鍵_F1 . ""","
-	json .= """hk_F2"":""" . 快捷鍵_F2 . ""","
-	json .= """hk_F3"":""" . 快捷鍵_F3 . ""","
-	json .= """hk_F7"":""" . 快捷鍵_F7 . ""","
-	json .= """hk_Space"":""" . 快捷鍵_Space . ""","
-	json .= """hk_Insert"":""" . 快捷鍵_Insert . ""","
-	json .= """hk_End"":""" . 快捷鍵_End . ""","
-	json .= """color5_X"":""" . 顏色5_X . ""","
-	json .= """color5_Y"":""" . 顏色5_Y . ""","
-	json .= """color5_C"":""" . 顏色5_C . ""","
-	json .= """color6_X"":""" . 顏色6_X . ""","
-	json .= """color6_Y"":""" . 顏色6_Y . ""","
-	json .= """color6_C"":""" . 顏色6_C . ""","
-	json .= """bag1_X"":""" . 背包左上_X . ""","
-	json .= """bag1_Y"":""" . 背包左上_Y . ""","
-	json .= """bag1_C"":""" . 背包左上_C . ""","
-	json .= """bag2_X"":""" . 背包右下_X . ""","
-	json .= """bag2_Y"":""" . 背包右下_Y . ""","
-	json .= """bag2_C"":""" . 背包右下_C . ""","
-	json .= """haggleConfirm_X"":""" . 確認按鈕_X . ""","
-	json .= """haggleConfirm_Y"":""" . 確認按鈕_Y . ""","
-	json .= """haggleReroll_X"":""" . 重骰按鈕_X . ""","
-	json .= """haggleReroll_Y"":""" . 重骰按鈕_Y . ""","
-	json .= """gem1_X"":""" . 寶石1_X . ""","
-	json .= """gem1_Y"":""" . 寶石1_Y . ""","
-	json .= """gem2_X"":""" . 寶石2_X . ""","
-	json .= """gem2_Y"":""" . 寶石2_Y . ""","
-	json .= """gemWeaponSwap"":""" . 寶石副手切換 . ""","
-	json .= """hk_F6"":""" . 快捷鍵_F6 . ""","
-	json .= """hk_OpenUI"":""" . 快捷鍵_OpenUI . ""","
-	json .= """hk_Inspect"":""" . 快捷鍵_Inspect . ""","
-	json .= """hk_Poe2Craft"":""" . 快捷鍵_Poe2Craft . ""","
-	json .= """hk_Poe2Salvage"":""" . 快捷鍵_Poe2Salvage . ""","
-	json .= """hk_Poe2Reforge"":""" . 快捷鍵_Poe2Reforge . ""","
-	json .= """craftScope"":""" . EscapeJsonStr(洗詞範圍) . ""","
-	json .= """craftMode"":""" . EscapeJsonStr(洗詞模式) . ""","
-	json .= """craftMatchLogic"":""" . EscapeJsonStr(洗詞匹配邏輯) . ""","
-	json .= """craftUseVaal"":""" . 洗詞使用瓦爾 . ""","
-	json .= """craftMaxTries"":""" . 洗詞最大次數 . ""","
-	json .= """craftDelay"":""" . 洗詞延遲 . ""","
-	json .= """craftWhitelist"":""" . EscapeJsonStr(洗詞白名單) . ""","
-	json .= """craftBlacklist"":""" . EscapeJsonStr(洗詞黑名單) . ""","
-	json .= """craft1_X"":""" . 洗詞目標_X . ""","
-	json .= """craft1_Y"":""" . 洗詞目標_Y . ""","
-	json .= """craft2_X"":""" . 洗詞改造_X . ""","
-	json .= """craft2_Y"":""" . 洗詞改造_Y . ""","
-	json .= """craft3_X"":""" . 洗詞增幅_X . ""","
-	json .= """craft3_Y"":""" . 洗詞增幅_Y . ""","
-	json .= """craft4_X"":""" . 洗詞蛻變_X . ""","
-	json .= """craft4_Y"":""" . 洗詞蛻變_Y . ""","
-	json .= """craft5_X"":""" . 洗詞重鑄_X . ""","
-	json .= """craft5_Y"":""" . 洗詞重鑄_Y . ""","
-	json .= """craft6_X"":""" . 洗詞混沌_X . ""","
-	json .= """craft6_Y"":""" . 洗詞混沌_Y . ""","
-	json .= """craft7_X"":""" . 洗詞點金_X . ""","
-	json .= """craft7_Y"":""" . 洗詞點金_Y . ""","
-	json .= """craft8_X"":""" . 洗詞瓦爾_X . ""","
-	json .= """craft8_Y"":""" . 洗詞瓦爾_Y . ""","
-	json .= """craft9_X"":""" . 洗詞工匠_X . ""","
-	json .= """craft9_Y"":""" . 洗詞工匠_Y . ""","
-	json .= """craft10_X"":""" . 洗詞連結_X . ""","
-	json .= """craft10_Y"":""" . 洗詞連結_Y . ""","
-	json .= """craft11_X"":""" . 洗詞幻色_X . ""","
-	json .= """craft11_Y"":""" . 洗詞幻色_Y . ""","
-	json .= """craftTargetSockets"":""" . 洗詞目標洞數 . ""","
-	json .= """craftTargetLinks"":""" . 洗詞目標連線 . ""","
-	json .= """craftColorR"":""" . 洗詞目標紅洞 . ""","
-	json .= """craftColorG"":""" . 洗詞目標綠洞 . ""","
-	json .= """craftColorB"":""" . 洗詞目標藍洞 . ""","
-	json .= """poe2Mode"":""" . EscapeJsonStr(PoE2模式) . ""","
-	json .= """poe2MinTier"":""" . PoE2最小Tier . ""","
-	json .= """poe2UseAlch"":""" . PoE2使用點金 . ""","
-	json .= """poe2AddRegalExalt"":""" . PoE2補富豪崇高 . ""","
-	json .= """poe2TargetMods"":""" . PoE2目標詞數 . ""","
-	json .= """poe2UseVaal"":""" . PoE2使用瓦爾 . ""","
-	json .= """poe2MaxTries"":""" . PoE2最大次數 . ""","
-	json .= """poe2Delay"":""" . PoE2延遲 . ""","
-	json .= """poe2MatchLogic"":""" . EscapeJsonStr(PoE2匹配邏輯) . ""","
-	json .= """poe2Whitelist"":""" . EscapeJsonStr(PoE2白名單) . ""","
-	json .= """poe2Blacklist"":""" . EscapeJsonStr(PoE2黑名單) . ""","
-	json .= """poe2b1_X"":""" . PoE2拆解_X . ""","
-	json .= """poe2b1_Y"":""" . PoE2拆解_Y . ""","
-	json .= """poe2b5_X"":""" . PoE2重鑄鈕_X . ""","
-	json .= """poe2b5_Y"":""" . PoE2重鑄鈕_Y . ""","
-	json .= """poe2b6_X"":""" . PoE2重鑄果_X . ""","
-	json .= """poe2b6_Y"":""" . PoE2重鑄果_Y . ""","
-	json .= """poe2b7_X"":""" . PoE2蛻變_X . ""","
-	json .= """poe2b7_Y"":""" . PoE2蛻變_Y . ""","
-	json .= """poe2b8_X"":""" . PoE2增幅_X . ""","
-	json .= """poe2b8_Y"":""" . PoE2增幅_Y . ""","
-	json .= """poe2b9_X"":""" . PoE2點金_X . ""","
-	json .= """poe2b9_Y"":""" . PoE2點金_Y . ""","
-	json .= """poe2b10_X"":""" . PoE2富豪_X . ""","
-	json .= """poe2b10_Y"":""" . PoE2富豪_Y . ""","
-	json .= """poe2b11_X"":""" . PoE2崇高_X . ""","
-	json .= """poe2b11_Y"":""" . PoE2崇高_Y . ""","
-	json .= """poe2b12_X"":""" . PoE2瓦爾_X . ""","
-	json .= """poe2b12_Y"":""" . PoE2瓦爾_Y . ""","
-	json .= """isAdmin"":" . (A_IsAdmin ? "true" : "false") . ","
-	json .= """poeElevatedWarning"":" . (isPoEElevatedWarning ? "true" : "false") . ","
-	json .= """toolMode"":""" . (Toolbutton = 1 ? "TEXT" : "GAME") . ""","
-	json .= """loopRunning"":" . (StopUser = 1 ? "true" : "false") . ","
-	json .= """f1Mode"":""" . EscapeJsonStr(F1模式) . ""","
-	json .= """f2Mode"":""" . EscapeJsonStr(回復模式) . ""","
-	json .= """autoReplyText"":""" . EscapeJsonStr((自動回復內容 = "error") ? "" : 自動回復內容) . ""","
-	json .= """quickPartyConfirm"":""" . EscapeJsonStr(快速組隊提醒) . ""","
+	json .= "`"enableStatusHud`":`"" . 啟用狀態HUD . "`","
+	json .= "`"statusHudMode`":`"" . 狀態HUD顯示模式 . "`","
+	json .= "`"uiScale`":`"" . 介面縮放比例 . "`","
+	json .= "`"effectiveUiScale`":`"" . effPct . "`","
+	json .= "`"autoRecommendedScale`":`"" . autoPct . "`","
+	json .= "`"screenResLabel`":`"" . EscapeJsonStr(resText) . "`","
+	json .= "`"silentStartup`":`"" . 靜默啟動 . "`","
+	json .= "`"hideoutAutoPause`":`"" . 藏身處自動暫停循環 . "`","
+	json .= "`"activeProfile`":`"" . activeGameProfile . "`","
+	json .= "`"wasdMode`":`"" . WASD模式 . "`","
+	json .= "`"portalScroll_X`":`"" . 傳送卷軸_X . "`","
+	json .= "`"portalScroll_Y`":`"" . 傳送卷軸_Y . "`","
+	json .= "`"hk_F1`":`"" . 快捷鍵_F1 . "`","
+	json .= "`"hk_F2`":`"" . 快捷鍵_F2 . "`","
+	json .= "`"hk_F3`":`"" . 快捷鍵_F3 . "`","
+	json .= "`"hk_F7`":`"" . 快捷鍵_F7 . "`","
+	json .= "`"hk_Space`":`"" . 快捷鍵_Space . "`","
+	json .= "`"hk_Insert`":`"" . 快捷鍵_Insert . "`","
+	json .= "`"hk_End`":`"" . 快捷鍵_End . "`","
+	json .= "`"color5_X`":`"" . 顏色5_X . "`","
+	json .= "`"color5_Y`":`"" . 顏色5_Y . "`","
+	json .= "`"color5_C`":`"" . 顏色5_C . "`","
+	json .= "`"color6_X`":`"" . 顏色6_X . "`","
+	json .= "`"color6_Y`":`"" . 顏色6_Y . "`","
+	json .= "`"color6_C`":`"" . 顏色6_C . "`","
+	json .= "`"bag1_X`":`"" . 背包左上_X . "`","
+	json .= "`"bag1_Y`":`"" . 背包左上_Y . "`","
+	json .= "`"bag1_C`":`"" . 背包左上_C . "`","
+	json .= "`"bag2_X`":`"" . 背包右下_X . "`","
+	json .= "`"bag2_Y`":`"" . 背包右下_Y . "`","
+	json .= "`"bag2_C`":`"" . 背包右下_C . "`","
+	json .= "`"haggleConfirm_X`":`"" . 確認按鈕_X . "`","
+	json .= "`"haggleConfirm_Y`":`"" . 確認按鈕_Y . "`","
+	json .= "`"haggleReroll_X`":`"" . 重骰按鈕_X . "`","
+	json .= "`"haggleReroll_Y`":`"" . 重骰按鈕_Y . "`","
+	json .= "`"gem1_X`":`"" . 寶石1_X . "`","
+	json .= "`"gem1_Y`":`"" . 寶石1_Y . "`","
+	json .= "`"gem2_X`":`"" . 寶石2_X . "`","
+	json .= "`"gem2_Y`":`"" . 寶石2_Y . "`","
+	json .= "`"gemWeaponSwap`":`"" . 寶石副手切換 . "`","
+	json .= "`"hk_F6`":`"" . 快捷鍵_F6 . "`","
+	json .= "`"hk_OpenUI`":`"" . 快捷鍵_OpenUI . "`","
+	json .= "`"hk_Inspect`":`"" . 快捷鍵_Inspect . "`","
+	json .= "`"hk_Poe2Craft`":`"" . 快捷鍵_Poe2Craft . "`","
+	json .= "`"hk_Poe2Salvage`":`"" . 快捷鍵_Poe2Salvage . "`","
+	json .= "`"hk_Poe2Reforge`":`"" . 快捷鍵_Poe2Reforge . "`","
+	json .= "`"craftScope`":`"" . EscapeJsonStr(洗詞範圍) . "`","
+	json .= "`"craftMode`":`"" . EscapeJsonStr(洗詞模式) . "`","
+	json .= "`"craftMatchLogic`":`"" . EscapeJsonStr(洗詞匹配邏輯) . "`","
+	json .= "`"craftUseVaal`":`"" . 洗詞使用瓦爾 . "`","
+	json .= "`"craftMaxTries`":`"" . 洗詞最大次數 . "`","
+	json .= "`"craftDelay`":`"" . 洗詞延遲 . "`","
+	json .= "`"craftWhitelist`":`"" . EscapeJsonStr(洗詞白名單) . "`","
+	json .= "`"craftBlacklist`":`"" . EscapeJsonStr(洗詞黑名單) . "`","
+	json .= "`"craft1_X`":`"" . 洗詞目標_X . "`","
+	json .= "`"craft1_Y`":`"" . 洗詞目標_Y . "`","
+	json .= "`"craft2_X`":`"" . 洗詞改造_X . "`","
+	json .= "`"craft2_Y`":`"" . 洗詞改造_Y . "`","
+	json .= "`"craft3_X`":`"" . 洗詞增幅_X . "`","
+	json .= "`"craft3_Y`":`"" . 洗詞增幅_Y . "`","
+	json .= "`"craft4_X`":`"" . 洗詞蛻變_X . "`","
+	json .= "`"craft4_Y`":`"" . 洗詞蛻變_Y . "`","
+	json .= "`"craft5_X`":`"" . 洗詞重鑄_X . "`","
+	json .= "`"craft5_Y`":`"" . 洗詞重鑄_Y . "`","
+	json .= "`"craft6_X`":`"" . 洗詞混沌_X . "`","
+	json .= "`"craft6_Y`":`"" . 洗詞混沌_Y . "`","
+	json .= "`"craft7_X`":`"" . 洗詞點金_X . "`","
+	json .= "`"craft7_Y`":`"" . 洗詞點金_Y . "`","
+	json .= "`"craft8_X`":`"" . 洗詞瓦爾_X . "`","
+	json .= "`"craft8_Y`":`"" . 洗詞瓦爾_Y . "`","
+	json .= "`"craft9_X`":`"" . 洗詞工匠_X . "`","
+	json .= "`"craft9_Y`":`"" . 洗詞工匠_Y . "`","
+	json .= "`"craft10_X`":`"" . 洗詞連結_X . "`","
+	json .= "`"craft10_Y`":`"" . 洗詞連結_Y . "`","
+	json .= "`"craft11_X`":`"" . 洗詞幻色_X . "`","
+	json .= "`"craft11_Y`":`"" . 洗詞幻色_Y . "`","
+	json .= "`"craftTargetSockets`":`"" . 洗詞目標洞數 . "`","
+	json .= "`"craftTargetLinks`":`"" . 洗詞目標連線 . "`","
+	json .= "`"craftColorR`":`"" . 洗詞目標紅洞 . "`","
+	json .= "`"craftColorG`":`"" . 洗詞目標綠洞 . "`","
+	json .= "`"craftColorB`":`"" . 洗詞目標藍洞 . "`","
+	json .= "`"poe2Mode`":`"" . EscapeJsonStr(PoE2模式) . "`","
+	json .= "`"poe2MinTier`":`"" . PoE2最小Tier . "`","
+	json .= "`"poe2UseAlch`":`"" . PoE2使用點金 . "`","
+	json .= "`"poe2AddRegalExalt`":`"" . PoE2補富豪崇高 . "`","
+	json .= "`"poe2TargetMods`":`"" . PoE2目標詞數 . "`","
+	json .= "`"poe2UseVaal`":`"" . PoE2使用瓦爾 . "`","
+	json .= "`"poe2MaxTries`":`"" . PoE2最大次數 . "`","
+	json .= "`"poe2Delay`":`"" . PoE2延遲 . "`","
+	json .= "`"poe2MatchLogic`":`"" . EscapeJsonStr(PoE2匹配邏輯) . "`","
+	json .= "`"poe2Whitelist`":`"" . EscapeJsonStr(PoE2白名單) . "`","
+	json .= "`"poe2Blacklist`":`"" . EscapeJsonStr(PoE2黑名單) . "`","
+	json .= "`"poe2b1_X`":`"" . PoE2拆解_X . "`","
+	json .= "`"poe2b1_Y`":`"" . PoE2拆解_Y . "`","
+	json .= "`"poe2b5_X`":`"" . PoE2重鑄鈕_X . "`","
+	json .= "`"poe2b5_Y`":`"" . PoE2重鑄鈕_Y . "`","
+	json .= "`"poe2b6_X`":`"" . PoE2重鑄果_X . "`","
+	json .= "`"poe2b6_Y`":`"" . PoE2重鑄果_Y . "`","
+	json .= "`"poe2b7_X`":`"" . PoE2蛻變_X . "`","
+	json .= "`"poe2b7_Y`":`"" . PoE2蛻變_Y . "`","
+	json .= "`"poe2b8_X`":`"" . PoE2增幅_X . "`","
+	json .= "`"poe2b8_Y`":`"" . PoE2增幅_Y . "`","
+	json .= "`"poe2b9_X`":`"" . PoE2點金_X . "`","
+	json .= "`"poe2b9_Y`":`"" . PoE2點金_Y . "`","
+	json .= "`"poe2b10_X`":`"" . PoE2富豪_X . "`","
+	json .= "`"poe2b10_Y`":`"" . PoE2富豪_Y . "`","
+	json .= "`"poe2b11_X`":`"" . PoE2崇高_X . "`","
+	json .= "`"poe2b11_Y`":`"" . PoE2崇高_Y . "`","
+	json .= "`"poe2b12_X`":`"" . PoE2瓦爾_X . "`","
+	json .= "`"poe2b12_Y`":`"" . PoE2瓦爾_Y . "`","
+	json .= "`"isAdmin`":" . (A_IsAdmin ? "true" : "false") . ","
+	json .= "`"poeElevatedWarning`":" . (isPoEElevatedWarning ? "true" : "false") . ","
+	json .= "`"toolMode`":`"" . (Toolbutton = 1 ? "TEXT" : "GAME") . "`","
+	json .= "`"loopRunning`":" . (StopUser = 1 ? "true" : "false") . ","
+	json .= "`"f1Mode`":`"" . EscapeJsonStr(F1模式) . "`","
+	json .= "`"f2Mode`":`"" . EscapeJsonStr(回復模式) . "`","
+	json .= "`"autoReplyText`":`"" . EscapeJsonStr((自動回復內容 = "error") ? "" : 自動回復內容) . "`","
+	json .= "`"quickPartyConfirm`":`"" . EscapeJsonStr(快速組隊提醒) . "`","
 	bagCalOk := (背包初始顏色1 != "" && 背包初始顏色1 != "error" && 背包初始顏色2 != "" && 背包初始顏色2 != "error")
-	json .= """bagScanCalibrated"":" . (bagCalOk ? "true" : "false") . ","
-	json .= """lastPoe1CraftSummary"":""" . EscapeJsonStr(lastPoe1CraftSummary) . ""","
-	json .= """lastPoe2CraftSummary"":""" . EscapeJsonStr(lastPoe2CraftSummary) . ""","
-	json .= """craftPresets"":" . BuildCraftPresetsJson()
+	json .= "`"bagScanCalibrated`":" . (bagCalOk ? "true" : "false") . ","
+	json .= "`"lastPoe1CraftSummary`":`"" . EscapeJsonStr(lastPoe1CraftSummary) . "`","
+	json .= "`"lastPoe2CraftSummary`":`"" . EscapeJsonStr(lastPoe2CraftSummary) . "`","
+	json .= "`"craftPresets`":" . BuildCraftPresetsJson()
 	json .= "}"
 	return json
 }
@@ -3553,30 +3837,33 @@ CleanKeyName(hk) {
 	return clean
 }
 
-讀取自訂快捷鍵:
-Iniread, 快捷鍵_F1, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_F1, *F1
-Iniread, 快捷鍵_F2, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_F2, F2
-Iniread, 快捷鍵_F3, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_F3, F3
-Iniread, 快捷鍵_F6, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_F6, F6
-Iniread, 快捷鍵_F7, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_F7, *F7
-Iniread, 快捷鍵_OpenUI, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_OpenUI, ERROR
+讀取自訂快捷鍵(*) {
+	global
+快捷鍵_F1 := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_F1", "*F1")
+快捷鍵_F2 := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_F2", "F2")
+快捷鍵_F3 := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_F3", "F3")
+快捷鍵_F6 := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_F6", "F6")
+快捷鍵_F7 := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_F7", "*F7")
+快捷鍵_OpenUI := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_OpenUI", "ERROR")
 if (快捷鍵_OpenUI = "ERROR" || 快捷鍵_OpenUI = "")
 {
-	Iniread, legacyOpenUI, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_WinZ, ``
+	legacyOpenUI := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_WinZ", "``")
 	快捷鍵_OpenUI := (legacyOpenUI != "ERROR" && legacyOpenUI != "") ? legacyOpenUI : "``"
 }
-Iniread, 快捷鍵_Space, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Space, ~*space
-Iniread, 快捷鍵_Insert, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Insert, *Insert
-Iniread, 快捷鍵_End, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_End, End
-Iniread, 快捷鍵_Inspect, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Inspect, F4
-Iniread, 快捷鍵_Poe2Craft, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Craft, F6
-Iniread, 快捷鍵_Poe2Salvage, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Salvage, F5
-Iniread, 快捷鍵_Poe2Reforge, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_Poe2Reforge, F8
+快捷鍵_Space := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_Space", "~*space")
+快捷鍵_Insert := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_Insert", "*Insert")
+快捷鍵_End := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_End", "End")
+快捷鍵_Inspect := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_Inspect", "F4")
+快捷鍵_Poe2Craft := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_Poe2Craft", "F6")
+快捷鍵_Poe2Salvage := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_Poe2Salvage", "F5")
+快捷鍵_Poe2Reforge := IniRead("sidtooldata.ini", "自訂快捷鍵", "快捷鍵_Poe2Reforge", "F8")
 Return
 
-註冊動態熱鍵:
+}
+註冊動態熱鍵(*) {
+	global
 keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
-Loop, parse, keysList, % ","
+Loop Parse, keysList, ","
 {
     kName:= A_LoopField
     hkVal:= 快捷鍵_%kName%
@@ -3584,17 +3871,17 @@ Loop, parse, keysList, % ","
     if (hkVal != "" && hkVal != "ERROR")
     {
         if (kName = "OpenUI")
-            Hotkey, IfWinActive, ahk_group DualWins
+            Hotkey("IfWinActive", "ahk_group DualWins")
         else if (kName = "Poe2Salvage" || kName = "Poe2Reforge")
         {
             if (NormalizeHotkeyCompare(hkVal) != "" && NormalizeHotkeyCompare(hkVal) = NormalizeHotkeyCompare(快捷鍵_F6))
                 continue
-            Hotkey, IfWinActive, ahk_group PoE2Win
+            Hotkey("IfWinActive", "ahk_group PoE2Win")
         }
         else
-            Hotkey, IfWinActive, ahk_group PoEGames
+            Hotkey("IfWinActive", "ahk_group PoEGames")
         try {
-            Hotkey, %hkVal%, %lbl%, On
+            Hotkey(hkVal, lbl, "On")
         }
     }
 
@@ -3605,32 +3892,34 @@ Loop, parse, keysList, % ","
         {
             winHk:= "#" . cleanK
             winLbl:= "HK_Win" . kName . "_ModeLabel"
-            Hotkey, IfWinActive, ahk_group PoEGames
+            Hotkey("IfWinActive", "ahk_group PoEGames")
             try {
-                Hotkey, %winHk%, %winLbl%, On
+                Hotkey(winHk, winLbl, "On")
             }
         }
     }
 }
-Hotkey, IfWinActive
+Hotkey("IfWinActive", "`"`"")
 Return
 
-解開動態熱鍵:
+}
+解開動態熱鍵(*) {
+	global
 keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
-Loop, parse, keysList, % ","
+Loop Parse, keysList, ","
 {
     kName:= A_LoopField
     hkVal:= 快捷鍵_%kName%
     if (hkVal != "" && hkVal != "ERROR")
     {
         if (kName = "OpenUI")
-            Hotkey, IfWinActive, ahk_group DualWins
+            Hotkey("IfWinActive", "ahk_group DualWins")
         else if (kName = "Poe2Salvage" || kName = "Poe2Reforge")
-            Hotkey, IfWinActive, ahk_group PoE2Win
+            Hotkey("IfWinActive", "ahk_group PoE2Win")
         else
-            Hotkey, IfWinActive, ahk_group PoEGames
+            Hotkey("IfWinActive", "ahk_group PoEGames")
         try {
-            Hotkey, %hkVal%, Off
+            Hotkey(hkVal, "Off")
         }
     }
     if (kName = "F1" || kName = "F2" || kName = "F3" || kName = "F7" || kName = "End")
@@ -3639,19 +3928,20 @@ Loop, parse, keysList, % ","
         if (cleanK != "")
         {
             winHk:= "#" . cleanK
-            Hotkey, IfWinActive, ahk_group PoEGames
+            Hotkey("IfWinActive", "ahk_group PoEGames")
             try {
-                Hotkey, %winHk%, Off
+                Hotkey(winHk, "Off")
             }
         }
     }
 }
-Hotkey, IfWinActive
+Hotkey("IfWinActive", "`"`"")
 Return
 
+}
 NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6", hkPoe2Salvage := "F5", hkPoe2Reforge := "F8", hkF7 := "*F7") {
 	global
-	gosub, 解開動態熱鍵
+	解開動態熱鍵()
 	快捷鍵_F1:= hkF1
 	快捷鍵_F2:= hkF2
 	快捷鍵_F3:= hkF3
@@ -3667,13 +3957,13 @@ NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hk
 	快捷鍵_Poe2Reforge:= hkPoe2Reforge
 
 	keysList:= "F1,F2,F3,F6,F7,OpenUI,Space,Insert,End,Inspect,Poe2Craft,Poe2Salvage,Poe2Reforge"
-	Loop, parse, keysList, % ","
+	Loop Parse, keysList, ","
 	{
 		kName:= A_LoopField
-		IniWrite, % 快捷鍵_%kName%, sidtooldata.ini, 自訂快捷鍵, 快捷鍵_%kName%
+		IniWrite(快捷鍵_%kName%, "sidtooldata.ini", "自訂快捷鍵", "快捷鍵_" . kName)
 	}
-	gosub, 註冊動態熱鍵
-	ToolTip("自訂快捷鍵設置已儲存並生效！ ")
+	註冊動態熱鍵()
+	ShowTip("自訂快捷鍵設置已儲存並生效！ ")
 }
 
 NeutronSaveCraftConfig(neutron, scope, mode, matchLogic, useVaal, maxTries, delayMs, whitelist, blacklist, silent := 0, targetSockets := 6, targetLinks := 6, colorR := 0, colorG := 0, colorB := 0) {
@@ -3692,21 +3982,21 @@ NeutronSaveCraftConfig(neutron, scope, mode, matchLogic, useVaal, maxTries, dela
 	洗詞目標綠洞:= (colorG >= 0 && colorG <= 6) ? colorG : 0
 	洗詞目標藍洞:= (colorB >= 0 && colorB <= 6) ? colorB : 0
 
-	IniWrite, % 洗詞範圍, sidtooldata.ini, 自動洗詞設置, 洗詞範圍
-	IniWrite, % 洗詞模式, sidtooldata.ini, 自動洗詞設置, 洗詞模式
-	IniWrite, % 洗詞匹配邏輯, sidtooldata.ini, 自動洗詞設置, 洗詞匹配邏輯
-	IniWrite, % 洗詞使用瓦爾, sidtooldata.ini, 自動洗詞設置, 洗詞使用瓦爾
-	IniWrite, % 洗詞最大次數, sidtooldata.ini, 自動洗詞設置, 洗詞最大次數
-	IniWrite, % 洗詞延遲, sidtooldata.ini, 自動洗詞設置, 洗詞延遲
-	IniWrite, % StrReplace(洗詞白名單, "`n", "§NL§"), sidtooldata.ini, 自動洗詞設置, 洗詞白名單
-	IniWrite, % StrReplace(洗詞黑名單, "`n", "§NL§"), sidtooldata.ini, 自動洗詞設置, 洗詞黑名單
-	IniWrite, % 洗詞目標洞數, sidtooldata.ini, 自動洗詞設置, 洗詞目標洞數
-	IniWrite, % 洗詞目標連線, sidtooldata.ini, 自動洗詞設置, 洗詞目標連線
-	IniWrite, % 洗詞目標紅洞, sidtooldata.ini, 自動洗詞設置, 洗詞目標紅洞
-	IniWrite, % 洗詞目標綠洞, sidtooldata.ini, 自動洗詞設置, 洗詞目標綠洞
-	IniWrite, % 洗詞目標藍洞, sidtooldata.ini, 自動洗詞設置, 洗詞目標藍洞
+	IniWrite(洗詞範圍, "sidtooldata.ini", "自動洗詞設置", "洗詞範圍")
+	IniWrite(洗詞模式, "sidtooldata.ini", "自動洗詞設置", "洗詞模式")
+	IniWrite(洗詞匹配邏輯, "sidtooldata.ini", "自動洗詞設置", "洗詞匹配邏輯")
+	IniWrite(洗詞使用瓦爾, "sidtooldata.ini", "自動洗詞設置", "洗詞使用瓦爾")
+	IniWrite(洗詞最大次數, "sidtooldata.ini", "自動洗詞設置", "洗詞最大次數")
+	IniWrite(洗詞延遲, "sidtooldata.ini", "自動洗詞設置", "洗詞延遲")
+	IniWrite(StrReplace(洗詞白名單, "`n", "§NL§"), "sidtooldata.ini", "自動洗詞設置", "洗詞白名單")
+	IniWrite(StrReplace(洗詞黑名單, "`n", "§NL§"), "sidtooldata.ini", "自動洗詞設置", "洗詞黑名單")
+	IniWrite(洗詞目標洞數, "sidtooldata.ini", "自動洗詞設置", "洗詞目標洞數")
+	IniWrite(洗詞目標連線, "sidtooldata.ini", "自動洗詞設置", "洗詞目標連線")
+	IniWrite(洗詞目標紅洞, "sidtooldata.ini", "自動洗詞設置", "洗詞目標紅洞")
+	IniWrite(洗詞目標綠洞, "sidtooldata.ini", "自動洗詞設置", "洗詞目標綠洞")
+	IniWrite(洗詞目標藍洞, "sidtooldata.ini", "自動洗詞設置", "洗詞目標藍洞")
 	if (!silent)
-		ToolTip("自動洗詞設置已儲存！ ")
+		ShowTip("自動洗詞設置已儲存！ ")
 }
 
 NeutronSaveCraftPreset(neutron, presetName, whitelist, blacklist, matchLogic) {
@@ -3719,21 +4009,21 @@ NeutronSaveCraftPreset(neutron, presetName, whitelist, blacklist, matchLogic) {
 	wlEnc := StrReplace(cleanWL, "`n", "§NL§")
 	blEnc := StrReplace(cleanBL, "`n", "§NL§")
 	val := matchLogic . "§PSEP§" . wlEnc . "§PSEP§" . blEnc
-	IniWrite, % val, sidtooldata.ini, 自動洗詞群組, % cleanName
+	IniWrite(val, "sidtooldata.ini", "自動洗詞群組", cleanName)
 
 	; 同步更新目前使用中的白/黑名單與匹配方式，確保立即生效
 	洗詞匹配邏輯 := matchLogic
 	洗詞白名單 := cleanWL
 	洗詞黑名單 := cleanBL
-	IniWrite, % 洗詞匹配邏輯, sidtooldata.ini, 自動洗詞設置, 洗詞匹配邏輯
-	IniWrite, % wlEnc, sidtooldata.ini, 自動洗詞設置, 洗詞白名單
-	IniWrite, % blEnc, sidtooldata.ini, 自動洗詞設置, 洗詞黑名單
+	IniWrite(洗詞匹配邏輯, "sidtooldata.ini", "自動洗詞設置", "洗詞匹配邏輯")
+	IniWrite(wlEnc, "sidtooldata.ini", "自動洗詞設置", "洗詞白名單")
+	IniWrite(blEnc, "sidtooldata.ini", "自動洗詞設置", "洗詞黑名單")
 
-	gosub, 讀取洗詞群組
+	讀取洗詞群組()
 	try {
-		neutron.wnd.refreshCraftPresets(BuildCraftPresetsJson(), cleanName)
+		WebCallJS("refreshCraftPresets", BuildCraftPresetsJson(), cleanName)
 	}
-	ToolTip("已儲存/更新洗詞群組：【" . cleanName . "】")
+	ShowTip("已儲存/更新洗詞群組：【" . cleanName . "】")
 }
 
 NeutronDeleteCraftPreset(neutron, presetName) {
@@ -3741,19 +4031,19 @@ NeutronDeleteCraftPreset(neutron, presetName) {
 	cleanName := Trim(StrReplace(StrReplace(StrReplace(presetName, "=", "_"), "`r", ""), "`n", ""))
 	if (cleanName = "")
 		return
-	IniDelete, sidtooldata.ini, 自動洗詞群組, % cleanName
-	gosub, 讀取洗詞群組
+	IniDelete("sidtooldata.ini", "自動洗詞群組", cleanName)
+	讀取洗詞群組()
 	try {
-		neutron.wnd.refreshCraftPresets(BuildCraftPresetsJson(), "")
+		WebCallJS("refreshCraftPresets", BuildCraftPresetsJson(), "")
 	}
-	ToolTip("已刪除洗詞群組：【" . cleanName . "】")
+	ShowTip("已刪除洗詞群組：【" . cleanName . "】")
 }
 
 NeutronSaveGemSwapConfig(neutron, weaponSwap) {
 	global 寶石副手切換
 	寶石副手切換:= weaponSwap
 	sec := GetProfileIniSection("交換寶石定位")
-	iniWrite, %weaponSwap%, sidtooldata.ini, %sec%, 副手切換
+	IniWrite(weaponSwap, "sidtooldata.ini", sec, "副手切換")
 }
 
 IsPoE1Active()
@@ -3770,7 +4060,7 @@ RunAutoClickLoop()
 {
 	global clickStop, 連點模式, 滑鼠連點速度
 	clickStop := false
-	Sleep, 100
+	Sleep(100)
 	if (clickStop || !WinActive("ahk_group PoEGames") || !IsAutoClickModifierHeld(連點模式))
 	{
 		clickStop := false
@@ -3784,7 +4074,7 @@ RunAutoClickLoop()
 			return
 		}
 		Click
-		Sleep, % 滑鼠連點速度
+		Sleep(滑鼠連點速度)
 	}
 }
 
@@ -3826,11 +4116,11 @@ CalibrateDialogOffsets(slot, targetX, targetY, savedColor, tolerance := 20)
 		checkX := targetX + off
 		if (checkX < 0)
 			continue
-		PixelGetColor, curColor, %checkX%, %targetY%, Fast RGB
+		curColor := PixelGetColor(checkX, targetY)
 		if IsColorWithinTolerance(curColor, savedColor, tolerance)
 			validList.Push(off)
 	}
-	if (validList.Length() >= 3)
+	if (validList.Length >= 3)
 		DialogValidOffsets[slot] := validList
 }
 
@@ -3848,16 +4138,16 @@ CheckDialogColorMatch(targetX, targetY, savedColor, tolerance := 20, slot := 0)
 		tolerance := 8
 
 	; 1. 若已有 Enter 校準後的框內有效採樣點快取，僅採樣框內點（100% 不超框）
-	if (slot > 0 && IsObject(DialogValidOffsets) && IsObject(DialogValidOffsets[slot]) && DialogValidOffsets[slot].Length() >= 3)
+	if (slot > 0 && IsObject(DialogValidOffsets) && IsObject(DialogValidOffsets[slot]) && DialogValidOffsets[slot].Length >= 3)
 	{
 		validOffsets := DialogValidOffsets[slot]
-		total := validOffsets.Length()
+		total := validOffsets.Length
 		reqHits := (total >= 3) ? 3 : total
 		hits := 0
 		for idx, off in validOffsets
 		{
 			checkX := targetX + off
-			PixelGetColor, curColor, %checkX%, %targetY%, Fast RGB
+			curColor := PixelGetColor(checkX, targetY)
 			if IsColorWithinTolerance(curColor, savedColor, tolerance)
 			{
 				hits++
@@ -3872,7 +4162,7 @@ CheckDialogColorMatch(targetX, targetY, savedColor, tolerance := 20, slot := 0)
 	}
 
 	; 2. 尚未校準前的保底機制：雙向分段共識（左側組 + 中心 / 右側組 + 中心）
-	PixelGetColor, centerColor, %targetX%, %targetY%, Fast RGB
+	centerColor := PixelGetColor(targetX, targetY)
 	centerHit := IsColorWithinTolerance(centerColor, savedColor, tolerance) ? 1 : 0
 
 	leftOffsets := [-6, -12, -18, -24]
@@ -3882,7 +4172,7 @@ CheckDialogColorMatch(targetX, targetY, savedColor, tolerance := 20, slot := 0)
 		checkX := targetX + off
 		if (checkX >= 0)
 		{
-			PixelGetColor, curColor, %checkX%, %targetY%, Fast RGB
+			curColor := PixelGetColor(checkX, targetY)
 			if IsColorWithinTolerance(curColor, savedColor, tolerance)
 			{
 				leftHits++
@@ -3899,7 +4189,7 @@ CheckDialogColorMatch(targetX, targetY, savedColor, tolerance := 20, slot := 0)
 	for idx, off in rightOffsets
 	{
 		checkX := targetX + off
-		PixelGetColor, curColor, %checkX%, %targetY%, Fast RGB
+		curColor := PixelGetColor(checkX, targetY)
 		if IsColorWithinTolerance(curColor, savedColor, tolerance)
 		{
 			rightHits++
@@ -3923,23 +4213,23 @@ IsPoEDialogActive(tolerance := 20)
 	return 0
 }
 
-ShowLayeredTransGui(guiName, hwnd, x, y, w, h, transColor := "FF00FF")
+ShowLayeredTransGui(guiObj, x, y, w, h, transColor := "FF00FF")
 {
 	prevHidden := A_DetectHiddenWindows
-	DetectHiddenWindows, On
-	Gui, %guiName%:Show, % "x" . x . " y" . y . " w" . w . " h" . h . " Hide"
-	WinSet, TransColor, %transColor%, ahk_id %hwnd%
-	DetectHiddenWindows, %prevHidden%
-	Gui, %guiName%:Show, NoActivate
+	DetectHiddenWindows(true)
+	guiObj.Show("x" . x . " y" . y . " w" . w . " h" . h . " Hide")
+	WinSetTransColor(transColor, "ahk_id " . guiObj.Hwnd)
+	DetectHiddenWindows(prevHidden)
+	guiObj.Show("NoActivate")
 }
 
-MeasureTextRect(hWndCtrl, text, ByRef outW, ByRef outH)
+MeasureTextRect(hWndCtrl, text, &outW, &outH)
 {
 	hFont := DllCall("SendMessage", "Ptr", hWndCtrl, "UInt", 0x31, "Ptr", 0, "Ptr", 0, "Ptr")
 	hdc := DllCall("GetDC", "Ptr", hWndCtrl, "Ptr")
 	oldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
-	VarSetCapacity(rc, 16, 0)
-	DllCall("DrawText", "Ptr", hdc, "Str", text, "Int", -1, "Ptr", &rc, "UInt", 0x400 | 0x800 | 0x20)
+	rc := Buffer(16, 0)
+	DllCall("DrawText", "Ptr", hdc, "Str", text, "Int", -1, "Ptr", rc, "UInt", 0x400 | 0x800 | 0x20)
 	if (oldFont)
 		DllCall("SelectObject", "Ptr", hdc, "Ptr", oldFont, "Ptr")
 	DllCall("ReleaseDC", "Ptr", hWndCtrl, "Ptr", hdc)
@@ -3949,65 +4239,75 @@ MeasureTextRect(hWndCtrl, text, ByRef outW, ByRef outH)
 
 ShowCaptureOverlay(cx, cy, borderColor := "00FF88")
 {
-	static lastColor := "", overlayHwnd := 0
+	global CaptureOverlayGui
+	static lastColor := ""
 	w := 68
 	h := 18
 	b := 2
 	x := cx - (w // 2)
 	y := cy - (h // 2)
 
-	if (!overlayHwnd || !WinExist("ahk_id " . overlayHwnd) || lastColor != borderColor)
+	if (!IsSet(CaptureOverlayGui) || !CaptureOverlayGui || !WinExist("ahk_id " . CaptureOverlayGui.Hwnd) || lastColor != borderColor)
 	{
-		Gui, CaptureOverlay:Destroy
-		Gui, CaptureOverlay:+AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 +E0x80000 -DPIScale +HwndoverlayHwnd
-		Gui, CaptureOverlay:Color, FF00FF
-		Gui, CaptureOverlay:Margin, 0, 0
-		Gui, CaptureOverlay:Add, Progress, % "x0 y0 w" . w . " h" . b . " Background" . borderColor, 0
-		Gui, CaptureOverlay:Add, Progress, % "x0 y" . (h - b) . " w" . w . " h" . b . " Background" . borderColor, 0
-		Gui, CaptureOverlay:Add, Progress, % "x0 y0 w" . b . " h" . h . " Background" . borderColor, 0
-		Gui, CaptureOverlay:Add, Progress, % "x" . (w - b) . " y0 w" . b . " h" . h . " Background" . borderColor, 0
-		ShowLayeredTransGui("CaptureOverlay", overlayHwnd, x, y, w, h, "FF00FF")
+		try CaptureOverlayGui.Destroy()
+		CaptureOverlayGui := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 +E0x80000 -DPIScale")
+		CaptureOverlayGui.BackColor := "FF00FF"
+		CaptureOverlayGui.MarginX := 0
+		CaptureOverlayGui.MarginY := 0
+		CaptureOverlayGui.Add("Progress", "x0 y0 w" . w . " h" . b . " Background" . borderColor, 0)
+		CaptureOverlayGui.Add("Progress", "x0 y" . (h - b) . " w" . w . " h" . b . " Background" . borderColor, 0)
+		CaptureOverlayGui.Add("Progress", "x0 y0 w" . b . " h" . h . " Background" . borderColor, 0)
+		CaptureOverlayGui.Add("Progress", "x" . (w - b) . " y0 w" . b . " h" . h . " Background" . borderColor, 0)
+		ShowLayeredTransGui(CaptureOverlayGui, x, y, w, h, "FF00FF")
 		lastColor := borderColor
 	}
 	else
 	{
-		Gui, CaptureOverlay:Show, % "x" . x . " y" . y . " w" . w . " h" . h . " NoActivate"
+		CaptureOverlayGui.Show("x" . x . " y" . y . " w" . w . " h" . h . " NoActivate")
 	}
 }
 
 HideCaptureOverlay()
 {
-	Gui, CaptureOverlay:Hide
+	global CaptureOverlayGui
+	try {
+		if (IsSet(CaptureOverlayGui) && CaptureOverlayGui)
+			CaptureOverlayGui.Hide()
+	}
 }
 
-UpdateCaptureOverlay:
+UpdateCaptureOverlay(*) {
+	global
 	if (捕捉模式 != 1 || 捕捉類型 != "color" || (捕捉代號 != 5 && 捕捉代號 != 6))
 	{
-		SetTimer, UpdateCaptureOverlay, Off
+		SetTimer(UpdateCaptureOverlay, 0)
 		HideCaptureOverlay()
 		return
 	}
-	MouseGetPos, ovX, ovY
-	PixelGetColor, ovCenterC, %ovX%, %ovY%, Fast RGB
+	MouseGetPos(&ovX, &ovY)
+	ovCenterC := PixelGetColor(ovX, ovY)
 	ovSafe := false
 	if (ovX - 24 >= 0)
 	{
-		PixelGetColor, ovLeftC, % (ovX - 24), %ovY%, Fast RGB
-		PixelGetColor, ovRightC, % (ovX + 24), %ovY%, Fast RGB
+		ovLeftC := PixelGetColor((ovX - 24), ovY)
+		ovRightC := PixelGetColor((ovX + 24), ovY)
 		if (IsColorWithinTolerance(ovLeftC, ovCenterC, 20) && IsColorWithinTolerance(ovRightC, ovCenterC, 20))
 			ovSafe := true
 	}
 	ShowCaptureOverlay(ovX, ovY, ovSafe ? "00FF88" : "FF4444")
 return
 
+}
 OnToolboxExit(ExitReason, ExitCode) {
+	global StatusHudGui
 	DisarmOverlayCancelEsc()
 	ReleaseHeldDetonateKey()
 	ReleaseInputModifiers()
 	HideCaptureOverlay()
 	HidePointPreviewMarkers(false)
 	try {
-		Gui, StatusHud:Hide
+		if (IsSet(StatusHudGui) && StatusHudGui)
+			StatusHudGui.Hide()
 	}
 	return 0
 }
@@ -4016,7 +4316,7 @@ IsValidCoordPair(x, y) {
 	return (x != "" && x != "error" && x != "ERROR" && y != "" && y != "error" && y != "ERROR" && (x + 0) > 0 && (y + 0) > 0)
 }
 
-AddPreviewPointIfValid(ByRef markers, x, y, label, color := "00E5FF", compact := false) {
+AddPreviewPointIfValid(&markers, x, y, label, color := "00E5FF", compact := false) {
 	if (IsValidCoordPair(x, y))
 		markers.Push({x: Round(x + 0), y: Round(y + 0), label: label, color: color, compact: compact, isGridDot: false})
 }
@@ -4050,11 +4350,11 @@ NeutronPreviewAnchors(neutron, type, id := 0) {
 			AddPreviewPointIfValid(markers, 背包右下_X, 背包右下_Y, "背包右下末格", "22C55E")
 		if (id = 0 && IsValidCoordPair(背包左上_X, 背包左上_Y) && IsValidCoordPair(背包右下_X, 背包右下_Y) && 背包步長_X > 0 && 背包步長_Y > 0)
 		{
-			Loop, 12
+			Loop 12
 			{
 				cIdx := A_Index
 				gx := Round(背包左上_X + (cIdx - 1) * 背包步長_X)
-				Loop, 5
+				Loop 5
 				{
 					rIdx := A_Index
 					if ((cIdx = 1 && rIdx = 1) || (cIdx = 12 && rIdx = 5))
@@ -4094,7 +4394,7 @@ NeutronPreviewAnchors(neutron, type, id := 0) {
 		}
 		else
 		{
-			Loop, 11
+			Loop 11
 			{
 				vName := craftVars[A_Index]
 				AddPreviewPointIfValid(markers, %vName%_X, %vName%_Y, A_Index . "." . GetAnchorDisplayName("craft", A_Index), "F472B6", true)
@@ -4128,9 +4428,9 @@ NeutronPreviewAnchors(neutron, type, id := 0) {
 		}
 	}
 
-	if (markers.Length() = 0)
+	if (markers.Length = 0)
 	{
-		ToolTip("⚠️ 該項目尚未抓取座標，請先點「📍 抓取」完成定位！", 3500)
+		ShowTip("⚠️ 該項目尚未抓取座標，請先點「📍 抓取」完成定位！", 3500)
 		return
 	}
 	ShowPointPreviewMarkers(markers, 4500, true)
@@ -4139,19 +4439,19 @@ NeutronPreviewAnchors(neutron, type, id := 0) {
 ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 	global neutron, previewOverlayActive, previewRestoreUI
 	static previewHwnd := 0
-	if (!IsObject(markers) || markers.Length() = 0)
+	if (!IsObject(markers) || markers.Length = 0)
 		return
-	SetTimer, PreviewOverlayTimeout, Off
+	SetTimer(PreviewOverlayTimeout, 0)
 	previewOverlayActive := true
 	previewRestoreUI := restoreUI
 	ArmOverlayCancelEsc()
 	neutron.Hide()
 	FocusGameForOverlay()
 
-	SysGet, vX, 76
-	SysGet, vY, 77
-	SysGet, vW, 78
-	SysGet, vH, 79
+	vX := SysGet(76)
+	vY := SysGet(77)
+	vW := SysGet(78)
+	vH := SysGet(79)
 	if (vW <= 0 || vH <= 0)
 	{
 		vX := 0
@@ -4171,15 +4471,18 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 	else if (prevPt > 22)
 		prevPt := 22
 
-	Gui, AnchorPreview:Destroy
-	Gui, AnchorPreview:New, +AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 +E0x80000 -DPIScale +HwndpreviewHwnd
-	Gui, AnchorPreview:Color, FF00FF
-	Gui, AnchorPreview:Margin, 0, 0
-	Gui, AnchorPreview:Font, s%prevPt% Bold cF8FAFC, Microsoft JhengHei UI
-	Gui, AnchorPreview:Add, Text, x-2000 y-2000 w10 h10 +HwndhMeasureCtrl, M
+	global AnchorPreviewGui
+	try AnchorPreviewGui.Destroy()
+	AnchorPreviewGui := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20 +E0x08000000 +E0x80000 -DPIScale")
+	AnchorPreviewGui.BackColor := "FF00FF"
+	AnchorPreviewGui.MarginX := 0
+	AnchorPreviewGui.MarginY := 0
+	AnchorPreviewGui.SetFont("s" prevPt " Bold cF8FAFC", "Microsoft JhengHei UI")
+	measureCtrl := AnchorPreviewGui.Add("Text", "x-2000 y-2000 w10 h10", "M")
+	hMeasureCtrl := measureCtrl.Hwnd
 
 	bannerTxt := "👁️ 定位點視覺預覽中（按 Esc 或 4.5 秒後自動返回）"
-	MeasureTextRect(hMeasureCtrl, bannerTxt, bw, bh)
+	MeasureTextRect(hMeasureCtrl, bannerTxt, &bw, &bh)
 	padBannerW := Round(32 * prevScale)
 	padBannerH := Round(14 * prevScale)
 	bannerW := bw + padBannerW
@@ -4187,9 +4490,9 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 	bannerX := (vW - bannerW) // 2
 	if (bannerX < 10)
 		bannerX := 10
-	Gui, AnchorPreview:Add, Progress, % "x" . bannerX . " y16 w" . bannerW . " h" . bannerH . " Background38BDF8", 0
-	Gui, AnchorPreview:Add, Progress, % "x" . (bannerX + 1) . " y17 w" . (bannerW - 2) . " h" . (bannerH - 2) . " Background0F172A", 0
-	Gui, AnchorPreview:Add, Text, % "x" . (bannerX + (padBannerW // 2) - 2) . " y" . (16 + (padBannerH // 2)) . " w" . (bw + 4) . " h" . bh . " Center c38BDF8 Background0F172A +0x80", %bannerTxt%
+	AnchorPreviewGui.Add("Progress", "x" . bannerX . " y16 w" . bannerW . " h" . bannerH . " Background38BDF8", 0)
+	AnchorPreviewGui.Add("Progress", "x" . (bannerX + 1) . " y17 w" . (bannerW - 2) . " h" . (bannerH - 2) . " Background0F172A", 0)
+	AnchorPreviewGui.Add("Text", "x" . (bannerX + (padBannerW // 2) - 2) . " y" . (16 + (padBannerH // 2)) . " w" . (bw + 4) . " h" . bh . " Center c38BDF8 Background0F172A +0x80", bannerTxt)
 
 	for idx, m in markers
 	{
@@ -4198,15 +4501,15 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 		ringBg := (m.color != "") ? m.color : "00E5FF"
 		if (m.isGridDot)
 		{
-			Gui, AnchorPreview:Add, Progress, % "x" . (lx - 3) . " y" . (ly - 3) . " w6 h6 Background" . ringBg, 0
+			AnchorPreviewGui.Add("Progress", "x" . (lx - 3) . " y" . (ly - 3) . " w6 h6 Background" . ringBg, 0)
 			continue
 		}
-		Gui, AnchorPreview:Add, Progress, % "x" . (lx - 8) . " y" . (ly - 8) . " w16 h16 Background" . ringBg, 0
-		Gui, AnchorPreview:Add, Progress, % "x" . (lx - 6) . " y" . (ly - 6) . " w12 h12 Background0F172A", 0
-		Gui, AnchorPreview:Add, Progress, % "x" . (lx - 2) . " y" . (ly - 2) . " w4 h4 BackgroundFACC15", 0
+		AnchorPreviewGui.Add("Progress", "x" . (lx - 8) . " y" . (ly - 8) . " w16 h16 Background" . ringBg, 0)
+		AnchorPreviewGui.Add("Progress", "x" . (lx - 6) . " y" . (ly - 6) . " w12 h12 Background0F172A", 0)
+		AnchorPreviewGui.Add("Progress", "x" . (lx - 2) . " y" . (ly - 2) . " w4 h4 BackgroundFACC15", 0)
 
 		lblText := m.compact ? m.label : (m.label . " (" . m.x . ", " . m.y . ")")
-		MeasureTextRect(hMeasureCtrl, lblText, tw, th)
+		MeasureTextRect(hMeasureCtrl, lblText, &tw, &th)
 		lblW := tw + 24
 		lblH := th + 10
 		if (m.compact)
@@ -4227,229 +4530,240 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 			txtY := 4
 		if (txtY + lblH > vH - 4)
 			txtY := vH - lblH - 4
-		Gui, AnchorPreview:Add, Progress, % "x" . txtX . " y" . txtY . " w" . lblW . " h" . lblH . " Background" . ringBg, 0
-		Gui, AnchorPreview:Add, Progress, % "x" . (txtX + 1) . " y" . (txtY + 1) . " w" . (lblW - 2) . " h" . (lblH - 2) . " Background0F172A", 0
-		Gui, AnchorPreview:Add, Text, % "x" . (txtX + 10) . " y" . (txtY + 5) . " w" . (tw + 4) . " h" . th . " Center cF8FAFC Background0F172A +0x80", %lblText%
+		AnchorPreviewGui.Add("Progress", "x" . txtX . " y" . txtY . " w" . lblW . " h" . lblH . " Background" . ringBg, 0)
+		AnchorPreviewGui.Add("Progress", "x" . (txtX + 1) . " y" . (txtY + 1) . " w" . (lblW - 2) . " h" . (lblH - 2) . " Background0F172A", 0)
+		AnchorPreviewGui.Add("Text", "x" . (txtX + 10) . " y" . (txtY + 5) . " w" . (tw + 4) . " h" . th . " Center cF8FAFC Background0F172A +0x80", lblText)
 	}
 
-	ShowLayeredTransGui("AnchorPreview", previewHwnd, vX, vY, vW, vH, "FF00FF")
-	SetTimer, PreviewOverlayTimeout, % "-" . ((durationMs > 0) ? durationMs : 4500)
+	ShowLayeredTransGui(AnchorPreviewGui, vX, vY, vW, vH, "FF00FF")
+	SetTimer(PreviewOverlayTimeout, "-" . ((durationMs > 0) ? durationMs : 4500))
 }
 
 HidePointPreviewMarkers(restore := false) {
-	global previewOverlayActive, previewRestoreUI, lastUISection
-	SetTimer, PreviewOverlayTimeout, Off
+	global previewOverlayActive, previewRestoreUI, lastUISection, AnchorPreviewGui
+	SetTimer(PreviewOverlayTimeout, 0)
 	DisarmOverlayCancelEsc()
 	wasRestore := (restore && previewOverlayActive && previewRestoreUI)
 	previewOverlayActive := false
 	previewRestoreUI := false
 	try {
-		Gui, AnchorPreview:Destroy
+		if (IsSet(AnchorPreviewGui) && AnchorPreviewGui)
+			AnchorPreviewGui.Destroy()
 	}
 	if (wasRestore)
 		OpenUISection(lastUISection != "" ? lastUISection : "intro")
 }
 
-PreviewOverlayTimeout:
+PreviewOverlayTimeout(*) {
+	global
 	HidePointPreviewMarkers(true)
 return
 
 ;[探險討價還價(圖貞 Haggle) 快捷鍵]--------------------------------------------------------------------------------------
 
-$1::
+}
+$1:: {
 if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || !IsPoE1Active())
 {
-	settimer,防呆藥水1計時器,off
-	防呆藥水鎖1 = 無
-	Send, 1
+	SetTimer(防呆藥水1計時器, 0)
+	防呆藥水鎖1 := "無"
+	Send("1")
 }
 else
 {
 	if (確認按鈕_X = "" || 確認按鈕_X = 0 || 確認按鈕_Y = "" || 確認按鈕_Y = 0)
 	{
-		ToolTip("尚未設定【確認按鈕】座標！請先在菜單設置中進行定位抓取。 ")
-		settimer,防呆藥水1計時器,off
-		防呆藥水鎖1 = 無
-		Send, 1
+		ShowTip("尚未設定【確認按鈕】座標！請先在菜單設置中進行定位抓取。 ")
+		SetTimer(防呆藥水1計時器, 0)
+		防呆藥水鎖1 := "無"
+		Send("1")
 		return
 	}
-	MouseClick, left
-	Random, FirstH, %vFirstMin%, %vFirstMax%
-	Loop, %FirstH%
+	MouseClick("left")
+	FirstH := Random(%vFirstMin%, %vFirstMax%)
+	Loop %FirstH%
 	{
-		Send {WheelDown 1}
-		Random, vHagglingScrollSpeed, %vHagglingScrollSpeedMin%, %vHagglingScrollSpeedMax%
-		Sleep %vHagglingScrollSpeed%
+		Send("{WheelDown 1}")
+		vHagglingScrollSpeed := Random(%vHagglingScrollSpeedMin%, %vHagglingScrollSpeedMax%)
+		Sleep(vHagglingScrollSpeed)
 	}
-	MouseGetPos, rCordXX, rCordYY
-	BlockInput, MouseMove
-	MouseMove, %確認按鈕_X%, %確認按鈕_Y%, 0
-	Random, vMouseMoveDelaySpeed, %vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%
-	Sleep %vMouseMoveDelaySpeed%
-	MouseClick, left
-	Random, vMouseMoveDelaySpeed, %vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%
-	Sleep %vMouseMoveDelaySpeed%
-	Random, LastH, %vLastMin%, %vLastMax%
-	Loop, %LastH%
+	MouseGetPos(&rCordXX, &rCordYY)
+	BlockInput("MouseMove")
+	MouseMove(確認按鈕_X, 確認按鈕_Y, 0)
+	vMouseMoveDelaySpeed := Random(%vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%)
+	Sleep(vMouseMoveDelaySpeed)
+	MouseClick("left")
+	vMouseMoveDelaySpeed := Random(%vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%)
+	Sleep(vMouseMoveDelaySpeed)
+	LastH := Random(%vLastMin%, %vLastMax%)
+	Loop %LastH%
 	{
-		Send {WheelDown 1}
-		Sleep %vHagglingScrollSpeed%
+		Send("{WheelDown 1}")
+		Sleep(vHagglingScrollSpeed)
 	}
-	Random, vMouseMoveDelaySpeed, %vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%
-	Sleep %vMouseMoveDelaySpeed%
-	MouseClick, left
-	Sleep %vClickDelaySpeed%
-	MouseClick, left
-	MouseMove, %rCordXX%, %rCordYY%, 0
-	BlockInput, MouseMoveOff
+	vMouseMoveDelaySpeed := Random(%vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%)
+	Sleep(vMouseMoveDelaySpeed)
+	MouseClick("left")
+	Sleep(vClickDelaySpeed)
+	MouseClick("left")
+	MouseMove(rCordXX, rCordYY, 0)
+	BlockInput("MouseMoveOff")
 }
 return
 
-$2::
+}
+$2:: {
 if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || !IsPoE1Active())
 {
-	settimer,防呆藥水2計時器,off
-	防呆藥水鎖2 = 無
-	Send, 2
+	SetTimer(防呆藥水2計時器, 0)
+	防呆藥水鎖2 := "無"
+	Send("2")
 }
 else
 {
 	if (重骰按鈕_X = "" || 重骰按鈕_X = 0 || 重骰按鈕_Y = "" || 重骰按鈕_Y = 0)
 	{
-		ToolTip("尚未設定【重骰按鈕】座標！請先在菜單設置中進行定位抓取。 ")
-		settimer,防呆藥水2計時器,off
-		防呆藥水鎖2 = 無
-		Send, 2
+		ShowTip("尚未設定【重骰按鈕】座標！請先在菜單設置中進行定位抓取。 ")
+		SetTimer(防呆藥水2計時器, 0)
+		防呆藥水鎖2 := "無"
+		Send("2")
 		return
 	}
-	BlockInput, MouseMove
-	MouseGetPos, rCordXX, rCordYY
-	MouseMove, %重骰按鈕_X%, %重骰按鈕_Y%, 0
-	Sleep %vClickDelaySpeed%
-	MouseClick, left
-	MouseMove, %rCordXX%, %rCordYY%, 0
-	BlockInput, MouseMoveOff
+	BlockInput("MouseMove")
+	MouseGetPos(&rCordXX, &rCordYY)
+	MouseMove(重骰按鈕_X, 重骰按鈕_Y, 0)
+	Sleep(vClickDelaySpeed)
+	MouseClick("left")
+	MouseMove(rCordXX, rCordYY, 0)
+	BlockInput("MouseMoveOff")
 }
 return
 
 ;[一鍵快速交換寶石(Gem Swap) 快捷鍵]----------------------------------------------------------------------------------
 
-$4::
+}
+$4:: {
 if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || activeGameProfile != "PoE1" || !IsPoE1Active())
 {
-	settimer,防呆藥水4計時器,off
-	防呆藥水鎖4 = 無
-	Send, 4
+	SetTimer(防呆藥水4計時器, 0)
+	防呆藥水鎖4 := "無"
+	Send("4")
 }
 else
 {
 	if (寶石1_X = "" || 寶石1_X = 0 || 寶石1_Y = "" || 寶石1_Y = 0 || 寶石2_X = "" || 寶石2_X = 0 || 寶石2_Y = "" || 寶石2_Y = 0)
 	{
-		ToolTip("尚未設定交換寶石座標！請先在菜單設置中進行定位抓取。 ")
-		settimer,防呆藥水4計時器,off
-		防呆藥水鎖4 = 無
-		Send, 4
+		ShowTip("尚未設定交換寶石座標！請先在菜單設置中進行定位抓取。 ")
+		SetTimer(防呆藥水4計時器, 0)
+		防呆藥水鎖4 := "無"
+		Send("4")
 		return
 	}
-	gosub, 執行寶石交換
+	執行寶石交換()
 }
 return
 
-執行寶石交換:
-BlockInput, MouseMove
-MouseGetPos, origGemX, origGemY
+}
+執行寶石交換(*) {
+	global
+BlockInput("MouseMove")
+MouseGetPos(&origGemX, &origGemY)
 
 ; 開啟背包
-Send, {i}
-Sleep, 100
+Send("{i}")
+Sleep(100)
 
 ; 移動至【交換寶石1】插槽拔出寶石 (右鍵拔出)
-MouseMove, %寶石1_X%, %寶石1_Y%, 0
-Sleep, %vGemDelay%
-Click, Right
-Sleep, %vGemDelay%
+MouseMove(寶石1_X, 寶石1_Y, 0)
+Sleep(vGemDelay)
+Click("Right")
+Sleep(vGemDelay)
 
 ; 若有勾選切換副手，切換武器
 if (寶石副手切換 = 1 || 寶石副手切換 = "1" || 寶石副手切換 = "true")
 {
-	Send, {x}
-	Sleep, %vGemDelay%
+	Send("{x}")
+	Sleep(vGemDelay)
 }
 
 ; 移動至【交換寶石2】背包對調寶石 (左鍵對調)
-MouseMove, %寶石2_X%, %寶石2_Y%, 0
-Sleep, %vGemDelay%
-Click, Left
-Sleep, %vGemDelay%
+MouseMove(寶石2_X, 寶石2_Y, 0)
+Sleep(vGemDelay)
+Click("Left")
+Sleep(vGemDelay)
 
 ; 若有切換副手，切換回主手
 if (寶石副手切換 = 1 || 寶石副手切換 = "1" || 寶石副手切換 = "true")
 {
-	Send, {x}
-	Sleep, %vGemDelay%
+	Send("{x}")
+	Sleep(vGemDelay)
 }
 
 ; 移動回【交換寶石1】插槽鑲嵌新寶石 (左鍵鑲嵌)
-MouseMove, %寶石1_X%, %寶石1_Y%, 0
-Sleep, %vGemDelay%
-Click, Left
-Sleep, %vGemDelay%
+MouseMove(寶石1_X, 寶石1_Y, 0)
+Sleep(vGemDelay)
+Click("Left")
+Sleep(vGemDelay)
 
 ; 關閉背包
-Send, {i}
-Sleep, 50
+Send("{i}")
+Sleep(50)
 
 ; 游標還原至原位
-MouseMove, %origGemX%, %origGemY%, 0
-BlockInput, MouseMoveOff
-ToolTip("寶石交換完成！ ")
+MouseMove(origGemX, origGemY, 0)
+BlockInput("MouseMoveOff")
+ShowTip("寶石交換完成！ ")
 return
 
 ;[自動洗詞系統 (PoE 1 通貨頁 / 批次洗背包地圖)]------------------------------------------------------------------------
 
+}
 EscapeJsonStr(s) {
 	s := StrReplace(s, "\", "\\")
-	s := StrReplace(s, """", "\""")
+	s := StrReplace(s, "`"", "\`"")
 	s := StrReplace(s, "`r", "")
 	s := StrReplace(s, "`n", "\n")
 	return s
 }
 
-讀取洗詞設置:
-	IniRead, 洗詞範圍, sidtooldata.ini, 自動洗詞設置, 洗詞範圍, 單一目標格
-	IniRead, 洗詞模式, sidtooldata.ini, 自動洗詞設置, 洗詞模式, 改造石模式
-	IniRead, 洗詞匹配邏輯, sidtooldata.ini, 自動洗詞設置, 洗詞匹配邏輯, OR
-	IniRead, 洗詞使用瓦爾, sidtooldata.ini, 自動洗詞設置, 洗詞使用瓦爾, 0
-	IniRead, 洗詞最大次數, sidtooldata.ini, 自動洗詞設置, 洗詞最大次數, 200
-	IniRead, 洗詞延遲, sidtooldata.ini, 自動洗詞設置, 洗詞延遲, 120
-	IniRead, rawWL, sidtooldata.ini, 自動洗詞設置, 洗詞白名單, %A_Space%
-	IniRead, rawBL, sidtooldata.ini, 自動洗詞設置, 洗詞黑名單, %A_Space%
-	IniRead, 洗詞目標洞數, sidtooldata.ini, 自動洗詞設置, 洗詞目標洞數, 6
-	IniRead, 洗詞目標連線, sidtooldata.ini, 自動洗詞設置, 洗詞目標連線, 6
-	IniRead, 洗詞目標紅洞, sidtooldata.ini, 自動洗詞設置, 洗詞目標紅洞, 0
-	IniRead, 洗詞目標綠洞, sidtooldata.ini, 自動洗詞設置, 洗詞目標綠洞, 0
-	IniRead, 洗詞目標藍洞, sidtooldata.ini, 自動洗詞設置, 洗詞目標藍洞, 0
+讀取洗詞設置(*) {
+	global
+	洗詞範圍 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞範圍", "單一目標格")
+	洗詞模式 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞模式", "改造石模式")
+	洗詞匹配邏輯 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞匹配邏輯", "OR")
+	洗詞使用瓦爾 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞使用瓦爾", "0")
+	洗詞最大次數 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞最大次數", "200")
+	洗詞延遲 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞延遲", "120")
+	rawWL := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞白名單", A_Space)
+	rawBL := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞黑名單", A_Space)
+	洗詞目標洞數 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞目標洞數", "6")
+	洗詞目標連線 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞目標連線", "6")
+	洗詞目標紅洞 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞目標紅洞", "0")
+	洗詞目標綠洞 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞目標綠洞", "0")
+	洗詞目標藍洞 := IniRead("sidtooldata.ini", "自動洗詞設置", "洗詞目標藍洞", "0")
 	洗詞白名單 := (rawWL = "ERROR") ? "" : StrReplace(rawWL, "§NL§", "`n")
 	洗詞黑名單 := (rawBL = "ERROR") ? "" : StrReplace(rawBL, "§NL§", "`n")
 
 	craftKeys := ["洗詞目標", "洗詞改造", "洗詞增幅", "洗詞蛻變", "洗詞重鑄", "洗詞混沌", "洗詞點金", "洗詞瓦爾", "洗詞工匠", "洗詞連結", "洗詞幻色"]
 	for _, cKey in craftKeys
 	{
-		IniRead, tmpX, sidtooldata.ini, 自動洗詞定位, % cKey . "_X", 0
-		IniRead, tmpY, sidtooldata.ini, 自動洗詞定位, % cKey . "_Y", 0
+		tmpX := IniRead("sidtooldata.ini", "自動洗詞定位", cKey . "_X", "0")
+		tmpY := IniRead("sidtooldata.ini", "自動洗詞定位", cKey . "_Y", "0")
 		%cKey%_X := (tmpX = "ERROR" || tmpX = "") ? 0 : tmpX
 		%cKey%_Y := (tmpY = "ERROR" || tmpY = "") ? 0 : tmpY
 	}
 
-	gosub, 讀取洗詞群組
+	讀取洗詞群組()
 return
 
-讀取洗詞群組:
+}
+讀取洗詞群組(*) {
+	global
 	洗詞群組List := []
-	IniRead, presetSection, sidtooldata.ini, 自動洗詞群組
+	presetSection := IniRead("sidtooldata.ini", "自動洗詞群組")
 	if (presetSection != "" && presetSection != "ERROR")
 	{
-		Loop, Parse, presetSection, `n, `r
+		Loop Parse, presetSection, "`n", "`r"
 		{
 			eqPos := InStr(A_LoopField, "=")
 			if (eqPos <= 1)
@@ -4457,14 +4771,15 @@ return
 			pName := Trim(SubStr(A_LoopField, 1, eqPos - 1))
 			pRaw := SubStr(A_LoopField, eqPos + 1)
 			parts := StrSplit(pRaw, "§PSEP§")
-			pLogic := (parts.Length() >= 1 && parts[1] != "") ? parts[1] : "OR"
-			pWL := (parts.Length() >= 2) ? StrReplace(parts[2], "§NL§", "`n") : ""
-			pBL := (parts.Length() >= 3) ? StrReplace(parts[3], "§NL§", "`n") : ""
+			pLogic := (parts.Length >= 1 && parts[1] != "") ? parts[1] : "OR"
+			pWL := (parts.Length >= 2) ? StrReplace(parts[2], "§NL§", "`n") : ""
+			pBL := (parts.Length >= 3) ? StrReplace(parts[3], "§NL§", "`n") : ""
 			洗詞群組List.Push({name: pName, logic: pLogic, wl: pWL, bl: pBL})
 		}
 	}
 return
 
+}
 BuildCraftPresetsJson() {
 	global 洗詞群組List
 	out := "["
@@ -4474,7 +4789,7 @@ BuildCraftPresetsJson() {
 		{
 			if (idx > 1)
 				out .= ","
-			out .= "{""name"":""" . EscapeJsonStr(p.name) . """,""logic"":""" . EscapeJsonStr(p.logic) . """,""wl"":""" . EscapeJsonStr(p.wl) . """,""bl"":""" . EscapeJsonStr(p.bl) . """}"
+			out .= "{`"name`":`"" . EscapeJsonStr(p.name) . "`",`"logic`":`"" . EscapeJsonStr(p.logic) . "`",`"wl`":`"" . EscapeJsonStr(p.wl) . "`",`"bl`":`"" . EscapeJsonStr(p.bl) . "`"}"
 		}
 	}
 	out .= "]"
@@ -4492,11 +4807,12 @@ IsSameCraftAndPoe2Hotkey() {
 	return (n1 != "" && n1 = n2)
 }
 
-HK_F6_Label:
+HK_F6_Label(*) {
+	global
 	if (autoCraftActive)
 	{
 		autoCraftStopRequested := true
-		ToolTip("正在停止自動洗詞...")
+		ShowTip("正在停止自動洗詞...")
 		return
 	}
 	if (IsPoE2Active())
@@ -4504,39 +4820,41 @@ HK_F6_Label:
 		nF6 := NormalizeHotkeyCompare(快捷鍵_F6)
 		if (IsSameCraftAndPoe2Hotkey())
 		{
-			gosub, HK_Poe2Craft_Label
+			HK_Poe2Craft_Label()
 			return
 		}
 		if (nF6 != "" && nF6 = NormalizeHotkeyCompare(快捷鍵_Poe2Salvage))
 		{
-			gosub, HK_Poe2Salvage_Label
+			HK_Poe2Salvage_Label()
 			return
 		}
 		if (nF6 != "" && nF6 = NormalizeHotkeyCompare(快捷鍵_Poe2Reforge))
 		{
-			gosub, HK_Poe2Reforge_Label
+			HK_Poe2Reforge_Label()
 			return
 		}
 	}
 	if !IsPoE1Active()
 	{
-		ToolTip("自動洗詞目前僅支援在 Path of Exile 1 視窗內執行！ ")
+		ShowTip("自動洗詞目前僅支援在 Path of Exile 1 視窗內執行！ ")
 		return
 	}
-	gosub, 執行自動洗詞
+	執行自動洗詞()
 return
 
-執行自動洗詞:
+}
+執行自動洗詞(*) {
+	global
 	; 驗證必要座標
 	if (洗詞範圍 = "單一目標格" && (洗詞目標_X <= 0 || 洗詞目標_Y <= 0))
 	{
-		ToolTip("⚠️ 尚未設定【目標裝備/地圖格】座標，已為您開啟「🔮 自動洗詞」...", 4500)
+		ShowTip("⚠️ 尚未設定【目標裝備/地圖格】座標，已為您開啟「🔮 自動洗詞」...", 4500)
 		OpenUISection("craft")
 		return
 	}
 	if (洗詞範圍 = "批次洗背包地圖" && (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0))
 	{
-		ToolTip("⚠️ 批次洗背包地圖需先完成背包首末格定位，已為您開啟「📍 座標定位」...", 4500)
+		ShowTip("⚠️ 批次洗背包地圖需先完成背包首末格定位，已為您開啟「📍 座標定位」...", 4500)
 		OpenUISection("anchor")
 		return
 	}
@@ -4544,7 +4862,7 @@ return
 	{
 		if (洗詞改造_X <= 0 || 洗詞蛻變_X <= 0 || 洗詞重鑄_X <= 0 || 洗詞增幅_X <= 0)
 		{
-			ToolTip("⚠️ 改造石模式需設定【改造石】、【增幅石】、【蛻變石】與【重鑄石】座標，已為您開啟設定頁...", 4500)
+			ShowTip("⚠️ 改造石模式需設定【改造石】、【增幅石】、【蛻變石】與【重鑄石】座標，已為您開啟設定頁...", 4500)
 			OpenUISection("craft")
 			return
 		}
@@ -4553,62 +4871,62 @@ return
 	{
 		if (洗詞點金_X <= 0 || 洗詞重鑄_X <= 0)
 		{
-			ToolTip("⚠️ 點金+重鑄模式需設定【點金石】與【重鑄石】座標，已為您開啟設定頁...", 4500)
+			ShowTip("⚠️ 點金+重鑄模式需設定【點金石】與【重鑄石】座標，已為您開啟設定頁...", 4500)
 			OpenUISection("craft")
 			return
 		}
 	}
 	else if (洗詞模式 = "混沌石模式" && 洗詞混沌_X <= 0)
 	{
-		ToolTip("⚠️ 混沌石模式需設定【混沌石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 混沌石模式需設定【混沌石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("craft")
 		return
 	}
 	else if (洗詞模式 = "工匠石模式" && 洗詞工匠_X <= 0)
 	{
-		ToolTip("⚠️ 工匠石模式需設定【工匠石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 工匠石模式需設定【工匠石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("craft")
 		return
 	}
 	else if (洗詞模式 = "連結石模式" && 洗詞連結_X <= 0)
 	{
-		ToolTip("⚠️ 連結石模式需設定【連結石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 連結石模式需設定【連結石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("craft")
 		return
 	}
 	else if (洗詞模式 = "幻色石模式" && 洗詞幻色_X <= 0)
 	{
-		ToolTip("⚠️ 幻色石模式需設定【幻色石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 幻色石模式需設定【幻色石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("craft")
 		return
 	}
 	if ((洗詞使用瓦爾 = 1 || 洗詞使用瓦爾 = "1" || 洗詞使用瓦爾 = "true") && (洗詞瓦爾_X <= 0 || 洗詞瓦爾_Y <= 0))
 	{
-		ToolTip("⚠️ 已勾選達標後使用瓦爾寶珠，請先設定【瓦爾寶珠】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 已勾選達標後使用瓦爾寶珠，請先設定【瓦爾寶珠】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("craft")
 		return
 	}
 
-	global craftStats := {}
+	global craftStats := Map()
 	autoCraftActive := true
 	autoCraftStopRequested := false
 	UpdateStatusHud()
-	ClipSaved := ClipboardAll
+	ClipSaved := ClipboardAll()
 
 	if (洗詞範圍 = "批次洗背包地圖")
 	{
 		craftedCount := 0
 		skippedCount := 0
 		stoppedEarly := false
-		Loop, 12
+		Loop 12
 		{
 			colIdx := A_Index
 			slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-			Loop, 5
+			Loop 5
 			{
 				if (IsAutoCraftStopped())
 				{
-					ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
+					ShowTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
 					stoppedEarly := true
 					break
 				}
@@ -4617,7 +4935,7 @@ return
 				if (清包保留Array[slotIdx])
 					continue
 				slotY := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-				ToolTip("🔮 批次洗圖中：第 " . colIdx . " 欄 第 " . rowIdx . " 列 (完成 " . craftedCount . " / 跳過 " . skippedCount . " / 按 Esc 停止)")
+				ShowTip("🔮 批次洗圖中：第 " . colIdx . " 欄 第 " . rowIdx . " 列 (完成 " . craftedCount . " / 跳過 " . skippedCount . " / 按 Esc 停止)")
 				res := CraftSingleTarget(slotX, slotY, true)
 				if (res = "STOP")
 				{
@@ -4633,23 +4951,23 @@ return
 				break
 		}
 		if (!stoppedEarly && craftedCount > 0)
-			SoundBeep, 750, 200
+			SoundBeep(750, 200)
 		if (!stoppedEarly)
-			ToolTip("🎉 批次洗圖完成！共洗好 " . craftedCount . " 張地圖，跳過 " . skippedCount . " 格。" . FormatCraftStats(craftStats), 8000)
+			ShowTip("🎉 批次洗圖完成！共洗好 " . craftedCount . " 張地圖，跳過 " . skippedCount . " 格。" . FormatCraftStats(craftStats), 8000)
 	}
 	else
 	{
-		ToolTip("🔮 自動洗詞啟動中（按 Esc 或再按熱鍵立即停止）...")
+		ShowTip("🔮 自動洗詞啟動中（按 Esc 或再按熱鍵立即停止）...")
 		res := CraftSingleTarget(洗詞目標_X, 洗詞目標_Y, false)
 		if (res = "SUCCESS")
 		{
-			SoundBeep, 750, 200
+			SoundBeep(750, 200)
 			hitNote := (lastMatchedCraftRule != "") ? ("【命中：" . lastMatchedCraftRule . "】") : ""
-			ToolTip("🎉 自動洗詞達標完成！" . hitNote . FormatCraftStats(craftStats), 8000)
+			ShowTip("🎉 自動洗詞達標完成！" . hitNote . FormatCraftStats(craftStats), 8000)
 		}
 	}
 
-	FormatTime, finishTs,, HH:mm:ss
+	finishTs := FormatTime(, "HH:mm:ss")
 	statsPart := FormatCraftStats(craftStats)
 	if (洗詞範圍 = "批次洗背包地圖")
 		summaryStatus := stoppedEarly ? ("已中止（完成 " . craftedCount . " / 跳過 " . skippedCount . "）") : ("已完成 " . craftedCount . " 張地圖（跳過 " . skippedCount . "）")
@@ -4657,16 +4975,17 @@ return
 		summaryStatus := (res = "SUCCESS") ? ("達標完成" . ((lastMatchedCraftRule != "") ? ("【" . lastMatchedCraftRule . "】") : "")) : "已停止 / 未達標"
 	lastPoe1CraftSummary := "[" . finishTs . "] " . 洗詞模式 . " — " . summaryStatus . ((statsPart != "") ? statsPart : "（無通貨消耗）")
 
-	Clipboard := ClipSaved
+	A_Clipboard := ClipSaved
 	ClipSaved := ""
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
 	try {
-		neutron.wnd.syncDataFromAHK()
+		WebCallJS("syncDataFromAHK")
 	}
 return
 
+}
 BuildItemReadFailHint(contextLabel := "背包／目標格") {
 	global isPoEElevatedWarning
 	if (isPoEElevatedWarning && !A_IsAdmin)
@@ -4676,24 +4995,23 @@ BuildItemReadFailHint(contextLabel := "背包／目標格") {
 
 CopyPoEItemAt(tgtX, tgtY)
 {
-	MouseMove, %tgtX%, %tgtY%, 0
-	Sleep, 30
-	Clipboard := ""
-	Send, ^!c
-	ClipWait, 0.25
-	if (ErrorLevel)
+	MouseMove(tgtX, tgtY, 0)
+	Sleep(30)
+	A_Clipboard := ""
+	Send("^!c")
+	if !ClipWait(0.25)
 		return ""
-	return Clipboard
+	return A_Clipboard
 }
 
 ReleaseInputModifiers()
 {
 	if GetKeyState("Ctrl")
-		Send, {Ctrl up}
+		Send("{Ctrl up}")
 	if GetKeyState("Alt")
-		Send, {Alt up}
+		Send("{Alt up}")
 	if GetKeyState("Shift")
-		Send, {Shift up}
+		Send("{Shift up}")
 }
 
 UseCurrencyOnTarget(currX, currY, tgtX, tgtY, delayMs, statKey := "")
@@ -4702,23 +5020,23 @@ UseCurrencyOnTarget(currX, currY, tgtX, tgtY, delayMs, statKey := "")
 	if (statKey != "")
 	{
 		if !IsObject(craftStats)
-			craftStats := {}
-		craftStats[statKey] := (craftStats.HasKey(statKey) ? craftStats[statKey] : 0) + 1
+			craftStats := Map()
+		craftStats[statKey] := (craftStats.Has(statKey) ? craftStats[statKey] : 0) + 1
 	}
 	ReleaseInputModifiers()
-	MouseMove, %currX%, %currY%, 0
-	Sleep, 45
-	Click, Right, Down
-	Sleep, 30
-	Click, Right, Up
-	Sleep, 50
-	MouseMove, %tgtX%, %tgtY%, 0
-	Sleep, 45
-	Click, Left, Down
-	Sleep, 30
-	Click, Left, Up
-	Random, jitter, 0, 25
-	Sleep, % (delayMs + jitter)
+	MouseMove(currX, currY, 0)
+	Sleep(45)
+	Click("Right, Down")
+	Sleep(30)
+	Click("Right, Up")
+	Sleep(50)
+	MouseMove(tgtX, tgtY, 0)
+	Sleep(45)
+	Click("Left, Down")
+	Sleep(30)
+	Click("Left, Up")
+	jitter := Random(0, 25)
+	Sleep((delayMs + jitter))
 }
 
 FormatCraftStats(stats)
@@ -4729,7 +5047,7 @@ FormatCraftStats(stats)
 	parts := ""
 	for _, k in order
 	{
-		if (stats.HasKey(k) && stats[k] > 0)
+		if (stats.Has(k) && stats[k] > 0)
 			parts .= (parts != "" ? "、" : "") . k . " ×" . stats[k]
 	}
 	return (parts != "") ? ("｜統計：" . parts) : ""
@@ -4765,49 +5083,49 @@ ParsePoEItemInfo(itemText)
 
 	; 逐行 Trim 正規化檢查不可洗狀態與基本欄位
 	normalized := StrReplace(itemText, "`r", "")
-	Loop, Parse, normalized, `n
+	Loop Parse, normalized, "`n"
 	{
 		chkLn := Trim(A_LoopField, " `t")
 		if (chkLn = "已腐化" || chkLn = "已汙染" || chkLn = "已污染" || chkLn = "二次汙染" || chkLn = "二次污染" || chkLn = "Corrupted" || chkLn = "Twice Corrupted" || chkLn = "已複製" || chkLn = "Mirrored")
 			info.isCorrupted := true
 		else if (chkLn = "未鑑定" || chkLn = "Unidentified")
 			info.isUnidentified := true
-		else if (RegExMatch(chkLn, "i)^(?:物品種類|Item Class)\s*[:：]\s*(.+)$", icm))
-			info.rawItemClass := Trim(icm1)
-		else if (RegExMatch(chkLn, "i)^(?:稀有度|Rarity)\s*[:：]\s*(.+)$", rm))
-			info.rawRarity := Trim(rm1)
+		else if (RegExMatch(chkLn, "i)^(?:物品種類|Item Class)\s*[:：]\s*(.+)$", &icm))
+			info.rawItemClass := Trim(icm[1])
+		else if (RegExMatch(chkLn, "i)^(?:稀有度|Rarity)\s*[:：]\s*(.+)$", &rm))
+			info.rawRarity := Trim(rm[1])
 		else if (RegExMatch(chkLn, "i)^(?:Quality|品質)\s*[:：]\s*\+\d+"))
 			info.hasQuality := true
-		else if (RegExMatch(chkLn, "i)^(?:Item Level|物品等級)\s*[:：]\s*(\d+)", im))
-			info.itemLevel := im1 + 0
-		else if (RegExMatch(chkLn, "i)^(?:Waystone Tier|Map Tier|換界石階級|換界石等階|換界石級別|換界石等級|地圖階級|階級)\s*[:：]\s*(\d+)", wm))
+		else if (RegExMatch(chkLn, "i)^(?:Item Level|物品等級)\s*[:：]\s*(\d+)", &im))
+			info.itemLevel := im[1] + 0
+		else if (RegExMatch(chkLn, "i)^(?:Waystone Tier|Map Tier|換界石階級|換界石等階|換界石級別|換界石等級|地圖階級|階級)\s*[:：]\s*(\d+)", &wm))
 		{
 			info.isWaystone := true
-			info.waystoneTier := wm1 + 0
+			info.waystoneTier := wm[1] + 0
 		}
-		else if (RegExMatch(chkLn, "i)(?:換界石|Waystone)\s*[（(]\s*(?:階級|Tier|T)\s*[:：]?\s*(\d+)\s*[)）]", wtm))
+		else if (RegExMatch(chkLn, "i)(?:換界石|Waystone)\s*[（(]\s*(?:階級|Tier|T)\s*[:：]?\s*(\d+)\s*[)）]", &wtm))
 		{
 			info.isWaystone := true
 			if (info.waystoneTier <= 0)
-				info.waystoneTier := wtm1 + 0
+				info.waystoneTier := wtm[1] + 0
 		}
-		else if (RegExMatch(chkLn, "i)^(?:插槽|Sockets)\s*[:：]\s*(.+)$", sm))
+		else if (RegExMatch(chkLn, "i)^(?:插槽|Sockets)\s*[:：]\s*(.+)$", &sm))
 		{
-			sockStr := Trim(sm1)
-			Loop, Parse, sockStr, %A_Space%
+			sockStr := Trim(sm[1])
+			Loop Parse, sockStr, A_Space
 			{
 				grp := Trim(A_LoopField)
 				if (grp = "")
 					continue
 				grpCount := 0
-				Loop, Parse, grp, -
+				Loop Parse, grp, "-"
 				{
 					ch := Format("{:U}", Trim(A_LoopField))
 					if (ch = "R" || ch = "G" || ch = "B" || ch = "W" || ch = "A" || ch = "S")
 					{
 						grpCount++
 						info.socketCount++
-						if (info.colors.HasKey(ch))
+						if (info.colors.Has(ch))
 							info.colors[ch] := info.colors[ch] + 1
 					}
 				}
@@ -4819,19 +5137,19 @@ ParsePoEItemInfo(itemText)
 
 	; 擷取「物品等級 / Item Level」之後的純詞綴段落，排除名稱、基本資訊與 { ... } 進階詞綴標記行
 	blocks := StrSplit(normalized, "--------")
-	if (blocks.Length() >= 1)
+	if (blocks.Length >= 1)
 	{
 		headLines := []
-		Loop, Parse, % Trim(blocks[1], " `n`t"), `n
+		Loop Parse, Trim(blocks[1], " `n`t"), "`n"
 		{
 			hl := Trim(A_LoopField, " `t")
 			if (hl != "" && !InStr(hl, "物品種類:") && !InStr(hl, "Item Class:") && !InStr(hl, "稀有度:") && !InStr(hl, "Rarity:"))
 				headLines.Push(hl)
 		}
-		if (headLines.Length() >= 1)
+		if (headLines.Length >= 1)
 		{
 			info.itemTitle := headLines[1]
-			info.baseName := headLines[headLines.Length()]
+			info.baseName := headLines[headLines.Length]
 		}
 	}
 	ilvlIdx := 0
@@ -4850,7 +5168,7 @@ ParsePoEItemInfo(itemText)
 	modBuf := ""
 	lastExplicitCount := 0
 	advModCount := 0
-	Loop, % blocks.Length()
+	Loop blocks.Length
 	{
 		if (A_Index < startIdx)
 			continue
@@ -4865,18 +5183,18 @@ ParsePoEItemInfo(itemText)
 			continue
 		isImplicitBlk := (InStr(blk, "(implicit)") || InStr(blk, "(enchant)") || InStr(blk, "(rune)") || InStr(blk, "{ 固定詞綴") || InStr(blk, "{ Implicit") || InStr(blk, "{ Enchant") || InStr(blk, "{ Rune"))
 		explicitLinesInBlk := 0
-		Loop, Parse, blk, `n
+		Loop Parse, blk, "`n"
 		{
-			ln := Trim(A_LoopField)
-			if (ln = "")
+			lineTxt := Trim(A_LoopField)
+			if (lineTxt = "")
 				continue
-			if (SubStr(ln, 1, 1) = "{")
+			if (SubStr(lineTxt, 1, 1) = "{")
 			{
-				if (!isImplicitBlk && RegExMatch(ln, "i)^\{(Prefix|Suffix|前綴|後綴|Unique|傳奇詞綴)"))
+				if (!isImplicitBlk && RegExMatch(lineTxt, "i)^\{(Prefix|Suffix|前綴|後綴|Unique|傳奇詞綴)"))
 					advModCount++
 				continue
 			}
-			modBuf .= (modBuf != "" ? "`n" : "") . ln
+			modBuf .= (modBuf != "" ? "`n" : "") . lineTxt
 			if (!isImplicitBlk)
 				explicitLinesInBlk++
 		}
@@ -4939,16 +5257,16 @@ CraftKeywordMatch(text, pattern)
 		return false
 
 	; 檢查行尾是否帶有括號數字比較條件，如：攻擊速度提高 (>10) 或 最大生命 (>=90)
-	if RegExMatch(pat, "\s*(?:\(|（)\s*(>=|<=|==|>|<|=)\s*(-?\d+(?:\.\d+)?)\s*(?:\)|）)\s*$", m)
+	if RegExMatch(pat, "\s*(?:\(|（)\s*(>=|<=|==|>|<|=)\s*(-?\d+(?:\.\d+)?)\s*(?:\)|）)\s*$", &m)
 	{
 		condPos := RegExMatch(pat, "\s*(?:\(|（)\s*(>=|<=|==|>|<|=)\s*(-?\d+(?:\.\d+)?)\s*(?:\)|）)\s*$")
 		basePat := Trim(SubStr(pat, 1, condPos - 1))
-		op := m1
-		threshold := m2
+		op := m[1]
+		threshold := m[2]
 		if (basePat = "")
 			return false
 
-		Loop, Parse, text, `n, `r
+		Loop Parse, text, "`n", "`r"
 		{
 			line := Trim(A_LoopField)
 			if (line = "" || !CraftLineMatchesBase(line, basePat))
@@ -4959,11 +5277,11 @@ CraftKeywordMatch(text, pattern)
 				lineClean := line
 
 			pos := 1
-			while (pos := RegExMatch(lineClean, "(-?\d+(?:\.\d+)?)", nm, pos))
+			while (pos := RegExMatch(lineClean, "(-?\d+(?:\.\d+)?)", &nm, pos))
 			{
-				if EvalNumericCondition(nm1, op, threshold)
+				if EvalNumericCondition(nm[1], op, threshold)
 					return true
-				pos += StrLen(nm1)
+				pos += nm.Len
 			}
 		}
 		return false
@@ -4972,11 +5290,11 @@ CraftKeywordMatch(text, pattern)
 	return CraftLineMatchesBase(text, pat)
 }
 
-MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic, ByRef matchedRule := "")
+MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic, &matchedRule?)
 {
 	matchedRule := ""
 	; 1. 黑名單優先過濾（命中任一不要的詞立即重洗）
-	Loop, Parse, blacklistStr, `n, `r
+	Loop Parse, blacklistStr, "`n", "`r"
 	{
 		kw := Trim(A_LoopField)
 		if (kw != "" && CraftKeywordMatch(modText, kw))
@@ -4988,13 +5306,13 @@ MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic, ByRef matchedRu
 
 	; 2. 白名單檢查（若白名單留空，代表僅需無黑名單即可停手）
 	wlItems := []
-	Loop, Parse, whitelistStr, `n, `r
+	Loop Parse, whitelistStr, "`n", "`r"
 	{
 		kw := Trim(A_LoopField)
 		if (kw != "")
 			wlItems.Push(kw)
 	}
-	if (wlItems.Length() = 0)
+	if (wlItems.Length = 0)
 	{
 		matchedRule := "無黑名單即通過"
 		return "MATCH"
@@ -5007,7 +5325,7 @@ MatchCraftRules(modText, whitelistStr, blacklistStr, matchLogic, ByRef matchedRu
 			if !CraftKeywordMatch(modText, kw)
 				return "NOMATCH"
 		}
-		matchedRule := "全部 " . wlItems.Length() . " 條白名單"
+		matchedRule := "全部 " . wlItems.Length . " 條白名單"
 		return "MATCH"
 	}
 	else
@@ -5058,14 +5376,14 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 	{
 		if (IsAutoCraftStopped())
 		{
-			ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
+			ShowTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
 			return "STOP"
 		}
 
 		itemText := CopyPoEItemAt(tgtX, tgtY)
 		if (IsAutoCraftStopped())
 		{
-			ToolTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
+			ShowTip("🛑 已手動或切換視窗停止自動洗詞。" . FormatCraftStats(craftStats), 8000)
 			return "STOP"
 		}
 		if (itemText = "")
@@ -5075,10 +5393,10 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			unchangedCount++
 			if (unchangedCount >= 2)
 			{
-				ToolTip(BuildItemReadFailHint("目標格") . FormatCraftStats(craftStats), 8000)
+				ShowTip(BuildItemReadFailHint("目標格") . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
-			Sleep, 80
+			Sleep(80)
 			continue
 		}
 
@@ -5090,7 +5408,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				return "SKIP"
 			if (!(isSocketMode && info.rarity = "Unique" && !info.isCorrupted && !info.isUnidentified))
 			{
-				ToolTip("⚠️ 目標為傳奇/未鑑定/已汙染/已腐化/無法洗詞物品，已安全停止。" . FormatCraftStats(craftStats), 8000)
+				ShowTip("⚠️ 目標為傳奇/未鑑定/已汙染/已腐化/無法洗詞物品，已安全停止。" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 		}
@@ -5109,7 +5427,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				unchangedCount++
 				if (unchangedCount >= 2)
 				{
-					ToolTip("⚠️ 物品連續未變化（通貨可能已用盡或已達上限），已安全停止。" . FormatCraftStats(craftStats), 8000)
+					ShowTip("⚠️ 物品連續未變化（通貨可能已用盡或已達上限），已安全停止。" . FormatCraftStats(craftStats), 8000)
 					return "STOP"
 				}
 			}
@@ -5122,7 +5440,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 
 		if (tries >= maxTries)
 		{
-			ToolTip("⚠️ 已達最大洗詞次數上限 (" . maxTries . ")，已安全停止。" . FormatCraftStats(craftStats), 8000)
+			ShowTip("⚠️ 已達最大洗詞次數上限 (" . maxTries . ")，已安全停止。" . FormatCraftStats(craftStats), 8000)
 			return "STOP"
 		}
 
@@ -5131,7 +5449,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			tgtS := (洗詞目標洞數 >= 1 && 洗詞目標洞數 <= 6) ? 洗詞目標洞數 : 6
 			if (info.socketCount <= 0)
 			{
-				ToolTip("⚠️ 目標物品沒有插槽，無法使用工匠石。" . FormatCraftStats(craftStats), 8000)
+				ShowTip("⚠️ 目標物品沒有插槽，無法使用工匠石。" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			if (info.socketCount >= tgtS)
@@ -5149,7 +5467,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			tgtL := (洗詞目標連線 >= 2 && 洗詞目標連線 <= 6) ? 洗詞目標連線 : 6
 			if (info.socketCount < tgtL)
 			{
-				ToolTip("⚠️ 目標物品目前僅 " . info.socketCount . " 洞，無法洗出 " . tgtL . " 連！" . FormatCraftStats(craftStats), 8000)
+				ShowTip("⚠️ 目標物品目前僅 " . info.socketCount . " 洞，無法洗出 " . tgtL . " 連！" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			if (info.maxLink >= tgtL)
@@ -5169,7 +5487,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 			reqB := (洗詞目標藍洞 >= 0) ? 洗詞目標藍洞 : 0
 			if ((reqR + reqG + reqB) > info.socketCount)
 			{
-				ToolTip("⚠️ 目標色洞總數超過物品目前插槽數 (" . info.socketCount . ")！" . FormatCraftStats(craftStats), 8000)
+				ShowTip("⚠️ 目標色洞總數超過物品目前插槽數 (" . info.socketCount . ")！" . FormatCraftStats(craftStats), 8000)
 				return "STOP"
 			}
 			if (IsChromaticTargetMet(info.colors, reqR, reqG, reqB))
@@ -5294,7 +5612,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 					tries++
 					continue
 				}
-				ToolTip("⚠️ 混沌石模式遇白裝需設定【點金石】座標或手動先點金。" . FormatCraftStats(craftStats))
+				ShowTip("⚠️ 混沌石模式遇白裝需設定【點金石】座標或手動先點金。" . FormatCraftStats(craftStats))
 				return "STOP"
 			}
 			if (info.rarity = "Magic")
@@ -5305,7 +5623,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 					tries++
 					continue
 				}
-				ToolTip("⚠️ 混沌石模式遇藍裝需設定【重鑄石】與【點金石】座標。" . FormatCraftStats(craftStats))
+				ShowTip("⚠️ 混沌石模式遇藍裝需設定【重鑄石】與【點金石】座標。" . FormatCraftStats(craftStats))
 				return "STOP"
 			}
 			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
@@ -5325,43 +5643,44 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 
 ;[一鍵裝備數值快檢 / DPS 與詞綴摘要]-----------------------------------------------------------------------------------
 
-HK_Inspect_Label:
+HK_Inspect_Label(*) {
+	global
 	if (!WinActive("ahk_group PoEGames"))
 		return
-	ClipSaved := ClipboardAll
-	Clipboard := ""
-	Send, ^!c
-	ClipWait, 0.25
-	if (ErrorLevel || Clipboard = "")
+	ClipSaved := ClipboardAll()
+	A_Clipboard := ""
+	Send("^!c")
+	clipOk := ClipWait(0.25)
+	if (!clipOk || A_Clipboard = "")
 	{
-		Clipboard := ""
-		Send, ^c
-		ClipWait, 0.2
+		A_Clipboard := ""
+		Send("^c")
+		ClipWait(0.2)
 	}
-	inspectedText := Clipboard
-	Clipboard := ClipSaved
+	inspectedText := A_Clipboard
+	A_Clipboard := ClipSaved
 	ClipSaved := ""
 	if (inspectedText = "")
 	{
-		ToolTip("⚠️ 請將滑鼠懸停於裝備、武器或地圖/換界石上再按快檢熱鍵", 2500)
+		ShowTip("⚠️ 請將滑鼠懸停於裝備、武器或地圖/換界石上再按快檢熱鍵", 2500)
 		return
 	}
 	summary := AnalyzeItemQuickSummary(inspectedText)
-	MouseGetPos, inspX, inspY
-	CoordMode, ToolTip, Screen
-	ToolTip, %summary%, % (inspX + 18), % (inspY + 18)
-	CoordMode, ToolTip, Relative
-	SetTimer, RemoveToolTip, -6000
+	MouseGetPos(&inspX, &inspY)
+	CoordMode("ToolTip", "Screen")
+	ToolTip(summary, inspX + 18, inspY + 18)
+	CoordMode("ToolTip", "Relative")
+	SetTimer(RemoveToolTip, -6000)
 return
 
 SumDamageRangesAvg(textVal)
 {
 	avg := 0.0
 	pos := 1
-	while (pos := RegExMatch(textVal, "i)(\d+)\s*(?:到|至|-|~|to)\s*(\d+)", m, pos))
+	while (pos := RegExMatch(textVal, "i)(\d+)\s*(?:到|至|-|~|to)\s*(\d+)", &m, pos))
 	{
-		avg += (m1 + m2) / 2.0
-		pos += StrLen(m)
+		avg += (m[1] + m[2]) / 2.0
+		pos += m.Len
 	}
 	return avg
 }
@@ -5373,14 +5692,14 @@ AnalyzeItemQuickSummary(itemText)
 	t1Count := 0
 	t2Count := 0
 	pos := 1
-	while (pos := RegExMatch(normalized, "i)\((?:Tier|階級|階層)\s*[:：]\s*(\d+)\)", tm, pos))
+	while (pos := RegExMatch(normalized, "i)\((?:Tier|階級|階層)\s*[:：]\s*(\d+)\)", &tm, pos))
 	{
-		tNum := tm1 + 0
+		tNum := tm[1] + 0
 		if (tNum = 1)
 			t1Count++
 		else if (tNum = 2)
 			t2Count++
-		pos += StrLen(tm)
+		pos += tm.Len
 	}
 
 	; 武器 DPS 計算（僅解析物品等級前的屬性段落，支援 PoE 1 "-" 與 PoE 2 "到"）
@@ -5388,18 +5707,19 @@ AnalyzeItemQuickSummary(itemText)
 	eDmgAvg := 0.0
 	cDmgAvg := 0.0
 	aps := 0.0
-	propsSection := RegExMatch(normalized, "im)^(?:物品等級|Item Level)\s*[:：]", ilvlPos) ? SubStr(normalized, 1, ilvlPos - 1) : normalized
-	Loop, Parse, propsSection, `n
+	ilvlPos := RegExMatch(normalized, "im)^(?:物品等級|Item Level)\s*[:：]")
+	propsSection := ilvlPos ? SubStr(normalized, 1, ilvlPos - 1) : normalized
+	Loop Parse, propsSection, "`n"
 	{
-		ln := Trim(A_LoopField, " `t")
-		if (RegExMatch(ln, "i)^(?:Physical Damage|物理傷害)\s*[:：]\s*(.+)$", pm))
-			pDmgAvg += SumDamageRangesAvg(pm1)
-		else if (RegExMatch(ln, "i)^(?:Elemental Damage|元素傷害|Fire Damage|火焰傷害|Cold Damage|冰冷傷害|Lightning Damage|閃電傷害)\s*[:：]\s*(.+)$", em))
-			eDmgAvg += SumDamageRangesAvg(em1)
-		else if (RegExMatch(ln, "i)^(?:Chaos Damage|混沌傷害)\s*[:：]\s*(.+)$", cm))
-			cDmgAvg += SumDamageRangesAvg(cm1)
-		else if (RegExMatch(ln, "i)^(?:Attacks per Second|每秒攻擊次數)\s*[:：]\s*(\d+(?:\.\d+)?)", am))
-			aps := am1 + 0.0
+		lineTxt := Trim(A_LoopField, " `t")
+		if (RegExMatch(lineTxt, "i)^(?:Physical Damage|物理傷害)\s*[:：]\s*(.+)$", &pm))
+			pDmgAvg += SumDamageRangesAvg(pm[1])
+		else if (RegExMatch(lineTxt, "i)^(?:Elemental Damage|元素傷害|Fire Damage|火焰傷害|Cold Damage|冰冷傷害|Lightning Damage|閃電傷害)\s*[:：]\s*(.+)$", &em))
+			eDmgAvg += SumDamageRangesAvg(em[1])
+		else if (RegExMatch(lineTxt, "i)^(?:Chaos Damage|混沌傷害)\s*[:：]\s*(.+)$", &cm))
+			cDmgAvg += SumDamageRangesAvg(cm[1])
+		else if (RegExMatch(lineTxt, "i)^(?:Attacks per Second|每秒攻擊次數)\s*[:：]\s*(\d+(?:\.\d+)?)", &am))
+			aps := am[1] + 0.0
 	}
 
 	; 防具 / 飾品屬性統計
@@ -5410,14 +5730,14 @@ AnalyzeItemQuickSummary(itemText)
 	coldRes := 0
 	lightRes := 0
 	chaosRes := 0
-	Loop, Parse, % info.modText, `n, `r
+	Loop Parse, info.modText, "`n", "`r"
 	{
 		ml := Trim(A_LoopField)
 		if (ml = "")
 			continue
-		if !RegExMatch(ml, "([+-]?\d+)", vm)
+		if !RegExMatch(ml, "([+-]?\d+)", &vm)
 			continue
-		val := Abs(vm1 + 0)
+		val := Abs(vm[1] + 0)
 		if (InStr(ml, "最大生命") || InStr(ml, "to maximum Life")) && !InStr(ml, "%")
 			flatLife += val
 		else if (InStr(ml, "最大能量護盾") || InStr(ml, "to maximum Energy Shield"))
@@ -5481,33 +5801,36 @@ AnalyzeItemQuickSummary(itemText)
 
 ;[PoE 2 專屬工作台 & 換界石/底材做裝流水線]------------------------------------------------------------------------
 
-讀取PoE2設置:
-	IniRead, PoE2模式, sidtooldata.ini, PoE2_做裝設置, PoE2模式, 換界石加工
+}
+讀取PoE2設置(*) {
+	global
+	PoE2模式 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2模式", "換界石加工")
 	if (PoE2模式 = "" || PoE2模式 = "ERROR" || PoE2模式 = "智慧回收台" || PoE2模式 = "智慧拆解台" || PoE2模式 = "3合1重鑄台")
 		PoE2模式 := "換界石加工"
-	IniRead, PoE2最小Tier, sidtooldata.ini, PoE2_做裝設置, PoE2最小Tier, 1
-	IniRead, PoE2使用點金, sidtooldata.ini, PoE2_做裝設置, PoE2使用點金, 0
-	IniRead, PoE2補富豪崇高, sidtooldata.ini, PoE2_做裝設置, PoE2補富豪崇高, 0
-	IniRead, PoE2目標詞數, sidtooldata.ini, PoE2_做裝設置, PoE2目標詞數, 4
-	IniRead, PoE2使用瓦爾, sidtooldata.ini, PoE2_做裝設置, PoE2使用瓦爾, 0
-	IniRead, PoE2最大次數, sidtooldata.ini, PoE2_做裝設置, PoE2最大次數, 120
-	IniRead, PoE2延遲, sidtooldata.ini, PoE2_做裝設置, PoE2延遲, 120
-	IniRead, PoE2匹配邏輯, sidtooldata.ini, PoE2_做裝設置, PoE2匹配邏輯, OR
-	IniRead, rawP2WL, sidtooldata.ini, PoE2_做裝設置, PoE2白名單, %A_Space%
-	IniRead, rawP2BL, sidtooldata.ini, PoE2_做裝設置, PoE2黑名單, %A_Space%
+	PoE2最小Tier := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2最小Tier", "1")
+	PoE2使用點金 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2使用點金", "0")
+	PoE2補富豪崇高 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2補富豪崇高", "0")
+	PoE2目標詞數 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2目標詞數", "4")
+	PoE2使用瓦爾 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2使用瓦爾", "0")
+	PoE2最大次數 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2最大次數", "120")
+	PoE2延遲 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2延遲", "120")
+	PoE2匹配邏輯 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2匹配邏輯", "OR")
+	rawP2WL := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2白名單", A_Space)
+	rawP2BL := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2黑名單", A_Space)
 	PoE2白名單 := (rawP2WL = "ERROR") ? "" : StrReplace(rawP2WL, "§NL§", "`n")
 	PoE2黑名單 := (rawP2BL = "ERROR") ? "" : StrReplace(rawP2BL, "§NL§", "`n")
 
 	p2Keys := ["PoE2拆解", "PoE2重鑄鈕", "PoE2重鑄果", "PoE2蛻變", "PoE2增幅", "PoE2點金", "PoE2富豪", "PoE2崇高", "PoE2瓦爾"]
 	for _, k in p2Keys
 	{
-		IniRead, tmpX, sidtooldata.ini, PoE2_工作台定位, % k . "_X", 0
-		IniRead, tmpY, sidtooldata.ini, PoE2_工作台定位, % k . "_Y", 0
+		tmpX := IniRead("sidtooldata.ini", "PoE2_工作台定位", k . "_X", "0")
+		tmpY := IniRead("sidtooldata.ini", "PoE2_工作台定位", k . "_Y", "0")
 		%k%_X := (tmpX = "ERROR" || tmpX = "") ? 0 : tmpX
 		%k%_Y := (tmpY = "ERROR" || tmpY = "") ? 0 : tmpY
 	}
 return
 
+}
 NeutronSavePoe2Config(neutron, mode, minTier, useAlch, addRegalExalt, targetMods, useVaal, maxTries, delayMs, matchLogic, wl, bl, silent := 0) {
 	global
 	PoE2模式 := mode
@@ -5522,19 +5845,19 @@ NeutronSavePoe2Config(neutron, mode, minTier, useAlch, addRegalExalt, targetMods
 	PoE2白名單 := StrReplace(wl, "`r", "")
 	PoE2黑名單 := StrReplace(bl, "`r", "")
 
-	IniWrite, % PoE2模式, sidtooldata.ini, PoE2_做裝設置, PoE2模式
-	IniWrite, % PoE2最小Tier, sidtooldata.ini, PoE2_做裝設置, PoE2最小Tier
-	IniWrite, % PoE2使用點金, sidtooldata.ini, PoE2_做裝設置, PoE2使用點金
-	IniWrite, % PoE2補富豪崇高, sidtooldata.ini, PoE2_做裝設置, PoE2補富豪崇高
-	IniWrite, % PoE2目標詞數, sidtooldata.ini, PoE2_做裝設置, PoE2目標詞數
-	IniWrite, % PoE2使用瓦爾, sidtooldata.ini, PoE2_做裝設置, PoE2使用瓦爾
-	IniWrite, % PoE2最大次數, sidtooldata.ini, PoE2_做裝設置, PoE2最大次數
-	IniWrite, % PoE2延遲, sidtooldata.ini, PoE2_做裝設置, PoE2延遲
-	IniWrite, % PoE2匹配邏輯, sidtooldata.ini, PoE2_做裝設置, PoE2匹配邏輯
-	IniWrite, % StrReplace(PoE2白名單, "`n", "§NL§"), sidtooldata.ini, PoE2_做裝設置, PoE2白名單
-	IniWrite, % StrReplace(PoE2黑名單, "`n", "§NL§"), sidtooldata.ini, PoE2_做裝設置, PoE2黑名單
+	IniWrite(PoE2模式, "sidtooldata.ini", "PoE2_做裝設置", "PoE2模式")
+	IniWrite(PoE2最小Tier, "sidtooldata.ini", "PoE2_做裝設置", "PoE2最小Tier")
+	IniWrite(PoE2使用點金, "sidtooldata.ini", "PoE2_做裝設置", "PoE2使用點金")
+	IniWrite(PoE2補富豪崇高, "sidtooldata.ini", "PoE2_做裝設置", "PoE2補富豪崇高")
+	IniWrite(PoE2目標詞數, "sidtooldata.ini", "PoE2_做裝設置", "PoE2目標詞數")
+	IniWrite(PoE2使用瓦爾, "sidtooldata.ini", "PoE2_做裝設置", "PoE2使用瓦爾")
+	IniWrite(PoE2最大次數, "sidtooldata.ini", "PoE2_做裝設置", "PoE2最大次數")
+	IniWrite(PoE2延遲, "sidtooldata.ini", "PoE2_做裝設置", "PoE2延遲")
+	IniWrite(PoE2匹配邏輯, "sidtooldata.ini", "PoE2_做裝設置", "PoE2匹配邏輯")
+	IniWrite(StrReplace(PoE2白名單, "`n", "§NL§"), "sidtooldata.ini", "PoE2_做裝設置", "PoE2白名單")
+	IniWrite(StrReplace(PoE2黑名單, "`n", "§NL§"), "sidtooldata.ini", "PoE2_做裝設置", "PoE2黑名單")
 	if (!silent)
-		ToolTip("PoE 2 工作台 / 做裝設置已儲存！ ")
+		ShowTip("PoE 2 工作台 / 做裝設置已儲存！ ")
 }
 
 IsPoe2CraftStopped()
@@ -5546,23 +5869,23 @@ IsPoe2CraftStopped()
 CopyPoe2SlotQuick(tgtX, tgtY, useAdv := false)
 {
 	ReleaseInputModifiers()
-	MouseMove, %tgtX%, %tgtY%, 0
-	Sleep, 35
-	Clipboard := ""
-	Send, ^c
-	ClipWait, 0.15
-	if (ErrorLevel || Clipboard = "")
+	MouseMove(tgtX, tgtY, 0)
+	Sleep(35)
+	A_Clipboard := ""
+	Send("^c")
+	clipOk := ClipWait(0.15)
+	if (!clipOk || A_Clipboard = "")
 		return ""
-	basicText := Clipboard
+	basicText := A_Clipboard
 	if (!useAdv)
 		return basicText
 	if (IsNormalRarityText(basicText))
 		return basicText
-	Clipboard := ""
-	Send, ^!c
-	ClipWait, 0.22
-	if (!ErrorLevel && Clipboard != "")
-		return Clipboard
+	A_Clipboard := ""
+	Send("^!c")
+	clipOk2 := ClipWait(0.22)
+	if (clipOk2 && A_Clipboard != "")
+		return A_Clipboard
 	ReleaseInputModifiers()
 	return basicText
 }
@@ -5570,48 +5893,53 @@ CopyPoe2SlotQuick(tgtX, tgtY, useAdv := false)
 CtrlClickAt(x, y, waitMs := 80)
 {
 	ReleaseInputModifiers()
-	MouseMove, %x%, %y%, 0
-	Sleep, 55
-	Send, {Ctrl down}
-	Sleep, 60
-	Click, Down
-	Sleep, 40
-	Click, Up
-	Sleep, 60
-	Send, {Ctrl up}
-	Sleep, %waitMs%
+	MouseMove(x, y, 0)
+	Sleep(55)
+	Send("{Ctrl down}")
+	Sleep(60)
+	Click("Down")
+	Sleep(40)
+	Click("Up")
+	Sleep(60)
+	Send("{Ctrl up}")
+	Sleep(waitMs)
 }
 
-HK_Poe2Craft_Label:
+HK_Poe2Craft_Label(*) {
+	global
 	if (autoCraftActive)
 	{
 		autoCraftStopRequested := true
-		ToolTip("正在停止 PoE 2 自動作業...")
+		ShowTip("正在停止 PoE 2 自動作業...")
 		return
 	}
 	if (IsPoE1Active() && IsSameCraftAndPoe2Hotkey())
 	{
-		gosub, HK_F6_Label
+		HK_F6_Label()
 		return
 	}
 	ExecutePoe2BenchTask(PoE2模式)
 return
 
-HK_Poe2Salvage_Label:
+}
+HK_Poe2Salvage_Label(*) {
+	global
 	if (autoCraftActive)
 	{
 		autoCraftStopRequested := true
-		ToolTip("正在停止 PoE 2 智慧回收台...")
+		ShowTip("正在停止 PoE 2 智慧回收台...")
 		return
 	}
 	ExecutePoe2BenchTask("智慧回收台")
 return
 
-HK_Poe2Reforge_Label:
+}
+HK_Poe2Reforge_Label(*) {
+	global
 	if (autoCraftActive)
 	{
 		autoCraftStopRequested := true
-		ToolTip("正在停止 PoE 2 3合1重鑄台...")
+		ShowTip("正在停止 PoE 2 3合1重鑄台...")
 		return
 	}
 	ExecutePoe2BenchTask("3合1重鑄台")
@@ -5623,20 +5951,20 @@ ExecutePoe2BenchTask(taskMode)
 	global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y
 	if (!IsPoE2Active())
 	{
-		ToolTip("⚠️ 此 PoE 2 功能僅支援在 Path of Exile 2 視窗內執行！")
+		ShowTip("⚠️ 此 PoE 2 功能僅支援在 Path of Exile 2 視窗內執行！")
 		return
 	}
 	if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
 	{
-		ToolTip("⚠️ 請先至 PoE 2「📍 座標與顏色定位」完成背包首末格定位...", 4500)
+		ShowTip("⚠️ 請先至 PoE 2「📍 座標與顏色定位」完成背包首末格定位...", 4500)
 		OpenUISection("anchor")
 		return
 	}
-	craftStats := {}
+	craftStats := Map()
 	autoCraftActive := true
 	autoCraftStopRequested := false
 	UpdateStatusHud()
-	ClipSaved := ClipboardAll
+	ClipSaved := ClipboardAll()
 
 	if (taskMode = "智慧回收台" || taskMode = "智慧拆解台")
 		RunPoe2SalvageBench()
@@ -5647,19 +5975,19 @@ ExecutePoe2BenchTask(taskMode)
 	else
 		RunPoe2WaystoneCraft()
 
-	FormatTime, finishTs,, HH:mm:ss
+	finishTs := FormatTime(, "HH:mm:ss")
 	statsPart := FormatCraftStats(craftStats)
 	wasStopped := (autoCraftStopRequested || GetKeyState("Esc", "P") || GetKeyState("Esc"))
 	lastPoe2CraftSummary := "[" . finishTs . "] " . taskMode . (wasStopped ? "（已停止）" : "（已結束）") . ((statsPart != "") ? statsPart : "（無通貨／作業紀錄）")
 
-	Clipboard := ClipSaved
+	A_Clipboard := ClipSaved
 	ClipSaved := ""
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
 	OpenUISection((scopeMode = "poe1") ? "craft" : "poe2bench")
 	try {
-		neutron.wnd.highlightLastCraftSummary(scopeMode)
+		WebCallJS("highlightLastCraftSummary", scopeMode)
 	}
 }
 
@@ -5668,7 +5996,7 @@ RunPoe2SalvageBench()
 	global PoE2拆解_X, PoE2拆解_Y, PoE2延遲, 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 	if (PoE2拆解_X <= 0 || PoE2拆解_Y <= 0)
 	{
-		ToolTip("⚠️ 請先抓取 PoE 2【回收按鈕】座標，已為您開啟「📍 座標定位」...", 4500)
+		ShowTip("⚠️ 請先抓取 PoE 2【回收按鈕】座標，已為您開啟「📍 座標定位」...", 4500)
 		OpenUISection("anchor")
 		return
 	}
@@ -5676,17 +6004,17 @@ RunPoe2SalvageBench()
 	salvaged := 0
 	toolArmed := false
 
-	Loop, 12
+	Loop 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		Loop, 5
+		Loop 5
 		{
 			if (IsPoe2CraftStopped())
 			{
 				if (toolArmed)
-					Click, Right
-				ToolTip("🛑 已停止智慧回收（已回收 " . salvaged . " 件）", 6000)
+					Click("Right")
+				ShowTip("🛑 已停止智慧回收（已回收 " . salvaged . " 件）", 6000)
 				return
 			}
 			rowIdx := A_Index
@@ -5696,8 +6024,8 @@ RunPoe2SalvageBench()
 			slotY := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
 			if (toolArmed)
 			{
-				Click, Right
-				Sleep, 40
+				Click("Right")
+				Sleep(40)
 				toolArmed := false
 			}
 			itemText := CopyPoe2SlotQuick(slotX, slotY, false)
@@ -5708,24 +6036,24 @@ RunPoe2SalvageBench()
 				continue
 			if (info.socketCount > 0 || info.hasQuality)
 			{
-				MouseMove, %PoE2拆解_X%, %PoE2拆解_Y%, 0
-				Sleep, 35
+				MouseMove(PoE2拆解_X, PoE2拆解_Y, 0)
+				Sleep(35)
 				Click
-				Sleep, 45
+				Sleep(45)
 				toolArmed := true
-				MouseMove, %slotX%, %slotY%, 0
-				Sleep, 35
+				MouseMove(slotX, slotY, 0)
+				Sleep(35)
 				Click
-				Sleep, %delayMs%
+				Sleep(delayMs)
 				salvaged++
 				craftStats["回收"] := salvaged
 			}
 		}
 	}
 	if (toolArmed)
-		Click, Right
-	SoundBeep, 750, 180
-	ToolTip("🎉 PoE 2 智慧回收完成！共回收 " . salvaged . " 件帶洞／品質裝備。", 8000)
+		Click("Right")
+	SoundBeep(750, 180)
+	ShowTip("🎉 PoE 2 智慧回收完成！共回收 " . salvaged . " 件帶洞／品質裝備。", 8000)
 }
 
 RunPoe2ReforgeBench()
@@ -5734,7 +6062,7 @@ RunPoe2ReforgeBench()
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 	if (PoE2重鑄鈕_X <= 0 || PoE2重鑄果_X <= 0)
 	{
-		ToolTip("⚠️ 請先抓取 PoE 2 重鑄台【獻祭按鈕】與【重鑄結果格】座標，已為您開啟「📍 座標定位」...", 4500)
+		ShowTip("⚠️ 請先抓取 PoE 2 重鑄台【獻祭按鈕】與【重鑄結果格】座標，已為您開啟「📍 座標定位」...", 4500)
 		OpenUISection("anchor")
 		return
 	}
@@ -5744,16 +6072,16 @@ RunPoe2ReforgeBench()
 	batchCount := 0
 	merged := 0
 
-	Loop, 12
+	Loop 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		ToolTip("🔍 重鑄台流水線：第 " . colIdx . "/12 欄（已投入 " . scannedItems . " / 已獻祭 " . merged . " 次）", 3000)
-		Loop, 5
+		ShowTip("🔍 重鑄台流水線：第 " . colIdx . "/12 欄（已投入 " . scannedItems . " / 已獻祭 " . merged . " 次）", 3000)
+		Loop 5
 		{
 			if (IsPoe2CraftStopped())
 			{
-				ToolTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
+				ShowTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
 				return
 			}
 			rowIdx := A_Index
@@ -5776,17 +6104,17 @@ RunPoe2ReforgeBench()
 			{
 				; 若一般 CtrlClickAt 未成功送入重鑄台，改用左 Ctrl + MouseClick 重試一次
 				ReleaseInputModifiers()
-				MouseMove, %slotX%, %slotY%, 0
-				Sleep, 65
-				Send, {LCtrl down}
-				Sleep, 70
-				MouseClick, Left, %slotX%, %slotY%, 1, 0
-				Sleep, 70
-				Send, {LCtrl up}
-				Sleep, 110
+				MouseMove(slotX, slotY, 0)
+				Sleep(65)
+				Send("{LCtrl down}")
+				Sleep(70)
+				MouseClick("Left", slotX, slotY, 1, 0)
+				Sleep(70)
+				Send("{LCtrl up}")
+				Sleep(110)
 				if (CopyPoe2SlotQuick(slotX, slotY, false) != "")
 				{
-					ToolTip("⚠️ Ctrl+點擊未能將物品放入重鑄台，請確認重鑄台視窗已開啟且該格物品可放入！", 8000)
+					ShowTip("⚠️ Ctrl+點擊未能將物品放入重鑄台，請確認重鑄台視窗已開啟且該格物品可放入！", 8000)
 					return
 				}
 			}
@@ -5794,19 +6122,19 @@ RunPoe2ReforgeBench()
 			if (batchCount >= 3)
 			{
 				ReleaseInputModifiers()
-				MouseMove, %PoE2重鑄鈕_X%, %PoE2重鑄鈕_Y%, 0
-				Sleep, 50
-				Click, Down
-				Sleep, 40
-				Click, Up
-				Loop, 20
+				MouseMove(PoE2重鑄鈕_X, PoE2重鑄鈕_Y, 0)
+				Sleep(50)
+				Click("Down")
+				Sleep(40)
+				Click("Up")
+				Loop 20
 				{
 					if (IsPoe2CraftStopped())
 					{
-						ToolTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
+						ShowTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
 						return
 					}
-					Sleep, 100
+					Sleep(100)
 				}
 				CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 100)
 				merged++
@@ -5818,19 +6146,19 @@ RunPoe2ReforgeBench()
 
 	if (scannedItems = 0 && skippedBad = 0)
 	{
-		ToolTip(BuildItemReadFailHint("重鑄台與背包"), 8000)
+		ShowTip(BuildItemReadFailHint("重鑄台與背包"), 8000)
 		return
 	}
 	skipNote := (skippedBad > 0) ? ("（已略過未鑑定／已汙染 " . skippedBad . " 件）") : ""
 	if (merged > 0)
 	{
-		SoundBeep, 750, 200
+		SoundBeep(750, 200)
 		remNote := (batchCount > 0) ? ("（重鑄台尚餘 " . batchCount . " 件未滿 3 件）") : ""
-		ToolTip("🎉 PoE 2 重鑄台 3 合 1 完成！共獻祭 " . merged . " 次。" . remNote . skipNote, 8000)
+		ShowTip("🎉 PoE 2 重鑄台 3 合 1 完成！共獻祭 " . merged . " 次。" . remNote . skipNote, 8000)
 	}
 	else
 	{
-		ToolTip("ℹ️ 已放入 " . batchCount . " 件物品至重鑄台，未滿 3 件因此不點擊獻祭。" . skipNote, 8000)
+		ShowTip("ℹ️ 已放入 " . batchCount . " 件物品至重鑄台，未滿 3 件因此不點擊獻祭。" . skipNote, 8000)
 	}
 }
 
@@ -5848,25 +6176,25 @@ RunPoe2WaystoneCraft()
 	useVaal := (PoE2使用瓦爾 = 1 || PoE2使用瓦爾 = "1" || PoE2使用瓦爾 = "true")
 	if (useAlch && PoE2點金_X <= 0)
 	{
-		ToolTip("⚠️ 已選擇使用點金石，請先設定【點金石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 已選擇使用點金石，請先設定【點金石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("poe2bench")
 		return
 	}
 	if (!useAlch && (PoE2蛻變_X <= 0 || PoE2增幅_X <= 0))
 	{
-		ToolTip("⚠️ 請先設定 PoE 2【蛻變石】與【增幅石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 請先設定 PoE 2【蛻變石】與【增幅石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("poe2bench")
 		return
 	}
 	if (addRegal && (PoE2富豪_X <= 0 || PoE2崇高_X <= 0))
 	{
-		ToolTip("⚠️ 已勾選自動補富豪／崇高，請先設定【富豪石】與【崇高石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 已勾選自動補富豪／崇高，請先設定【富豪石】與【崇高石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("poe2bench")
 		return
 	}
 	if (useVaal && PoE2瓦爾_X <= 0)
 	{
-		ToolTip("⚠️ 已勾選達標後點瓦爾，請先設定【瓦爾寶珠】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 已勾選達標後點瓦爾，請先設定【瓦爾寶珠】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("poe2bench")
 		return
 	}
@@ -5884,12 +6212,12 @@ RunPoe2WaystoneCraft()
 	minTierReq := (PoE2最小Tier + 0 >= 1) ? (PoE2最小Tier + 0) : 1
 	sampleDiag := ""
 
-	Loop, 12
+	Loop 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		ToolTip("🪨 換界石加工掃描中：第 " . colIdx . "/12 欄（已找到 " . foundWaystones . " 張 / 達標 " . doneCnt . " 張）", 3000)
-		Loop, 5
+		ShowTip("🪨 換界石加工掃描中：第 " . colIdx . "/12 欄（已找到 " . foundWaystones . " 張 / 達標 " . doneCnt . " 張）", 3000)
+		Loop 5
 		{
 			rowIdx := A_Index
 			slotIdx := (colIdx - 1) * 5 + rowIdx
@@ -5898,11 +6226,11 @@ RunPoe2WaystoneCraft()
 			slotY := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
 			prevItemText := ""
 			didCraftAction := false
-			Loop, 10
+			Loop 10
 			{
 				if (IsPoe2CraftStopped() || totalOps >= maxOps)
 				{
-					ToolTip("🛑 已停止換界石加工（完成 " . doneCnt . " / 黑名單 " . blCnt . "）" . FormatCraftStats(craftStats), 8000)
+					ShowTip("🛑 已停止換界石加工（完成 " . doneCnt . " / 黑名單 " . blCnt . "）" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				itemText := CopyPoe2SlotQuick(slotX, slotY, true)
@@ -5910,7 +6238,7 @@ RunPoe2WaystoneCraft()
 					break
 				if (didCraftAction && itemText = prevItemText)
 				{
-					ToolTip("⚠️ 換界石內容未變化（通貨可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
+					ShowTip("⚠️ 換界石內容未變化（通貨可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				prevItemText := itemText
@@ -6004,17 +6332,17 @@ RunPoe2WaystoneCraft()
 	}
 	if (scannedItems = 0)
 	{
-		ToolTip(BuildItemReadFailHint("倉庫／背包換界石"), 8000)
+		ShowTip(BuildItemReadFailHint("倉庫／背包換界石"), 8000)
 		return
 	}
 	if (foundWaystones = 0)
 	{
-		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可加工的換界石（樣本：" . sampleDiag . "）。", 9000)
+		ShowTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可加工的換界石（樣本：" . sampleDiag . "）。", 9000)
 		return
 	}
 	if (doneCnt > 0)
-		SoundBeep, 750, 200
-	ToolTip("🎉 換界石加工完成！達標 " . doneCnt . " / 黑名單 " . blCnt . " / 低階 " . lowTierCnt . " / 腐化 " . corruptedCnt . " / 未達白名單 " . wlMissCnt . FormatCraftStats(craftStats), 8000)
+		SoundBeep(750, 200)
+	ShowTip("🎉 換界石加工完成！達標 " . doneCnt . " / 黑名單 " . blCnt . " / 低階 " . lowTierCnt . " / 腐化 " . corruptedCnt . " / 未達白名單 " . wlMissCnt . FormatCraftStats(craftStats), 8000)
 }
 
 RunPoe2BaseFilterCraft()
@@ -6023,7 +6351,7 @@ RunPoe2BaseFilterCraft()
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 	if (PoE2蛻變_X <= 0)
 	{
-		ToolTip("⚠️ 請先抓取 PoE 2【蛻變石】座標，已為您開啟設定頁...", 4500)
+		ShowTip("⚠️ 請先抓取 PoE 2【蛻變石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("poe2bench")
 		return
 	}
@@ -6033,14 +6361,14 @@ RunPoe2BaseFilterCraft()
 	scannedItems := 0
 	checked := 0
 	craftedCnt := 0
-	seenMagicText := {}
+	seenMagicText := Map()
 
-	Loop, 12
+	Loop 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		ToolTip("🔍 底材蛻變增幅" . (hasWhitelist ? "篩選" : "流水線") . "中：第 " . colIdx . "/12 欄（已檢查 " . checked . " 件 / 加工 " . craftedCnt . " 件）", 3000)
-		Loop, 5
+		ShowTip("🔍 底材蛻變增幅" . (hasWhitelist ? "篩選" : "流水線") . "中：第 " . colIdx . "/12 欄（已檢查 " . checked . " 件 / 加工 " . craftedCnt . " 件）", 3000)
+		Loop 5
 		{
 			rowIdx := A_Index
 			slotIdx := (colIdx - 1) * 5 + rowIdx
@@ -6052,11 +6380,11 @@ RunPoe2BaseFilterCraft()
 			didCraftAction := false
 			lastAction := ""
 			slotCrafted := false
-			Loop, 4
+			Loop 4
 			{
 				if (IsPoe2CraftStopped())
 				{
-					ToolTip("🛑 已停止底材作業（檢查 " . checked . " / 加工 " . craftedCnt . "）" . FormatCraftStats(craftStats), 8000)
+					ShowTip("🛑 已停止底材作業（檢查 " . checked . " / 加工 " . craftedCnt . "）" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				itemText := CopyPoe2SlotQuick(slotX, slotY, true)
@@ -6073,7 +6401,7 @@ RunPoe2BaseFilterCraft()
 							craftedCnt++
 						break
 					}
-					ToolTip("⚠️ 底材內容未變化（蛻變石可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
+					ShowTip("⚠️ 底材內容未變化（蛻變石可能已用盡或座標未對準），已安全停止。" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				prevItemText := itemText
@@ -6083,7 +6411,7 @@ RunPoe2BaseFilterCraft()
 				if (A_Index = 1)
 				{
 					scannedItems++
-					if (info.rarity = "Magic" && seenMagicText.HasKey(itemText))
+					if (info.rarity = "Magic" && seenMagicText.Has(itemText))
 						break
 				}
 				if (info.rarity = "" || info.rarity = "Unique" || info.rarity = "Rare" || info.isCorrupted || info.isUnidentified || info.isWaystone || info.isGem || info.isCurrency || info.isFlaskOrCharm)
@@ -6108,9 +6436,9 @@ RunPoe2BaseFilterCraft()
 				}
 				if (hasWhitelist && MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, matchedRule) = "MATCH")
 				{
-					SoundBeep, 750, 250
-					MouseMove, %slotX%, %slotY%, 0
-					ToolTip("🎉 底材命中白名單【" . matchedRule . "】！位置：第 " . colIdx . " 欄 第 " . rowIdx . " 列" . FormatCraftStats(craftStats), 8000)
+					SoundBeep(750, 250)
+					MouseMove(slotX, slotY, 0)
+					ShowTip("🎉 底材命中白名單【" . matchedRule . "】！位置：第 " . colIdx . " 欄 第 " . rowIdx . " 列" . FormatCraftStats(craftStats), 8000)
 					return
 				}
 				if (info.modCount < 2 && !augTried && PoE2增幅_X > 0)
@@ -6131,25 +6459,26 @@ RunPoe2BaseFilterCraft()
 	}
 	if (scannedItems = 0)
 	{
-		ToolTip(BuildItemReadFailHint("倉庫／背包底材"), 8000)
+		ShowTip(BuildItemReadFailHint("倉庫／背包底材"), 8000)
 		return
 	}
 	if (checked = 0)
 	{
-		ToolTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可製作的白／藍裝備底材。", 8000)
+		ShowTip("ℹ️ 已掃描 " . scannedItems . " 件物品，未發現可製作的白／藍裝備底材。", 8000)
 		return
 	}
 	augNote := (PoE2增幅_X <= 0) ? "（未設定增幅石座標，僅執行蛻變）" : ""
 	if (!hasWhitelist)
 	{
 		if (craftedCnt > 0)
-			SoundBeep, 750, 180
-		ToolTip("🎉 底材蛻變＋增幅流水線完成！共檢查 " . checked . " 件，已加工 " . craftedCnt . " 件。" . augNote . FormatCraftStats(craftStats), 8000)
+			SoundBeep(750, 180)
+		ShowTip("🎉 底材蛻變＋增幅流水線完成！共檢查 " . checked . " 件，已加工 " . craftedCnt . " 件。" . augNote . FormatCraftStats(craftStats), 8000)
 		return
 	}
-	ToolTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . augNote . FormatCraftStats(craftStats), 8000)
+	ShowTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . augNote . FormatCraftStats(craftStats), 8000)
 }
 
+}
 NeutronDryRunCraftRules(neutron, scopeMode) {
 	global autoCraftActive, autoCraftStopRequested
 	global 洗詞範圍, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, 洗詞目標_X, 洗詞目標_Y, lastPoe1CraftSummary
@@ -6160,13 +6489,13 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 	{
 		if (洗詞範圍 = "單一目標格" && (洗詞目標_X <= 0 || 洗詞目標_Y <= 0))
 		{
-			ToolTip("⚠️ 請先設定【目標裝備/地圖格】座標再進行試掃！", 4500)
+			ShowTip("⚠️ 請先設定【目標裝備/地圖格】座標再進行試掃！", 4500)
 			OpenUISection("craft")
 			return
 		}
 		if (洗詞範圍 = "批次洗背包地圖" && (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0))
 		{
-			ToolTip("⚠️ 批次掃描需先完成背包首末格定位！", 4500)
+			ShowTip("⚠️ 批次掃描需先完成背包首末格定位！", 4500)
 			OpenUISection("anchor")
 			return
 		}
@@ -6175,7 +6504,7 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 	{
 		if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
 		{
-			ToolTip("⚠️ 請先至 PoE 2「📍 座標定位」完成背包首末格定位再進行試掃！", 4500)
+			ShowTip("⚠️ 請先至 PoE 2「📍 座標定位」完成背包首末格定位再進行試掃！", 4500)
 			OpenUISection("anchor")
 			return
 		}
@@ -6183,17 +6512,17 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 
 	neutron.Hide()
 	FocusGameForOverlay()
-	Sleep, 120
+	Sleep(120)
 	if ((scopeMode = "poe1" && !IsPoE1Active()) || (scopeMode = "poe2" && !IsPoE2Active()))
 	{
-		ToolTip("⚠️ 未偵測到對應代別的遊戲視窗在前景，無法進行規則試掃！", 4500)
+		ShowTip("⚠️ 未偵測到對應代別的遊戲視窗在前景，無法進行規則試掃！", 4500)
 		return
 	}
 
 	autoCraftActive := true
 	autoCraftStopRequested := false
 	UpdateStatusHud()
-	ClipSaved := ClipboardAll
+	ClipSaved := ClipboardAll()
 
 	matchCnt := 0
 	blCnt := 0
@@ -6208,7 +6537,7 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 		itemText := CopyPoEItemAt(洗詞目標_X, 洗詞目標_Y)
 		if (itemText = "")
 		{
-			ToolTip(BuildItemReadFailHint("目標格"), 6500)
+			ShowTip(BuildItemReadFailHint("目標格"), 6500)
 		}
 		else
 		{
@@ -6221,20 +6550,20 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 				resTxt := "🎉 命中白名單【" . matchedRule . "】"
 			else
 				resTxt := "ℹ️ 未達白名單"
-			ToolTip("🧪 試掃完成（未消耗通貨）｜" . titleTag . " → " . resTxt, 8000)
-			FormatTime, ts,, HH:mm:ss
+			ShowTip("🧪 試掃完成（未消耗通貨）｜" . titleTag . " → " . resTxt, 8000)
+			ts := FormatTime(, "HH:mm:ss")
 			lastPoe1CraftSummary := "[" . ts . "] 規則試掃 — " . resTxt
 		}
 	}
 	else
 	{
 		minTierReq := (PoE2最小Tier + 0 > 0) ? (PoE2最小Tier + 0) : 1
-		Loop, 12
+		Loop 12
 		{
 			colIdx := A_Index
 			slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-			ToolTip("🧪 規則試掃中（不點通貨）：第 " . colIdx . "/12 欄 (Esc 中止)...", 3000)
-			Loop, 5
+			ShowTip("🧪 規則試掃中（不點通貨）：第 " . colIdx . "/12 欄 (Esc 中止)...", 3000)
+			Loop 5
 			{
 				if (autoCraftStopRequested || GetKeyState("Esc", "P") || GetKeyState("Esc"))
 					break 2
@@ -6299,22 +6628,22 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 			detailNote .= "`r✅ 首個達標：" . firstMatchInfo
 		if (firstBlInfo != "")
 			detailNote .= "`r🚫 首個黑名單：" . firstBlInfo
-		ToolTip("🧪 試掃完成（未消耗通貨）｜" . summaryMsg . detailNote, 9000)
-		FormatTime, ts,, HH:mm:ss
+		ShowTip("🧪 試掃完成（未消耗通貨）｜" . summaryMsg . detailNote, 9000)
+		ts := FormatTime(, "HH:mm:ss")
 		if (scopeMode = "poe1")
 			lastPoe1CraftSummary := "[" . ts . "] 規則試掃 — " . summaryMsg
 		else
 			lastPoe2CraftSummary := "[" . ts . "] 規則試掃 — " . summaryMsg
 	}
 
-	Clipboard := ClipSaved
+	A_Clipboard := ClipSaved
 	ClipSaved := ""
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
 	OpenUISection((scopeMode = "poe1") ? "craft" : "poe2bench")
 	try {
-		neutron.wnd.highlightLastCraftSummary(scopeMode)
+		WebCallJS("highlightLastCraftSummary", scopeMode)
 	}
 }
 
