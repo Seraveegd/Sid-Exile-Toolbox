@@ -1,4 +1,24 @@
 //讓AutoHotkey能夠讀取這個ui.js
+// WebView2 / WebViewToo 橋接相容層：透過 Proxy 轉發至 hostObjects.sync，保留完整同步呼叫鏈
+if (window.chrome && window.chrome.webview && window.chrome.webview.hostObjects && window.chrome.webview.hostObjects.sync) {
+    try {
+        window.ahk = new Proxy(function () {}, {
+            get: function (_t, prop) {
+                return function (...args) {
+                    return window.chrome.webview.hostObjects.sync.ahk[prop](...args);
+                };
+            }
+        });
+        window.neutron = new Proxy(function () {}, {
+            get: function (_t, prop) {
+                return function (...args) {
+                    return window.chrome.webview.hostObjects.sync.neutron[prop](...args);
+                };
+            }
+        });
+    } catch (e) {}
+}
+
 var currentUISection = 'intro';
 var startupAutoHideArmed = false;
 var saveToastTimer = null;

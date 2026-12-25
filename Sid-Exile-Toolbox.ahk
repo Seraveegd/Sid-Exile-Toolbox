@@ -34,34 +34,37 @@ if A_IsCompiled
 #Include Lib\WebViewToo.ahk
 
 class AhkDispatch {
-	__Call(Name, Params) {
+	static InvokeTarget(funcName, args*) {
 		global neutron
-		fn := %Name%
+		fn := %funcName%
 		if (fn.MaxParams = 0 && !fn.IsVariadic)
 			return fn()
-		return fn(neutron, Params*)
+		return fn(neutron, args*)
+	}
+	__Get(Name, Params) {
+		return ((n, args*) => AhkDispatch.InvokeTarget(n, args*)).Bind(Name)
 	}
 }
 
 class NeutronBridge {
-	Minimize() {
+	static InvokeAction(actionName, args*) {
 		global neutron
-		neutron.Minimize()
+		switch actionName {
+			case "Minimize":
+				neutron.Minimize()
+			case "Maximize":
+				if DllCall("IsZoomed", "Ptr", neutron.Hwnd)
+					neutron.Restore()
+				else
+					neutron.Maximize()
+			case "Close":
+				neutron.Hide()
+			case "DragTitleBar":
+				PostMessage(0xA1, 2, 0, , "ahk_id " . neutron.Hwnd)
+		}
 	}
-	Maximize() {
-		global neutron
-		if DllCall("IsZoomed", "Ptr", neutron.Hwnd)
-			neutron.Restore()
-		else
-			neutron.Maximize()
-	}
-	Close() {
-		global neutron
-		neutron.Hide()
-	}
-	DragTitleBar() {
-		global neutron
-		PostMessage(0xA1, 2, 0, , "ahk_id " . neutron.Hwnd)
+	__Get(Name, Params) {
+		return ((n, args*) => NeutronBridge.InvokeAction(n, args*)).Bind(Name)
 	}
 }
 
@@ -565,7 +568,7 @@ ApplyNeutronZoom(pct) {
 	else if (pct > 225)
 		pct := 225
 	try {
-		neutron.Control.ZoomFactor := Round(pct) / 100.0
+		neutron.Control.wvc.ZoomFactor := Round(pct) / 100.0
 	}
 }
 
@@ -2201,7 +2204,7 @@ Critical
 	}
 	if (InStr(清包模式, "掃描"))
 	{
-		if (背包初始顏色1 = "error" and 背包初始顏色2 = "error")
+		if (背包初始顏色.Get(1, "error") = "error" and 背包初始顏色.Get(2, "error") = "error")
 		{
 			ShowTip("⚠️ 掃描式清包尚未校準空背包背景色！請清空背包後至「🎒 清包設置 → 📸 擷取空背包背景色」。", 5000)
 			return
@@ -2990,6 +2993,10 @@ NeutronSaveUiScaleConfig(neutron, scaleVal) {
 		介面縮放比例 := num
 	}
 	IniWrite(介面縮放比例, "sidtooldata.ini", "介面設定", "介面縮放比例")
+	SetTimer(DeferredApplyUiScale, -15)
+}
+
+DeferredApplyUiScale(*) {
 	ShowMainUIWindow(true)
 	UpdateStatusHud()
 	try {
@@ -3133,7 +3140,7 @@ HandleZoneChanged(zoneName) {
 	global 藥劑觸發模式, 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
 	global 循環技能時間1, 循環技能時間2, 循環技能時間3
 
-	isSafe := IsZoneHideoutOrTown(zoneName, zType)
+	isSafe := IsZoneHideoutOrTown(zoneName, &zType)
 	if (isSafe)
 	{
 		if (zType = "HIDEOUT" && !(藏身處自動暫停循環 = 1 || 藏身處自動暫停循環 = "1" || 藏身處自動暫停循環 = "true"))
@@ -3730,7 +3737,7 @@ NeutronGetSettings(neutron) {
 	json .= "`"clearBagMode`":`"" . 清包模式 . "`","
 	json .= "`"clearBagIgnoreSlots`":`"" . 清包保留格 . "`","
 	json .= "`"clearBagRefillPortal`":`"" . 補充傳送卷軸 . "`","
-	effPct := GetEffectiveUiScalePct(autoPct, resText)
+	effPct := GetEffectiveUiScalePct(&autoPct, &resText)
 	json .= "`"enableStatusHud`":`"" . 啟用狀態HUD . "`","
 	json .= "`"statusHudMode`":`"" . 狀態HUD顯示模式 . "`","
 	json .= "`"uiScale`":`"" . 介面縮放比例 . "`","
@@ -3850,7 +3857,7 @@ NeutronGetSettings(neutron) {
 	json .= "`"f2Mode`":`"" . EscapeJsonStr(回復模式) . "`","
 	json .= "`"autoReplyText`":`"" . EscapeJsonStr((自動回復內容 = "error") ? "" : 自動回復內容) . "`","
 	json .= "`"quickPartyConfirm`":`"" . EscapeJsonStr(快速組隊提醒) . "`","
-	bagCalOk := (背包初始顏色1 != "" && 背包初始顏色1 != "error" && 背包初始顏色2 != "" && 背包初始顏色2 != "error")
+	bagCalOk := (背包初始顏色.Get(1, "error") != "" && 背包初始顏色.Get(1, "error") != "error" && 背包初始顏色.Get(2, "error") != "" && 背包初始顏色.Get(2, "error") != "error")
 	json .= "`"bagScanCalibrated`":" . (bagCalOk ? "true" : "false") . ","
 	json .= "`"lastPoe1CraftSummary`":`"" . EscapeJsonStr(lastPoe1CraftSummary) . "`","
 	json .= "`"lastPoe2CraftSummary`":`"" . EscapeJsonStr(lastPoe2CraftSummary) . "`","
@@ -4345,7 +4352,7 @@ IsValidCoordPair(x, y) {
 	return (x != "" && x != "error" && x != "ERROR" && y != "" && y != "error" && y != "ERROR" && (x + 0) > 0 && (y + 0) > 0)
 }
 
-AddPreviewPointIfValid(&markers, x, y, label, color := "00E5FF", compact := false) {
+AddPreviewPointIfValid(markers, x, y, label, color := "00E5FF", compact := false) {
 	if (IsValidCoordPair(x, y))
 		markers.Push({x: Round(x + 0), y: Round(y + 0), label: label, color: color, compact: compact, isGridDot: false})
 }
@@ -5547,7 +5554,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				tries++
 				continue
 			}
-			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, &matchedRule)
 			if (ruleRes = "BLACKLIST")
 			{
 				UseCurrencyOnTarget(洗詞改造_X, 洗詞改造_Y, tgtX, tgtY, delayMs, "改造")
@@ -5619,7 +5626,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				tries++
 				continue
 			}
-			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, &matchedRule)
 			if (ruleRes = "MATCH")
 			{
 				lastMatchedCraftRule := matchedRule
@@ -5655,7 +5662,7 @@ CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 				ShowTip("⚠️ 混沌石模式遇藍裝需設定【重鑄石】與【點金石】座標。" . FormatCraftStats(craftStats))
 				return "STOP"
 			}
-			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, &matchedRule)
 			if (ruleRes = "MATCH")
 			{
 				lastMatchedCraftRule := matchedRule
@@ -6475,7 +6482,7 @@ RunPoe2BaseFilterCraft()
 						craftedCnt++
 					break
 				}
-				if (hasWhitelist && MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, matchedRule) = "MATCH")
+				if (hasWhitelist && MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, &matchedRule) = "MATCH")
 				{
 					SoundBeep(750, 250)
 					MouseMove(slotX, slotY, 0)
@@ -6582,7 +6589,7 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 		else
 		{
 			info := ParsePoEItemInfo(itemText)
-			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, matchedRule)
+			ruleRes := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, &matchedRule)
 			titleTag := (info.itemTitle != "") ? info.itemTitle : "目標物品"
 			if (ruleRes = "BLACKLIST")
 				resTxt := "🚫 命中黑名單【" . matchedRule . "】"
@@ -6624,7 +6631,7 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 						skipCnt++
 						continue
 					}
-					res := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, mRule)
+					res := MatchCraftRules(info.modText, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, &mRule)
 				}
 				else
 				{
@@ -6644,7 +6651,7 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 							continue
 						}
 					}
-					res := MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, mRule)
+					res := MatchCraftRules(info.modText, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, &mRule)
 				}
 				if (res = "BLACKLIST")
 				{
