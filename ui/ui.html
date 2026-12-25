@@ -284,7 +284,7 @@
               </div>
               <div class="col-12 mt-2">
                 <div id="autoReplyTextWrap" class="sub-option-indent">
-                  <label for="autoReplyTextInput" class="form-label mb-1 small text-secondary">自動回復文字內容（僅於切換為「自動回復」模式時生效）</label>
+                  <label for="autoReplyTextInput" class="form-label mb-1 small text-secondary">F2 狀態附加文字內容（適用 暫離 /afk、勿擾 /dnd 與 自動回復 /autoreply；暫離／勿擾留空則僅切換狀態）</label>
                   <input type="text" id="autoReplyTextInput" class="form-control form-control-sm"
                     placeholder="例如：正在刷圖，稍後回覆您" oninput="onQuickModeTextInput()" onchange="onQuickModeChange()">
                 </div>
@@ -1956,6 +1956,11 @@
             </div>
 
             <div class="poe2-check-list mt-2" id="poe2WaystoneOptsWrap">
+              <label class="custom-check-row" for="poe2AlchExaltFull">
+                <input class="ui-hidden-check" type="checkbox" id="poe2AlchExaltFull" onchange="onPoe2OptionChange()">
+                <span class="ui-check-box"></span>
+                <span class="ui-check-text">⚡ 點金＋崇高滿詞（白／藍界石點金後自動補崇高至 6 詞，免設富豪石）</span>
+              </label>
               <label class="custom-check-row" for="poe2UseAlch">
                 <input class="ui-hidden-check" type="checkbox" id="poe2UseAlch" onchange="onPoe2OptionChange()">
                 <span class="ui-check-box"></span>

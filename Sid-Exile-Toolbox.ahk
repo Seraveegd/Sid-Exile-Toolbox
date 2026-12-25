@@ -72,6 +72,7 @@ neutron.Control.wv.AddHostObjectToScript("neutron", NeutronBridge())
 
 ; 改為直接載入由 FileInstall 解壓縮至本地目錄的 ui\ui.html
 NeutronLoadLocal(neutron, "ui\ui.html")
+try neutron.Control.NavigationCompleted((*) => ApplyNeutronZoom(GetEffectiveUiScalePct()))
 
 NeutronLoadLocal(wvInstance, fileName) {
 	url := "file:///" . StrReplace(A_ScriptDir, "\", "/") . "/" . StrReplace(fileName, "\", "/")
@@ -132,6 +133,7 @@ WASD模式 := 0
 PoE2拆解_X := 0, PoE2拆解_Y := 0, PoE2重鑄鈕_X := 0, PoE2重鑄鈕_Y := 0, PoE2重鑄果_X := 0, PoE2重鑄果_Y := 0
 PoE2蛻變_X := 0, PoE2蛻變_Y := 0, PoE2增幅_X := 0, PoE2增幅_Y := 0, PoE2點金_X := 0, PoE2點金_Y := 0
 PoE2富豪_X := 0, PoE2富豪_Y := 0, PoE2崇高_X := 0, PoE2崇高_Y := 0, PoE2瓦爾_X := 0, PoE2瓦爾_Y := 0
+PoE2點金崇高滿詞 := 0
 快捷鍵_F1 := "F1", 快捷鍵_F2 := "F2", 快捷鍵_F3 := "F3", 快捷鍵_F6 := "F6", 快捷鍵_F7 := "F7"
 快捷鍵_OpenUI := "F10", 快捷鍵_Space := "Space", 快捷鍵_Insert := "Insert", 快捷鍵_End := "End"
 快捷鍵_Inspect := "F4", 快捷鍵_Poe2Craft := "F6", 快捷鍵_Poe2Salvage := "F5", 快捷鍵_Poe2Reforge := "F8"
@@ -563,7 +565,7 @@ ApplyNeutronZoom(pct) {
 	else if (pct > 225)
 		pct := 225
 	try {
-		neutron.ZoomFactor := Round(pct) / 100.0
+		neutron.Control.ZoomFactor := Round(pct) / 100.0
 	}
 }
 
@@ -2119,13 +2121,15 @@ SendChatSlashCommand(cmdText) {
 
 暫離(*) {
 	global
-	SendChatSlashCommand("/afk")
+	extraMsg := (自動回復內容 != "error") ? Trim(自動回復內容) : ""
+	SendChatSlashCommand(extraMsg != "" ? ("/afk " . extraMsg) : "/afk")
 return
 
 }
 勿擾(*) {
 	global
-	SendChatSlashCommand("/dnd")
+	extraMsg := (自動回復內容 != "error") ? Trim(自動回復內容) : ""
+	SendChatSlashCommand(extraMsg != "" ? ("/dnd " . extraMsg) : "/dnd")
 Return
 
 }
@@ -3812,6 +3816,7 @@ NeutronGetSettings(neutron) {
 	json .= "`"poe2MinTier`":`"" . PoE2最小Tier . "`","
 	json .= "`"poe2UseAlch`":`"" . PoE2使用點金 . "`","
 	json .= "`"poe2AddRegalExalt`":`"" . PoE2補富豪崇高 . "`","
+	json .= "`"poe2AlchExaltFull`":`"" . PoE2點金崇高滿詞 . "`","
 	json .= "`"poe2TargetMods`":`"" . PoE2目標詞數 . "`","
 	json .= "`"poe2UseVaal`":`"" . PoE2使用瓦爾 . "`","
 	json .= "`"poe2MaxTries`":`"" . PoE2最大次數 . "`","
@@ -5834,6 +5839,7 @@ AnalyzeItemQuickSummary(itemText)
 	PoE2最小Tier := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2最小Tier", "1")
 	PoE2使用點金 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2使用點金", "0")
 	PoE2補富豪崇高 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2補富豪崇高", "0")
+	PoE2點金崇高滿詞 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2點金崇高滿詞", "0")
 	PoE2目標詞數 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2目標詞數", "4")
 	PoE2使用瓦爾 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2使用瓦爾", "0")
 	PoE2最大次數 := IniRead("sidtooldata.ini", "PoE2_做裝設置", "PoE2最大次數", "120")
@@ -5855,12 +5861,13 @@ AnalyzeItemQuickSummary(itemText)
 return
 
 }
-NeutronSavePoe2Config(neutron, mode, minTier, useAlch, addRegalExalt, targetMods, useVaal, maxTries, delayMs, matchLogic, wl, bl, silent := 0) {
+NeutronSavePoe2Config(neutron, mode, minTier, useAlch, addRegalExalt, targetMods, useVaal, maxTries, delayMs, matchLogic, wl, bl, silent := 0, alchExaltFull := 0) {
 	global
 	PoE2模式 := mode
 	PoE2最小Tier := (minTier >= 1 && minTier <= 16) ? minTier : 1
 	PoE2使用點金 := (useAlch = 1 || useAlch = "1" || useAlch = "true") ? 1 : 0
 	PoE2補富豪崇高 := (addRegalExalt = 1 || addRegalExalt = "1" || addRegalExalt = "true") ? 1 : 0
+	PoE2點金崇高滿詞 := (alchExaltFull = 1 || alchExaltFull = "1" || alchExaltFull = "true") ? 1 : 0
 	PoE2目標詞數 := (targetMods >= 2 && targetMods <= 6) ? targetMods : 4
 	PoE2使用瓦爾 := (useVaal = 1 || useVaal = "1" || useVaal = "true") ? 1 : 0
 	PoE2最大次數 := (maxTries > 0) ? maxTries : 120
@@ -5873,6 +5880,7 @@ NeutronSavePoe2Config(neutron, mode, minTier, useAlch, addRegalExalt, targetMods
 	IniWrite(PoE2最小Tier, "sidtooldata.ini", "PoE2_做裝設置", "PoE2最小Tier")
 	IniWrite(PoE2使用點金, "sidtooldata.ini", "PoE2_做裝設置", "PoE2使用點金")
 	IniWrite(PoE2補富豪崇高, "sidtooldata.ini", "PoE2_做裝設置", "PoE2補富豪崇高")
+	IniWrite(PoE2點金崇高滿詞, "sidtooldata.ini", "PoE2_做裝設置", "PoE2點金崇高滿詞")
 	IniWrite(PoE2目標詞數, "sidtooldata.ini", "PoE2_做裝設置", "PoE2目標詞數")
 	IniWrite(PoE2使用瓦爾, "sidtooldata.ini", "PoE2_做裝設置", "PoE2使用瓦爾")
 	IniWrite(PoE2最大次數, "sidtooldata.ini", "PoE2_做裝設置", "PoE2最大次數")
@@ -6189,15 +6197,17 @@ RunPoe2ReforgeBench()
 
 RunPoe2WaystoneCraft()
 {
-	global PoE2最小Tier, PoE2使用點金, PoE2補富豪崇高, PoE2目標詞數, PoE2使用瓦爾, PoE2最大次數, PoE2延遲
+	global PoE2最小Tier, PoE2使用點金, PoE2補富豪崇高, PoE2點金崇高滿詞, PoE2目標詞數, PoE2使用瓦爾, PoE2最大次數, PoE2延遲
 	global PoE2白名單, PoE2黑名單, PoE2匹配邏輯
 	global PoE2蛻變_X, PoE2蛻變_Y, PoE2增幅_X, PoE2增幅_Y, PoE2點金_X, PoE2點金_Y
 	global PoE2富豪_X, PoE2富豪_Y, PoE2崇高_X, PoE2崇高_Y, PoE2瓦爾_X, PoE2瓦爾_Y
 	global 掃描開始左上_X, 掃描開始左上_Y, 背包步長_X, 背包步長_Y, 清包保留Array, craftStats
 
 	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
-	useAlch := (PoE2使用點金 = 1 || PoE2使用點金 = "1" || PoE2使用點金 = "true")
-	addRegal := (PoE2補富豪崇高 = 1 || PoE2補富豪崇高 = "1" || PoE2補富豪崇高 = "true")
+	alchExaltFull := (PoE2點金崇高滿詞 = 1 || PoE2點金崇高滿詞 = "1" || PoE2點金崇高滿詞 = "true")
+	useAlch := alchExaltFull || (PoE2使用點金 = 1 || PoE2使用點金 = "1" || PoE2使用點金 = "true")
+	addRegal := (!alchExaltFull) && (PoE2補富豪崇高 = 1 || PoE2補富豪崇高 = "1" || PoE2補富豪崇高 = "true")
+	targetModGoal := alchExaltFull ? 6 : PoE2目標詞數
 	useVaal := (PoE2使用瓦爾 = 1 || PoE2使用瓦爾 = "1" || PoE2使用瓦爾 = "true")
 	if (useAlch && PoE2點金_X <= 0)
 	{
@@ -6208,6 +6218,12 @@ RunPoe2WaystoneCraft()
 	if (!useAlch && (PoE2蛻變_X <= 0 || PoE2增幅_X <= 0))
 	{
 		ShowTip("⚠️ 請先設定 PoE 2【蛻變石】與【增幅石】座標，已為您開啟設定頁...", 4500)
+		OpenUISection("poe2bench")
+		return
+	}
+	if (alchExaltFull && PoE2崇高_X <= 0)
+	{
+		ShowTip("⚠️ 已勾選「點金＋崇高滿詞」，請先設定【崇高石】座標，已為您開啟設定頁...", 4500)
 		OpenUISection("poe2bench")
 		return
 	}
@@ -6320,9 +6336,9 @@ RunPoe2WaystoneCraft()
 					totalOps++
 					continue
 				}
-				if (addRegal && info.modCount < PoE2目標詞數)
+				if ((addRegal || alchExaltFull) && info.modCount < targetModGoal)
 				{
-					if (info.rarity = "Magic" && PoE2富豪_X > 0)
+					if (addRegal && info.rarity = "Magic" && PoE2富豪_X > 0)
 					{
 						UseCurrencyOnTarget(PoE2富豪_X, PoE2富豪_Y, slotX, slotY, delayMs, "富豪")
 						didCraftAction := true

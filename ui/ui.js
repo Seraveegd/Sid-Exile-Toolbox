@@ -290,6 +290,7 @@ function syncDataFromAHK() {
             poe2MinTier: 'poe2MinTier',
             poe2UseAlch: 'poe2UseAlch',
             poe2AddRegalExalt: 'poe2AddRegalExalt',
+            poe2AlchExaltFull: 'poe2AlchExaltFull',
             poe2TargetMods: 'poe2TargetMods',
             poe2UseVaal: 'poe2UseVaal',
             poe2MaxTries: 'poe2MaxTries',
@@ -1055,9 +1056,8 @@ function updateQuickModeUIState() {
     var elF2 = document.getElementById('f2ModeSelect');
     var elReply = document.getElementById('autoReplyTextInput');
     if (!elF2 || !elReply) return;
-    var isAutoReply = (elF2.value === '自動回復');
-    elReply.disabled = !isAutoReply;
-    setSubGroupEnabled('autoReplyTextWrap', isAutoReply, false);
+    elReply.disabled = false;
+    setSubGroupEnabled('autoReplyTextWrap', true, false);
 }
 
 function onQuickModeChange() {
@@ -1993,10 +1993,17 @@ function updatePoe2UIHints() {
     var mode = elMode.value;
     var elAlch = document.getElementById('poe2UseAlch');
     var elRegal = document.getElementById('poe2AddRegalExalt');
+    var elAlchExaltFull = document.getElementById('poe2AlchExaltFull');
     var elVaal = document.getElementById('poe2UseVaal');
-    var useAlch = elAlch ? elAlch.checked : false;
-    var addRegal = elRegal ? elRegal.checked : false;
+    var alchExaltFull = elAlchExaltFull ? elAlchExaltFull.checked : false;
+    var useAlch = alchExaltFull || (elAlch ? elAlch.checked : false);
+    var addRegal = (!alchExaltFull) && (elRegal ? elRegal.checked : false);
     var useVaal = elVaal ? elVaal.checked : false;
+
+    if (elAlch) elAlch.disabled = alchExaltFull;
+    if (elRegal) elRegal.disabled = alchExaltFull;
+    var elTargetMods = document.getElementById('poe2TargetMods');
+    if (elTargetMods) elTargetMods.disabled = alchExaltFull;
 
     var isWaystone = (mode === '換界石加工');
     var isBaseFilter = (mode === '底材蛻變增幅篩選');
@@ -2011,21 +2018,27 @@ function updatePoe2UIHints() {
 
     var elHint = document.getElementById('poe2ModeHint');
     if (elHint) {
-        if (isWaystone) elHint.textContent = '💡 換界石加工：自動挑出達標 Tier 換界石，勾選點金時白／藍皆直接點金，再依白／黑名單與目標詞數補富豪／崇高（及可選瓦爾）。';
+        if (isWaystone && alchExaltFull) elHint.textContent = '💡 點金＋崇高滿詞：自動挑出達標 Tier 換界石，白／藍直接點金並過濾黑名單後，自動補崇高至 6 詞（免設富豪石）。';
+        else if (isWaystone) elHint.textContent = '💡 換界石加工：自動挑出達標 Tier 換界石，勾選點金時白／藍皆直接點金，再依白／黑名單與目標詞數補富豪／崇高（及可選瓦爾）。';
         else elHint.textContent = '💡 底材蛻變增幅篩選：白名單留空＝純流水線模式，自動將背包未保留格的白裝點蛻變、1 詞藍裝補增幅並處理整包；若有填白名單則命中目標詞即停止並音效提示。';
     }
 
     var reqMap = {};
     if (isWaystone) {
-        if (useAlch) {
+        if (alchExaltFull) {
             reqMap[9] = '★ 必填';
-        } else {
-            reqMap[7] = '★ 必填';
-            reqMap[8] = '★ 必填';
-        }
-        if (addRegal) {
-            reqMap[10] = '★ 必填';
             reqMap[11] = '★ 必填';
+        } else {
+            if (useAlch) {
+                reqMap[9] = '★ 必填';
+            } else {
+                reqMap[7] = '★ 必填';
+                reqMap[8] = '★ 必填';
+            }
+            if (addRegal) {
+                reqMap[10] = '★ 必填';
+                reqMap[11] = '★ 必填';
+            }
         }
         if (useVaal) {
             reqMap[12] = '★ 必填';
@@ -2068,6 +2081,7 @@ function savePoe2Config(silent) {
     try {
         var p2Tries = clampNumericValue(document.getElementById('poe2MaxTries').value, 1, 99999, 120);
         var p2Delay = clampNumericValue(document.getElementById('poe2Delay').value, 40, 5000, 120);
+        var elFull = document.getElementById('poe2AlchExaltFull');
         ahk.NeutronSavePoe2Config(
             document.getElementById('poe2Mode').value,
             document.getElementById('poe2MinTier').value,
@@ -2080,7 +2094,8 @@ function savePoe2Config(silent) {
             document.getElementById('poe2MatchLogic').value,
             document.getElementById('poe2Whitelist').value,
             document.getElementById('poe2Blacklist').value,
-            silent ? 1 : 0
+            silent ? 1 : 0,
+            (elFull && elFull.checked) ? 1 : 0
         );
         if (silent) showSaveToast();
     } catch (e) {}
