@@ -143,6 +143,7 @@ PoE2點金崇高滿詞 := 0
 快速交易提醒 := "開啟", 命運卡兌換模式 := "單次兌換模式"
 activeDynSkillKeys := Map()
 Toolbutton := 0, autoCraftActive := false, heldDetonateKey := ""
+開始時間 := "", 右鍵開始時間 := ""
 
 LoadActiveProfileSettings()
 讀取討價還價定位()
@@ -353,9 +354,9 @@ ApplyProfileDefaults(*) {
 	return
 
 }
-SwitchActiveGameProfile(targetProfile, showTip := true) {
+SwitchActiveGameProfile(targetProfile, notifyTip := true) {
 	global activeGameProfile, StopUser, isComboRunning, DialogValidOffsets, neutron
-	global safeZonePausedLoop, safeZonePausedFlask
+	global safeZonePausedLoop, safeZonePausedFlask, lastUISection
 	if (targetProfile != "PoE1" && targetProfile != "PoE2")
 		return
 	if (targetProfile = activeGameProfile)
@@ -386,7 +387,7 @@ SwitchActiveGameProfile(targetProfile, showTip := true) {
 		WebCallJS("syncDataFromAHK")
 		WebCallJS("showSection", lastUISection)
 	}
-	if (showTip)
+	if (notifyTip)
 		ShowTip("🔄 已切換至 【" . ((targetProfile = "PoE2") ? "PoE 2" : "PoE 1") . "】 專屬設定")
 }
 
@@ -633,17 +634,20 @@ NeutronCancelStartupAutoHide(neutron) {
 #HotIf WinActive("ahk_group DualWins")
 
 F9:: {
+	global
 	Suspend(-1)
 	HandleSuspendStateChanged()
 	return
 
 }
 F11:: {
+	global
 	Reload()
 	return
 
 }
 F12:: {
+	global
 	pendingExitApp := true
 	try {
 		WebCallJS("showExitModal")
@@ -661,6 +665,7 @@ F12:: {
 
 }
 ~*esc:: {
+	global
 	if (pendingExitApp)
 	{
 		pendingExitApp := false
@@ -752,13 +757,13 @@ ShowTip(label, durationMs := 3000)
 	if (isAlert)
 	{
 		ToolTip(label, 18, 92, 2)
-		CoordMode("ToolTip", "Relative")
+		CoordMode("ToolTip", "Window")
 		SetTimer(RemoveAlertToolTip, "-" . ((durationMs > 0) ? durationMs : 5000))
 	}
 	else
 	{
 		ToolTip(label, 18, 42, 1)
-		CoordMode("ToolTip", "Relative")
+		CoordMode("ToolTip", "Window")
 		SetTimer(RemoveToolTip, "-" . ((durationMs > 0) ? durationMs : 3000))
 	}
 }
@@ -1019,30 +1024,35 @@ RunTimedFlaskSlot(slotIdx)
 
 }
 ~*1:: {
+	global
 	SetTimer(防呆藥水1計時器, 0)
 	防呆藥水鎖1 := "無"
 	return
 
 }
 ~*2:: {
+	global
 	SetTimer(防呆藥水2計時器, 0)
 	防呆藥水鎖2 := "無"
 	return
 
 }
 ~*3:: {
+	global
 	SetTimer(防呆藥水3計時器, 0)
 	防呆藥水鎖3 := "無"
 	return
 
 }
 ~*4:: {
+	global
 	SetTimer(防呆藥水4計時器, 0)
 	防呆藥水鎖4 := "無"
 	return
 
 }
 ~*5:: {
+	global
 	SetTimer(防呆藥水5計時器, 0)
 	防呆藥水鎖5 := "無"
 	return
@@ -1158,26 +1168,31 @@ SmokeDetonate_Label(*) {
 
 }
 ~*Q:: {
+	global
 	HandleSkillKey("Q")
 	return
 
 }
 ~*W:: {
+	global
 	HandleSkillKey("W")
 	return
 
 }
 ~*E:: {
+	global
 	HandleSkillKey("E")
 	return
 
 }
 ~*R:: {
+	global
 	HandleSkillKey("R")
 	return
 
 }
 ~*T:: {
+	global
 	HandleSkillKey("T")
 	return
 }
@@ -1583,6 +1598,7 @@ HK_Space_Label(*) {
 
 }
 ~enter:: {
+	global
 	if (顏色5_X = "error" or 顏色5_Y = "error" or 顏色6_X = "error" or 顏色6_Y = "error" or 顏色5_X = "" or 顏色5_Y = "" or 顏色6_X = "" or 顏色6_Y = "")
 	{
 		if (Enter除錯提醒次數 = 0)
@@ -1631,6 +1647,7 @@ HK_Space_Label(*) {
 
 }
 ~*<^F:: {
+	global
 	if (Toolbutton = 0)
 	{
 		Toolbutton:= 1
@@ -1644,6 +1661,7 @@ HK_Space_Label(*) {
 
 }
 ~*LButton:: {
+	global
 	If (開始時間 != "" && !GetKeyState("LButton", "P"))
 		開始時間:= ""
 	If 開始時間
@@ -1671,6 +1689,7 @@ HK_Space_Label(*) {
 
 }
 ~*RButton:: {
+	global
 	if (WASD模式 != 1 && WASD模式 != "1" && WASD模式 != "true")
 		return
 	If (右鍵開始時間 != "" && !GetKeyState("RButton", "P"))
@@ -1697,6 +1716,7 @@ HK_Space_Label(*) {
 
 }
 ~<!<^LButton:: {
+	global
 	if (Toolbutton = 0)
 	{
 		Toolbutton:= 1
@@ -1710,12 +1730,14 @@ HK_Space_Label(*) {
 
 }
 ~*^LButton:: {
+	global
 	if (連點模式 = "[Ctrl + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
 		RunAutoClickLoop()
 	return
 
 }
 ~*+LButton:: {
+	global
 	if (連點模式 = "[Shift + 左鍵]" || 連點模式 = "[Ctrl / Shift + 左鍵]")
 		RunAutoClickLoop()
 	return
@@ -1728,6 +1750,7 @@ HK_Space_Label(*) {
 	return
 }
 ~*MButton:: {
+	global
 	if (IsSkillTriggerConfigured("MButton"))
 		HandleSkillKey("MButton")
 	if (連點模式 = "滑鼠滾輪按壓")
@@ -2264,11 +2287,15 @@ Return
 		清包保留Array[A_Index] := 0
 	if (清包保留格 != "")
 	{
-		Loop Parse, 清包保留格, "`,"
+		Loop Parse, 清包保留格, ","
 		{
-			idx:= Trim(A_LoopField)
-			if (idx >= 1 && idx <= 60)
-				清包保留Array[idx] := 1
+			idxStr := Trim(A_LoopField)
+			if (IsInteger(idxStr))
+			{
+				idx := Integer(idxStr)
+				if (idx >= 1 && idx <= 60)
+					清包保留Array[idx] := 1
+			}
 		}
 	}
 return
@@ -2792,8 +2819,7 @@ return
 
 }
 NeutronRunLabel(neutron, labelName) {
-	if IsLabel(labelName)
-		%labelName%()
+	try (%labelName%())
 }
 
 NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, enableOneKey := 1, silent := 0) {
@@ -3396,7 +3422,7 @@ UpdateStatusHud() {
 		overview := BuildHudOverviewText()
 		tipY := 12 + curHudH + 8
 		ToolTip(overview, 12, tipY, 4)
-		CoordMode("ToolTip", "Relative")
+		CoordMode("ToolTip", "Window")
 		hudHoverShown := true
 	}
 	else if (hudHoverShown)
@@ -3917,7 +3943,7 @@ Loop Parse, keysList, ","
         else
             HotIfWinActive("ahk_group PoEGames")
         try {
-            Hotkey(hkVal, lbl, "On")
+            Hotkey(hkVal, %lbl%, "On")
         }
     }
 
@@ -3930,7 +3956,7 @@ Loop Parse, keysList, ","
             winLbl:= "HK_Win" . kName . "_ModeLabel"
             HotIfWinActive("ahk_group PoEGames")
             try {
-                Hotkey(winHk, winLbl, "On")
+                Hotkey(winHk, %winLbl%, "On")
             }
         }
     }
@@ -4599,6 +4625,7 @@ return
 
 }
 $1:: {
+	global
 if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || !IsPoE1Active())
 {
 	SetTimer(防呆藥水1計時器, 0)
@@ -4649,6 +4676,7 @@ return
 
 }
 $2:: {
+	global
 if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || !IsPoE1Active())
 {
 	SetTimer(防呆藥水2計時器, 0)
@@ -4679,6 +4707,7 @@ return
 
 }
 $4:: {
+	global
 if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || activeGameProfile != "PoE1" || !IsPoE1Active())
 {
 	SetTimer(防呆藥水4計時器, 0)
@@ -5392,7 +5421,7 @@ IsChromaticTargetMet(colors, reqR, reqG, reqB)
 
 CraftSingleTarget(tgtX, tgtY, mapOnly := false)
 {
-	global autoCraftStopRequested, craftStats
+	global autoCraftStopRequested, craftStats, lastMatchedCraftRule
 	global 洗詞模式, 洗詞匹配邏輯, 洗詞使用瓦爾, 洗詞最大次數, 洗詞延遲, 洗詞白名單, 洗詞黑名單
 	global 洗詞目標洞數, 洗詞目標連線, 洗詞目標紅洞, 洗詞目標綠洞, 洗詞目標藍洞
 	global 洗詞改造_X, 洗詞改造_Y, 洗詞增幅_X, 洗詞增幅_Y, 洗詞蛻變_X, 洗詞蛻變_Y
@@ -5705,7 +5734,7 @@ HK_Inspect_Label(*) {
 	MouseGetPos(&inspX, &inspY)
 	CoordMode("ToolTip", "Screen")
 	ToolTip(summary, inspX + 18, inspY + 18)
-	CoordMode("ToolTip", "Relative")
+	CoordMode("ToolTip", "Window")
 	SetTimer(RemoveToolTip, -6000)
 return
 }
@@ -5987,7 +6016,7 @@ return
 
 ExecutePoe2BenchTask(taskMode)
 {
-	global autoCraftActive, autoCraftStopRequested, craftStats
+	global autoCraftActive, autoCraftStopRequested, craftStats, lastPoe2CraftSummary
 	global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y
 	if (!IsPoE2Active())
 	{
