@@ -303,6 +303,10 @@ header {
     box-sizing: border-box;
 }
 
+.form-select {
+    padding-right: 36px;
+}
+
 input.form-control,
 select.form-select {
     min-height: 38px;
@@ -314,6 +318,10 @@ select.form-select {
     padding: 6px 10px;
     height: auto;
     line-height: 1.45;
+}
+
+.form-select-sm {
+    padding-right: 32px;
 }
 
 input.form-control-sm,
@@ -1303,44 +1311,7 @@ select,
     margin-left: 6px;
 }
 
-/* ==================== Bootstrap 5 / IE11 相容工具類別 (BS 4.6.2 補齊) ==================== */
-.gap-1 > * { margin-right: 4px; }
-.gap-1 > *:last-child { margin-right: 0; }
-.gap-2 > * { margin-right: 8px; }
-.gap-2 > *:last-child { margin-right: 0; }
-.gap-3 > * { margin-right: 12px; }
-.gap-3 > *:last-child { margin-right: 0; }
-
-.flex-wrap.gap-1 > * { margin-top: 2px; margin-bottom: 2px; }
-.flex-wrap.gap-2 > * { margin-top: 3px; margin-bottom: 3px; }
-.flex-wrap.gap-3 > * { margin-top: 4px; margin-bottom: 4px; }
-
-.ms-1 { margin-left: 0.25rem !important; }
-.ms-2 { margin-left: 0.5rem !important; }
-.me-1 { margin-right: 0.25rem !important; }
-.me-2 { margin-right: 0.5rem !important; }
-
-.fs-1 { font-size: 2.25rem !important; }
-.fs-4 { font-size: 1.4rem !important; }
-.fs-6 { font-size: 1rem !important; }
-
-.bg-primary-subtle { background-color: rgba(13, 110, 253, 0.16) !important; }
-.bg-secondary-subtle { background-color: rgba(108, 117, 125, 0.2) !important; }
-.bg-success-subtle { background-color: rgba(25, 135, 84, 0.18) !important; }
-.bg-warning-subtle { background-color: rgba(255, 193, 7, 0.16) !important; }
-.bg-danger-subtle { background-color: rgba(220, 53, 69, 0.18) !important; }
-.bg-info-subtle { background-color: rgba(13, 202, 240, 0.16) !important; }
-.bg-dark-subtle { background-color: rgba(33, 37, 46, 0.72) !important; }
-
-.border-primary-subtle { border-color: rgba(13, 110, 253, 0.4) !important; }
-.border-secondary-subtle { border-color: rgba(108, 117, 125, 0.35) !important; }
-.border-success-subtle { border-color: rgba(25, 135, 84, 0.45) !important; }
-.border-warning-subtle { border-color: rgba(255, 193, 7, 0.45) !important; }
-.border-danger-subtle { border-color: rgba(220, 53, 69, 0.45) !important; }
-.border-info-subtle { border-color: rgba(13, 202, 240, 0.45) !important; }
-
-.bg-opacity-25 { background-color: rgba(20, 23, 32, 0.55) !important; }
-
+/* ==================== 徽章與狀態晶片微調 (Bootstrap 5.3 原生支援 gap / subtle / g-*) ==================== */
 .badge {
     padding: 0.32em 0.6em;
     font-weight: 600;
@@ -1350,28 +1321,6 @@ select,
 .badge.bg-primary,
 .badge.bg-secondary {
     color: #ffffff;
-}
-
-.row.g-2 {
-    margin-left: -6px;
-    margin-right: -6px;
-}
-
-.row.g-2 > [class*="col"] {
-    padding-left: 6px;
-    padding-right: 6px;
-    margin-bottom: 8px;
-}
-
-.row.g-3 {
-    margin-left: -10px;
-    margin-right: -10px;
-}
-
-.row.g-3 > [class*="col"] {
-    padding-left: 10px;
-    padding-right: 10px;
-    margin-bottom: 12px;
 }
 
 .status-chip {

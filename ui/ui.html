@@ -6,10 +6,10 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sid 流亡工具箱 - 菜單設置</title>
-  <!-- Bootstrap 4.6.2 CSS (+ BS5 / IE11 Polyfill in ui.css) -->
+  <!-- Bootstrap 5.3 CSS & JS -->
   <link rel="stylesheet" href="./bootstrap.min.css">
   <link rel="stylesheet" href="./ui.css">
-  <!-- ES5 Compatible Core Script defined in HEAD -->
+  <script src="./bootstrap.min.js" defer></script>
   <script src="./ui.js"></script>
 </head>
 
@@ -413,18 +413,18 @@
                 </div>
                 <!-- 系統固定按鍵 (保持不能自訂) -->
                 <div class="col-md-4">
-                  <label class="form-label mb-1 small text-muted">暫停工具 / 回復鍵盤 (系統固定)</label>
-                  <input type="text" class="form-control form-control-sm bg-dark text-muted border-secondary" value="F9"
+                  <label class="form-label mb-1 small text-body-secondary">暫停工具 / 回復鍵盤 (系統固定)</label>
+                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary" value="F9"
                     disabled readonly>
                 </div>
                 <div class="col-md-4">
-                  <label class="form-label mb-1 small text-muted">重新啟動工具 (系統固定)</label>
-                  <input type="text" class="form-control form-control-sm bg-dark text-muted border-secondary"
+                  <label class="form-label mb-1 small text-body-secondary">重新啟動工具 (系統固定)</label>
+                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
                     value="F11" disabled readonly>
                 </div>
                 <div class="col-md-4">
-                  <label class="form-label mb-1 small text-muted">結束工具 (系統固定)</label>
-                  <input type="text" class="form-control form-control-sm bg-dark text-muted border-secondary"
+                  <label class="form-label mb-1 small text-body-secondary">結束工具 (系統固定)</label>
+                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
                     value="F12" disabled readonly>
                 </div>
               </div>
@@ -499,7 +499,7 @@
                 </div>
               </div>
             </div>
-            <div class="mt-2 text-muted small">
+            <div class="mt-2 text-body-secondary small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
                 class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位」</a> 抓取【確認按鈕】與【重骰按鈕】座標。
             </div>
@@ -543,7 +543,7 @@
                 onchange="saveGemSwapConfig(); syncMasterSwitches();">
               <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <div class="mt-2 text-muted small">
+            <div class="mt-2 text-body-secondary small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
                 class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位」</a> 抓取【交換寶石1】與【交換寶石2】座標。
             </div>
@@ -586,7 +586,7 @@
                 </div>
               </div>
             </div>
-            <div class="mt-2 text-muted small">
+            <div class="mt-2 text-body-secondary small">
               💡 <strong>初次使用：</strong>請至左側選單的 <a href="javascript:void(0)" onclick="showSection('anchor')"
                 class="text-info text-decoration-none fw-bold">「📍 座標與顏色定位」</a> 抓取【回收按鈕】、【獻祭按鈕】與【重鑄結果格】座標。
             </div>
@@ -637,7 +637,7 @@
                 <tbody>
                   <tr>
                     <td><span class="badge bg-secondary">5</span></td>
-                    <td>Enter 對話框(1) 黑色域 <span class="text-muted">(一般聊天列底色)</span></td>
+                    <td>Enter 對話框(1) 黑色域 <span class="text-body-secondary">(一般聊天列底色)</span></td>
                     <td><code id="c5_x" class="text-info">-</code></td>
                     <td><code id="c5_y" class="text-info">-</code></td>
                     <td>
@@ -655,7 +655,7 @@
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">6</span></td>
-                    <td>Enter 對話框(2) 黑色域 <span class="text-muted">(開啟背包/面板時位移的對話框)</span></td>
+                    <td>Enter 對話框(2) 黑色域 <span class="text-body-secondary">(開啟背包/面板時位移的對話框)</span></td>
                     <td><code id="c6_x" class="text-info">-</code></td>
                     <td><code id="c6_y" class="text-info">-</code></td>
                     <td>
@@ -773,7 +773,7 @@
                     <td>討價還價【確認按鈕】中心點</td>
                     <td><code id="h1_x" class="text-info">-</code></td>
                     <td><code id="h1_y" class="text-info">-</code></td>
-                    <td><span class="text-muted">-</span></td>
+                    <td><span class="text-body-secondary">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('haggle', 1)">📍 抓取</button> <button type="button"
                         class="btn btn-outline-info btn-capture" data-preview-btn="haggle:1" title="視覺化預覽此點位置"
@@ -786,7 +786,7 @@
                     <td>討價還價【重骰按鈕】中心點</td>
                     <td><code id="h2_x" class="text-info">-</code></td>
                     <td><code id="h2_y" class="text-info">-</code></td>
-                    <td><span class="text-muted">-</span></td>
+                    <td><span class="text-body-secondary">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('haggle', 2)">📍 抓取</button> <button type="button"
                         class="btn btn-outline-info btn-capture" data-preview-btn="haggle:2" title="視覺化預覽此點位置"
@@ -829,7 +829,7 @@
                     <td>交換寶石1【插槽寶石】中心點</td>
                     <td><code id="gem1_x" class="text-info">-</code></td>
                     <td><code id="gem1_y" class="text-info">-</code></td>
-                    <td><span class="text-muted">-</span></td>
+                    <td><span class="text-body-secondary">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('gemSwap', 1)">📍 抓取</button> <button type="button"
                         class="btn btn-outline-info btn-capture" data-preview-btn="gemSwap:1" title="視覺化預覽此點位置"
@@ -842,7 +842,7 @@
                     <td>交換寶石2【背包寶石】中心點</td>
                     <td><code id="gem2_x" class="text-info">-</code></td>
                     <td><code id="gem2_y" class="text-info">-</code></td>
-                    <td><span class="text-muted">-</span></td>
+                    <td><span class="text-body-secondary">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('gemSwap', 2)">📍 抓取</button> <button type="button"
                         class="btn btn-outline-info btn-capture" data-preview-btn="gemSwap:2" title="視覺化預覽此點位置"
@@ -887,11 +887,11 @@
                 <tbody>
                   <tr>
                     <td><span class="badge bg-secondary">1</span></td>
-                    <td>回收台【回收按鈕】中心點 <span class="text-muted">(<span data-hk-mirror="hk_Poe2Salvage">F5</span>
+                    <td>回收台【回收按鈕】中心點 <span class="text-body-secondary">(<span data-hk-mirror="hk_Poe2Salvage">F5</span>
                         智慧回收台用)</span></td>
                     <td><code id="poe2b1_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b1_y" class="text-info">未設定</code></td>
-                    <td><span class="text-muted">-</span></td>
+                    <td><span class="text-body-secondary">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('poe2Bench', 1)">📍 抓取</button> <button type="button"
                         class="btn btn-outline-info btn-capture" data-preview-btn="poe2Bench:1" title="視覺化預覽此點位置"
@@ -901,11 +901,11 @@
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">5</span></td>
-                    <td>重鑄台【獻祭按鈕】中心點 <span class="text-muted">(<span data-hk-mirror="hk_Poe2Reforge">F8</span>
+                    <td>重鑄台【獻祭按鈕】中心點 <span class="text-body-secondary">(<span data-hk-mirror="hk_Poe2Reforge">F8</span>
                         3合1重鑄台用)</span></td>
                     <td><code id="poe2b5_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b5_y" class="text-info">未設定</code></td>
-                    <td><span class="text-muted">-</span></td>
+                    <td><span class="text-body-secondary">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('poe2Bench', 5)">📍 抓取</button> <button type="button"
                         class="btn btn-outline-info btn-capture" data-preview-btn="poe2Bench:5" title="視覺化預覽此點位置"
@@ -915,11 +915,11 @@
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">6</span></td>
-                    <td>重鑄台【結果格】中心點 <span class="text-muted">(<span data-hk-mirror="hk_Poe2Reforge">F8</span>
+                    <td>重鑄台【結果格】中心點 <span class="text-body-secondary">(<span data-hk-mirror="hk_Poe2Reforge">F8</span>
                         3合1重鑄台用)</span></td>
                     <td><code id="poe2b6_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b6_y" class="text-info">未設定</code></td>
-                    <td><span class="text-muted">-</span></td>
+                    <td><span class="text-body-secondary">-</span></td>
                     <td class="text-center"><button type="button" class="btn btn-capture"
                         onclick="captureAnchorPoint('poe2Bench', 6)">📍 抓取</button> <button type="button"
                         class="btn btn-outline-info btn-capture" data-preview-btn="poe2Bench:6" title="視覺化預覽此點位置"
@@ -1399,7 +1399,7 @@
               </div>
               <div class="col-md-6" id="mainSkillWrap">
                 <label for="mainSkill" class="form-label">主要觸發技能 key <span
-                    class="text-muted small">(支援滑鼠／鍵盤按鍵)</span></label>
+                    class="text-body-secondary small">(支援滑鼠／鍵盤按鍵)</span></label>
                 <select id="mainSkill" class="form-select skill-key-select"></select>
               </div>
             </div>
@@ -1510,7 +1510,7 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">2. 定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span> 開關)
-                <small class="text-muted fw-normal">(時間填 off 或留空即停用)</small></h6>
+                <small class="text-body-secondary fw-normal">(時間填 off 或留空即停用)</small></h6>
               <span id="loopCardStateBadge" class="badge bg-secondary-subtle text-secondary ms-2">⏸ 待機中</span>
             </div>
 
