@@ -1,4 +1,6 @@
-﻿#Requires AutoHotkey v2.0
+#Requires AutoHotkey v2.0
+#Warn VarUnset, Off
+#Warn Unreachable, Off
 #SingleInstance Force
 InstallKeybdHook()
 InstallMouseHook()
@@ -110,6 +112,33 @@ WASD模式 := 0
 狀態HUD顯示模式 := "icon_text"
 介面縮放比例 := "auto"
 
+; v2 動態變數預先宣告（供 %var% 索引讀寫）
+顏色1_X := "", 顏色1_Y := "", 顏色1_C := ""
+顏色2_X := "", 顏色2_Y := "", 顏色2_C := ""
+顏色3_X := "", 顏色3_Y := "", 顏色3_C := ""
+顏色4_X := "", 顏色4_Y := "", 顏色4_C := ""
+顏色5_X := "", 顏色5_Y := "", 顏色5_C := ""
+顏色6_X := "", 顏色6_Y := "", 顏色6_C := ""
+顏色7_X := "", 顏色7_Y := "", 顏色7_C := ""
+顏色8_X := "", 顏色8_Y := "", 顏色8_C := ""
+顏色9_X := "", 顏色9_Y := "", 顏色9_C := ""
+藥劑持續時間1 := "Off", 藥劑持續時間2 := "Off", 藥劑持續時間3 := "Off", 藥劑持續時間4 := "Off", 藥劑持續時間5 := "Off"
+循環技能1 := "Off", 循環技能2 := "Off", 循環技能3 := "Off"
+循環技能時間1 := "off", 循環技能時間2 := "off", 循環技能時間3 := "off"
+洗詞目標_X := 0, 洗詞目標_Y := 0, 洗詞改造_X := 0, 洗詞改造_Y := 0, 洗詞增幅_X := 0, 洗詞增幅_Y := 0
+洗詞蛻變_X := 0, 洗詞蛻變_Y := 0, 洗詞重鑄_X := 0, 洗詞重鑄_Y := 0, 洗詞混沌_X := 0, 洗詞混沌_Y := 0
+洗詞點金_X := 0, 洗詞點金_Y := 0, 洗詞瓦爾_X := 0, 洗詞瓦爾_Y := 0, 洗詞工匠_X := 0, 洗詞工匠_Y := 0
+洗詞連結_X := 0, 洗詞連結_Y := 0, 洗詞幻色_X := 0, 洗詞幻色_Y := 0
+PoE2拆解_X := 0, PoE2拆解_Y := 0, PoE2重鑄鈕_X := 0, PoE2重鑄鈕_Y := 0, PoE2重鑄果_X := 0, PoE2重鑄果_Y := 0
+PoE2蛻變_X := 0, PoE2蛻變_Y := 0, PoE2增幅_X := 0, PoE2增幅_Y := 0, PoE2點金_X := 0, PoE2點金_Y := 0
+PoE2富豪_X := 0, PoE2富豪_Y := 0, PoE2崇高_X := 0, PoE2崇高_Y := 0, PoE2瓦爾_X := 0, PoE2瓦爾_Y := 0
+快捷鍵_F1 := "F1", 快捷鍵_F2 := "F2", 快捷鍵_F3 := "F3", 快捷鍵_F6 := "F6", 快捷鍵_F7 := "F7"
+快捷鍵_OpenUI := "F10", 快捷鍵_Space := "Space", 快捷鍵_Insert := "Insert", 快捷鍵_End := "End"
+快捷鍵_Inspect := "F4", 快捷鍵_Poe2Craft := "F6", 快捷鍵_Poe2Salvage := "F5", 快捷鍵_Poe2Reforge := "F8"
+快速交易提醒 := "開啟", 命運卡兌換模式 := "單次兌換模式"
+activeDynSkillKeys := Map()
+Toolbutton := 0, autoCraftActive := false, heldDetonateKey := ""
+
 LoadActiveProfileSettings()
 讀取討價還價定位()
 讀取洗詞設置()
@@ -165,7 +194,7 @@ smokePendingDetKey := "D"
 heldDetonateKey := ""
 elevationWarningDismissed := false
 isPoEElevatedWarning := false
-clientLogState := {PoE1: {path: "", pos: -1}, PoE2: {path: "", pos: -1}}
+clientLogState := Map("PoE1", {path: "", pos: -1}, "PoE2", {path: "", pos: -1})
 safeZonePausedLoop := false
 safeZonePausedFlask := false
 safeZoneCurrentZone := ""
@@ -340,7 +369,7 @@ SwitchActiveGameProfile(targetProfile, showTip := true) {
 	暫停讀秒循環喝水_Label()
 	safeZonePausedLoop := false
 	safeZonePausedFlask := false
-	DialogValidOffsets := {1: "", 2: ""}
+	DialogValidOffsets := Map(1, "", 2, "")
 
 	activeGameProfile := targetProfile
 	lastUISection := SanitizeSectionForProfile(lastUISection, activeGameProfile)
@@ -475,7 +504,7 @@ GetEffectiveUiScalePct(&autoPct?, &resText?, &workW?, &workH?) {
 		refY := my
 	}
 	matched := false
-	Loop %monCnt%
+	Loop monCnt
 	{
 		MonitorGet(A_Index, &mLeft, &mTop, &mRight, &mBottom)
 		if (refX >= mLeft && refX < mRight && refY >= mTop && refY < mBottom)
@@ -490,9 +519,9 @@ GetEffectiveUiScalePct(&autoPct?, &resText?, &workW?, &workH?) {
 	if (!matched)
 	{
 		pri := MonitorGetPrimary()
-		MonitorGet(%pri%, &mLeft, &mTop, &mRight, &mBottom)
+		MonitorGet(pri, &mLeft, &mTop, &mRight, &mBottom)
 		monLeft := mLeft, monTop := mTop, monRight := mRight, monBottom := mBottom
-		MonitorGetWorkArea(%pri%, &mwLeft, &mwTop, &mwRight, &mwBottom)
+		MonitorGetWorkArea(pri, &mwLeft, &mwTop, &mwRight, &mwBottom)
 		workLeft := mwLeft, workTop := mwTop, workRight := mwRight, workBottom := mwBottom
 	}
 	monW := monRight - monLeft
@@ -840,7 +869,7 @@ RemoveAlertToolTip(*) {
 }
 座標顏色讀取(*) {
 	global
-	DialogValidOffsets := {1: "", 2: ""}
+	DialogValidOffsets := Map(1, "", 2, "")
 	sec := GetProfileIniSection("顏色座標")
 	Loop 9
 	{
@@ -939,45 +968,45 @@ RunTimedFlaskSlot(slotIdx)
 }
 防呆藥水1計時器(*) {
 	global
-	if 防呆藥水鎖1 = 無
+	if (防呆藥水鎖1 = "無")
 		SetTimer(防呆藥水1計時器, 0)
-	if 防呆藥水鎖1 = 有
+	if (防呆藥水鎖1 = "有")
 		防呆藥水鎖1 := "無"
 	return
 
 }
 防呆藥水2計時器(*) {
 	global
-	if 防呆藥水鎖2 = 無
+	if (防呆藥水鎖2 = "無")
 		SetTimer(防呆藥水2計時器, 0)
-	if 防呆藥水鎖2 = 有
+	if (防呆藥水鎖2 = "有")
 		防呆藥水鎖2 := "無"
 	return
 
 }
 防呆藥水3計時器(*) {
 	global
-	if 防呆藥水鎖3 = 無
+	if (防呆藥水鎖3 = "無")
 		SetTimer(防呆藥水3計時器, 0)
-	if 防呆藥水鎖3 = 有
+	if (防呆藥水鎖3 = "有")
 		防呆藥水鎖3 := "無"
 	return
 
 }
 防呆藥水4計時器(*) {
 	global
-	if 防呆藥水鎖4 = 無
+	if (防呆藥水鎖4 = "無")
 		SetTimer(防呆藥水4計時器, 0)
-	if 防呆藥水鎖4 = 有
+	if (防呆藥水鎖4 = "有")
 		防呆藥水鎖4 := "無"
 	return
 
 }
 防呆藥水5計時器(*) {
 	global
-	if 防呆藥水鎖5 = 無
+	if (防呆藥水鎖5 = "無")
 		SetTimer(防呆藥水5計時器, 0)
-	if 防呆藥水鎖5 = 有
+	if (防呆藥水鎖5 = "有")
 		防呆藥水鎖5 := "無"
 	return
 
@@ -1146,6 +1175,7 @@ SmokeDetonate_Label(*) {
 ~*T:: {
 	HandleSkillKey("T")
 	return
+}
 
 	;[技能連段指令]-------------------------------------------------------------------------------------------------
 
@@ -1206,7 +1236,6 @@ SmokeDetonate_Label(*) {
 		}
 	}
 
-}
 技能連段(*) {
 	global
 	if (isComboRunning && A_TickCount <= comboExpectedEndTick)
@@ -1283,6 +1312,7 @@ ComboStep3_Label(*) {
 		SendComboSkillKey(comboPendingK3)
 	isComboRunning := false
 	return
+}
 
 	IsSkillTriggerConfigured(keyName)
 	{
@@ -1297,7 +1327,6 @@ ComboStep3_Label(*) {
 		return false
 	}
 
-}
 HK_DynamicComboSkill_Label(*) {
 	global
 	dynTrigger := RegExReplace(A_ThisHotkey, "^[~*$^!+#]+", "")
@@ -1310,14 +1339,14 @@ HK_DynamicComboSkill_Label(*) {
 	global
 	if (IsObject(activeDynSkillKeys))
 	{
-		Hotkey("IfWinActive", "ahk_group PoEGames")
+		HotIfWinActive("ahk_group PoEGames")
 		for dynK, _ in activeDynSkillKeys
 		{
 			try {
 				Hotkey("~*" . dynK, "Off")
 			}
 		}
-		Hotkey("IfWinActive", "`"`"")
+		HotIf()
 	}
 	activeDynSkillKeys := Map()
 	return
@@ -1424,7 +1453,7 @@ HK_DynamicComboSkill_Label(*) {
 }
 HK_Space_Label(*) {
 	global
-	if Toolbutton = 0
+	if (Toolbutton = 0)
 	{
 		if (IsSkillTriggerConfigured("Space"))
 		{
@@ -1551,7 +1580,7 @@ HK_Space_Label(*) {
 ~enter:: {
 	if (顏色5_X = "error" or 顏色5_Y = "error" or 顏色6_X = "error" or 顏色6_Y = "error" or 顏色5_X = "" or 顏色5_Y = "" or 顏色6_X = "" or 顏色6_Y = "")
 	{
-		if Enter除錯提醒次數 = 0
+		if (Enter除錯提醒次數 = 0)
 		{
 			ShowTip("⚠️ 尚未設定 Enter 對話框(1)(2)黑幕！請開啟設定視窗至「📍 座標與顏色定位」抓取對話框背景，避免打字誤觸熱鍵。", 5000)
 			Enter除錯提醒次數:= 1
@@ -1597,7 +1626,7 @@ HK_Space_Label(*) {
 
 }
 ~*<^F:: {
-	if Toolbutton = 0
+	if (Toolbutton = 0)
 	{
 		Toolbutton:= 1
 		lastTextModeSource:= "CTRLF"
@@ -1625,7 +1654,7 @@ HK_Space_Label(*) {
 	時間長度:= A_TickCount - 開始時間
 	if (時間長度 >= 100)
 	{
-		if Toolbutton = 1
+		if (Toolbutton = 1)
 		{
 			Toolbutton:= 0
 			lastTextModeSource:= ""
@@ -1663,7 +1692,7 @@ HK_Space_Label(*) {
 
 }
 ~<!<^LButton:: {
-	if Toolbutton = 0
+	if (Toolbutton = 0)
 	{
 		Toolbutton:= 1
 		lastTextModeSource:= "PASTE"
@@ -1715,7 +1744,7 @@ HK_Space_Label(*) {
 	global
 	sec := GetProfileIniSection("按鍵模式切換")
 	滑鼠連點速度 := IniRead("sidtooldata.ini", sec, "滑鼠連點速度", "")
-	if 滑鼠連點速度 = error
+	if (滑鼠連點速度 = "error")
 		滑鼠連點速度 := 25
 	Return
 
@@ -1747,7 +1776,7 @@ if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error
   OpenUISection("loop")
   return
 }
-  if StopUser = 1
+  if (StopUser = 1)
   {
   SetTimer(循環技能計時1, 0)
   SetTimer(循環技能計時2, 0)
@@ -1769,7 +1798,7 @@ if (循環技能1 = "error" or 循環技能2 = "error" or 循環技能3 = "error
   }
   return
   }
-  if StopUser = 0
+  if (StopUser = 0)
   {
   關閉循環技能_Label()
   return
@@ -1952,7 +1981,7 @@ Return
 }
 HK_F1_Label(*) {
 	global
-if Toolbutton = 1
+if (Toolbutton = 1)
 {
 ShowTip(GetTextModeExitHint())
 }
@@ -1964,9 +1993,9 @@ else
 		ShowTip("ℹ️ 尚未選擇返角模式，請按 Win + " . hkF1Disp . " 切換或於設定視窗調整。", 4000)
 		return
 	}
-	if F1模式 = 返角模式
+	if (F1模式 = "返角模式")
 	返角()
-	if F1模式 = 原始鍵盤模式
+	if (F1模式 = "原始鍵盤模式")
 	{
 	cleanF1Key:= CleanKeyName(快捷鍵_F1)
 	Send("{" . cleanF1Key . "}")
@@ -2028,7 +2057,7 @@ Return
 }
 HK_F2_Label(*) {
 	global
-if Toolbutton = 1
+if (Toolbutton = 1)
 {
 ShowTip(GetTextModeExitHint())
 }
@@ -2040,13 +2069,13 @@ else
 		ShowTip("ℹ️ 尚未選擇回復模式，請按 Win + " . hkF2Disp . " 切換或於設定視窗調整。", 4000)
 		return
 	}
-	if 回復模式 = 暫離
+	if (回復模式 = "暫離")
 	{
-	  if StopUser = 0
+	  if (StopUser = 0)
 	  {
 	  暫離()
 	  }
-	  if StopUser = 1
+	  if (StopUser = 1)
 	  {
 	  StopUser := 0
 	  關閉循環技能_Label()
@@ -2055,9 +2084,9 @@ else
 	  暫離()
 	  }
 	}
-	if 回復模式 = 勿擾
+	if (回復模式 = "勿擾")
 	勿擾()
-	if 回復模式 = 自動回復
+	if (回復模式 = "自動回復")
 	{
 		if (自動回復內容 = "error" || Trim(自動回復內容) = "")
 		{
@@ -2140,7 +2169,7 @@ Return
 }
 HK_F3_Label(*) {
 	global
-if Toolbutton = 1
+if (Toolbutton = 1)
 {
 ShowTip(GetTextModeExitHint())
 }
@@ -2178,7 +2207,7 @@ Critical
 			快速掃描並存倉()
 		}
 	}
-	if 清包模式 = 變更顏色定位
+	if (清包模式 = "變更顏色定位")
 	{
 	快速掃描背包顏色並儲存()
 	return
@@ -2223,7 +2252,7 @@ Return
 	if (清包保留格 = "ERROR")
 		清包保留格:= ""
 	清包保留格:= Trim(清包保留格)
-	global 清包保留Array:= {}
+	global 清包保留Array := Map()
 	Loop 60
 		清包保留Array[A_Index] := 0
 	if (清包保留格 != "")
@@ -2252,6 +2281,7 @@ return
 	傳送卷軸_X := IniRead("sidtooldata.ini", sec, "傳送卷軸_X", "0")
 	傳送卷軸_Y := IniRead("sidtooldata.ini", sec, "傳送卷軸_Y", "0")
 return
+}
 
 RefillPortalScroll()
 {
@@ -2277,19 +2307,19 @@ RefillPortalScroll()
 
 	;[F3快速掃描背包區].............................................................................................................................
 
-}
 讀取背包初始顏色(*) {
 	global
+	背包初始顏色 := Map()
 	Loop 60
-		背包初始顏色%A_Index% := "error"
+		背包初始顏色[A_Index] := "error"
 	sec := GetProfileIniSection("快速掃描顏色")
-	colorSection := IniRead("sidtooldata.ini", sec)
+	colorSection := IniRead("sidtooldata.ini", sec, , "")
 	if (colorSection != "" && colorSection != "ERROR")
 	{
 		Loop Parse, colorSection, "`n", "`r"
 		{
 			if (RegExMatch(A_LoopField, "^背包初始顏色(\d+)=(.*)$", &m))
-				背包初始顏色%m[1]% := m[2]
+				背包初始顏色[Integer(m[1])] := m[2]
 		}
 	}
 return
@@ -2311,7 +2341,7 @@ return
 			pcol := PixelGetColor(PosX, PosY)
 			掃描顏色Array.Push(pcol)
 			迴圈狀態:= 迴圈狀態 + 1
-			背包初始顏色%迴圈狀態% := pcol
+			背包初始顏色[迴圈狀態] := pcol
 		}
 		ToolTip("掃描進度: " . 迴圈狀態 . " / 60", 0, 22, 2)
 	}
@@ -2454,7 +2484,7 @@ global 存倉掃描顏色Array:= []
 		ToolTip("掃描格子數: " 迴圈狀態 " /60 ，按[Esc]或[~]停止。", 0, 22, 2)
 			if (清包保留Array[迴圈狀態])
 				continue
-			if (!IsColorWithinTolerance(pcol2, 背包初始顏色%迴圈狀態%, 12))
+			if (!IsColorWithinTolerance(pcol2, 背包初始顏色.Get(迴圈狀態, "error"), 12))
 			{
 			MouseClick(, PosX, PosY, 1, 0)
 			}
@@ -2643,8 +2673,8 @@ HK_F7_Label(*) {
 		}
 		else if (捕捉類型 = "poe2Bench")
 		{
-			p2Keys := {1: "PoE2拆解", 5: "PoE2重鑄鈕", 6: "PoE2重鑄果", 7: "PoE2蛻變", 8: "PoE2增幅", 9: "PoE2點金", 10: "PoE2富豪", 11: "PoE2崇高", 12: "PoE2瓦爾"}
-			p2K := p2Keys[捕捉代號]
+			p2Keys := Map(1, "PoE2拆解", 5, "PoE2重鑄鈕", 6, "PoE2重鑄果", 7, "PoE2蛻變", 8, "PoE2增幅", 9, "PoE2點金", 10, "PoE2富豪", 11, "PoE2崇高", 12, "PoE2瓦爾")
+			p2K := p2Keys.Get(捕捉代號, "")
 			p2N := GetAnchorDisplayName("poe2Bench", 捕捉代號)
 			if (p2K != "")
 			{
@@ -3354,7 +3384,7 @@ UpdateStatusHud() {
 		CoordMode("ToolTip", "Screen")
 		overview := BuildHudOverviewText()
 		tipY := 12 + curHudH + 8
-		ToolTip(overview, 12, %tipY%, 4)
+		ToolTip(overview, 12, tipY, 4)
 		CoordMode("ToolTip", "Relative")
 		hudHoverShown := true
 	}
@@ -3446,8 +3476,8 @@ GetTextModeExitHint() {
 GetAnchorDisplayName(type, id) {
 	if (type = "color")
 	{
-		colorNames := {5: "Enter 對話框(1)", 6: "Enter 對話框(2)"}
-		name := colorNames[id]
+		colorNames := Map(5, "Enter 對話框(1)", 6, "Enter 對話框(2)")
+		name := colorNames.Get(id, "")
 		return (name != "") ? name : ("對話框偵測 #" . id)
 	}
 	if (type = "bag")
@@ -3478,8 +3508,8 @@ GetAnchorDisplayName(type, id) {
 	}
 	if (type = "poe2Bench")
 	{
-		p2Names := {1: "回收按鈕", 5: "獻祭按鈕", 6: "重鑄結果格", 7: "蛻變石", 8: "增幅石", 9: "點金石", 10: "富豪石", 11: "崇高石", 12: "瓦爾寶珠"}
-		name := p2Names[id]
+		p2Names := Map(1, "回收按鈕", 5, "獻祭按鈕", 6, "重鑄結果格", 7, "蛻變石", 8, "增幅石", 9, "點金石", 10, "富豪石", 11, "崇高石", 12, "瓦爾寶珠")
+		name := p2Names.Get(id, "")
 		return (name != "") ? name : ("PoE2 工作台 #" . id)
 	}
 	return type . " #" . id
@@ -3494,14 +3524,14 @@ FocusGameForOverlay() {
 }
 
 ArmOverlayCancelEsc() {
-	Hotkey("IfWinActive", "`"`"")
+	HotIf()
 	try {
 		Hotkey("~*Esc", CancelOverlayOrCapture_Label, "On")
 	}
 }
 
 DisarmOverlayCancelEsc() {
-	Hotkey("IfWinActive", "`"`"")
+	HotIf()
 	try {
 		Hotkey("~*Esc", "Off")
 	}
@@ -3531,11 +3561,11 @@ return
 ArmAnchorCaptureHotkey() {
 	global 快捷鍵_F7
 	hkF7Val:= (快捷鍵_F7 != "" && 快捷鍵_F7 != "ERROR") ? 快捷鍵_F7: "*F7"
-	Hotkey("IfWinActive", "ahk_group PoEGames")
+	HotIfWinActive("ahk_group PoEGames")
 	try {
 		Hotkey(hkF7Val, HK_F7_Label, "On")
 	}
-	Hotkey("IfWinActive", "`"`"")
+	HotIf()
 }
 
 StartAnchorCapture(neutron, type, id) {
@@ -3643,8 +3673,8 @@ NeutronClearAnchorPoint(neutron, type, id) {
 	}
 	else if (type = "poe2Bench")
 	{
-		p2Keys := {1: "PoE2拆解", 5: "PoE2重鑄鈕", 6: "PoE2重鑄果", 7: "PoE2蛻變", 8: "PoE2增幅", 9: "PoE2點金", 10: "PoE2富豪", 11: "PoE2崇高", 12: "PoE2瓦爾"}
-		p2K := p2Keys[id]
+		p2Keys := Map(1, "PoE2拆解", 5, "PoE2重鑄鈕", 6, "PoE2重鑄果", 7, "PoE2蛻變", 8, "PoE2增幅", 9, "PoE2點金", 10, "PoE2富豪", 11, "PoE2崇高", 12, "PoE2瓦爾")
+		p2K := p2Keys.Get(id, "")
 		if (p2K != "")
 		{
 			IniWrite("0", "sidtooldata.ini", "PoE2_工作台定位", p2K . "_X")
@@ -3865,15 +3895,15 @@ Loop Parse, keysList, ","
     if (hkVal != "" && hkVal != "ERROR")
     {
         if (kName = "OpenUI")
-            Hotkey("IfWinActive", "ahk_group DualWins")
+            HotIfWinActive("ahk_group DualWins")
         else if (kName = "Poe2Salvage" || kName = "Poe2Reforge")
         {
             if (NormalizeHotkeyCompare(hkVal) != "" && NormalizeHotkeyCompare(hkVal) = NormalizeHotkeyCompare(快捷鍵_F6))
                 continue
-            Hotkey("IfWinActive", "ahk_group PoE2Win")
+            HotIfWinActive("ahk_group PoE2Win")
         }
         else
-            Hotkey("IfWinActive", "ahk_group PoEGames")
+            HotIfWinActive("ahk_group PoEGames")
         try {
             Hotkey(hkVal, lbl, "On")
         }
@@ -3886,14 +3916,14 @@ Loop Parse, keysList, ","
         {
             winHk:= "#" . cleanK
             winLbl:= "HK_Win" . kName . "_ModeLabel"
-            Hotkey("IfWinActive", "ahk_group PoEGames")
+            HotIfWinActive("ahk_group PoEGames")
             try {
                 Hotkey(winHk, winLbl, "On")
             }
         }
     }
 }
-Hotkey("IfWinActive", "`"`"")
+HotIf()
 Return
 
 }
@@ -3907,11 +3937,11 @@ Loop Parse, keysList, ","
     if (hkVal != "" && hkVal != "ERROR")
     {
         if (kName = "OpenUI")
-            Hotkey("IfWinActive", "ahk_group DualWins")
+            HotIfWinActive("ahk_group DualWins")
         else if (kName = "Poe2Salvage" || kName = "Poe2Reforge")
-            Hotkey("IfWinActive", "ahk_group PoE2Win")
+            HotIfWinActive("ahk_group PoE2Win")
         else
-            Hotkey("IfWinActive", "ahk_group PoEGames")
+            HotIfWinActive("ahk_group PoEGames")
         try {
             Hotkey(hkVal, "Off")
         }
@@ -3922,14 +3952,14 @@ Loop Parse, keysList, ","
         if (cleanK != "")
         {
             winHk:= "#" . cleanK
-            Hotkey("IfWinActive", "ahk_group PoEGames")
+            HotIfWinActive("ahk_group PoEGames")
             try {
                 Hotkey(winHk, "Off")
             }
         }
     }
 }
-Hotkey("IfWinActive", "`"`"")
+HotIf()
 Return
 
 }
@@ -4102,7 +4132,7 @@ CalibrateDialogOffsets(slot, targetX, targetY, savedColor, tolerance := 20)
 {
 	global DialogValidOffsets
 	if !IsObject(DialogValidOffsets)
-		DialogValidOffsets := {1: "", 2: ""}
+		DialogValidOffsets := Map(1, "", 2, "")
 	candidates := [-30, -24, -18, -12, -6, 0, 6, 12, 18, 24, 30]
 	validList := []
 	for _, off in candidates
@@ -4397,7 +4427,7 @@ NeutronPreviewAnchors(neutron, type, id := 0) {
 	}
 	else if (type = "poe2Bench")
 	{
-		p2Vars := {1: "PoE2拆解", 5: "PoE2重鑄鈕", 6: "PoE2重鑄果", 7: "PoE2蛻變", 8: "PoE2增幅", 9: "PoE2點金", 10: "PoE2富豪", 11: "PoE2崇高", 12: "PoE2瓦爾"}
+		p2Vars := Map(1, "PoE2拆解", 5, "PoE2重鑄鈕", 6, "PoE2重鑄果", 7, "PoE2蛻變", 8, "PoE2增幅", 9, "PoE2點金", 10, "PoE2富豪", 11, "PoE2崇高", 12, "PoE2瓦爾")
 		if (id = -1)
 		{
 			for _, pIdx in [1, 5, 6]
@@ -4574,28 +4604,28 @@ else
 		return
 	}
 	MouseClick("left")
-	FirstH := Random(%vFirstMin%, %vFirstMax%)
-	Loop %FirstH%
+	FirstH := Random(vFirstMin, vFirstMax)
+	Loop FirstH
 	{
 		Send("{WheelDown 1}")
-		vHagglingScrollSpeed := Random(%vHagglingScrollSpeedMin%, %vHagglingScrollSpeedMax%)
+		vHagglingScrollSpeed := Random(vHagglingScrollSpeedMin, vHagglingScrollSpeedMax)
 		Sleep(vHagglingScrollSpeed)
 	}
 	MouseGetPos(&rCordXX, &rCordYY)
 	BlockInput("MouseMove")
 	MouseMove(確認按鈕_X, 確認按鈕_Y, 0)
-	vMouseMoveDelaySpeed := Random(%vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%)
+	vMouseMoveDelaySpeed := Random(vMouseMoveDelaySpeedMin, vMouseMoveDelaySpeedMax)
 	Sleep(vMouseMoveDelaySpeed)
 	MouseClick("left")
-	vMouseMoveDelaySpeed := Random(%vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%)
+	vMouseMoveDelaySpeed := Random(vMouseMoveDelaySpeedMin, vMouseMoveDelaySpeedMax)
 	Sleep(vMouseMoveDelaySpeed)
-	LastH := Random(%vLastMin%, %vLastMax%)
-	Loop %LastH%
+	LastH := Random(vLastMin, vLastMax)
+	Loop LastH
 	{
 		Send("{WheelDown 1}")
 		Sleep(vHagglingScrollSpeed)
 	}
-	vMouseMoveDelaySpeed := Random(%vMouseMoveDelaySpeedMin%, %vMouseMoveDelaySpeedMax%)
+	vMouseMoveDelaySpeed := Random(vMouseMoveDelaySpeedMin, vMouseMoveDelaySpeedMax)
 	Sleep(vMouseMoveDelaySpeed)
 	MouseClick("left")
 	Sleep(vClickDelaySpeed)
@@ -4754,7 +4784,7 @@ return
 讀取洗詞群組(*) {
 	global
 	洗詞群組List := []
-	presetSection := IniRead("sidtooldata.ini", "自動洗詞群組")
+	presetSection := IniRead("sidtooldata.ini", "自動洗詞群組", , "")
 	if (presetSection != "" && presetSection != "ERROR")
 	{
 		Loop Parse, presetSection, "`n", "`r"
@@ -5938,6 +5968,7 @@ HK_Poe2Reforge_Label(*) {
 	}
 	ExecutePoe2BenchTask("3合1重鑄台")
 return
+}
 
 ExecutePoe2BenchTask(taskMode)
 {
@@ -6472,7 +6503,6 @@ RunPoe2BaseFilterCraft()
 	ShowTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . augNote . FormatCraftStats(craftStats), 8000)
 }
 
-}
 NeutronDryRunCraftRules(neutron, scopeMode) {
 	global autoCraftActive, autoCraftStopRequested
 	global 洗詞範圍, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, 洗詞目標_X, 洗詞目標_Y, lastPoe1CraftSummary
