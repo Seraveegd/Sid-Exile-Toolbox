@@ -35,55 +35,55 @@ if A_IsCompiled
 
 class AhkDispatch {
 	static InvokeTarget(funcName, args*) {
-		global neutron
+		global mainWv
 		fn := %funcName%
 		if (fn.MaxParams = 0 && !fn.IsVariadic)
 			return fn()
-		return fn(neutron, args*)
+		return fn(mainWv, args*)
 	}
 	__Get(Name, Params) {
 		return ((n, args*) => AhkDispatch.InvokeTarget(n, args*)).Bind(Name)
 	}
 }
 
-class NeutronBridge {
+class WinBridge {
 	static InvokeAction(actionName, args*) {
-		global neutron
+		global mainWv
 		switch actionName {
 			case "Minimize":
-				neutron.Minimize()
+				mainWv.Minimize()
 			case "Maximize":
-				if DllCall("IsZoomed", "Ptr", neutron.Hwnd)
-					neutron.Restore()
+				if DllCall("IsZoomed", "Ptr", mainWv.Hwnd)
+					mainWv.Restore()
 				else
-					neutron.Maximize()
+					mainWv.Maximize()
 			case "Close":
-				neutron.Hide()
+				mainWv.Hide()
 			case "DragTitleBar":
-				PostMessage(0xA1, 2, 0, , "ahk_id " . neutron.Hwnd)
+				PostMessage(0xA1, 2, 0, , "ahk_id " . mainWv.Hwnd)
 		}
 	}
 	__Get(Name, Params) {
-		return ((n, args*) => NeutronBridge.InvokeAction(n, args*)).Bind(Name)
+		return ((n, args*) => WinBridge.InvokeAction(n, args*)).Bind(Name)
 	}
 }
 
-global neutron := WebViewGui("+Resize -Caption -DPIScale", "Sid 流亡工具箱 - 菜單設置")
-neutron.OnEvent("Close", (*) => (neutron.Hide(), 1))
-neutron.Control.wv.AddHostObjectToScript("ahk", AhkDispatch())
-neutron.Control.wv.AddHostObjectToScript("neutron", NeutronBridge())
+global mainWv := WebViewGui("+Resize -Caption -DPIScale", "Sid 流亡工具箱 - 菜單設置")
+mainWv.OnEvent("Close", (*) => (mainWv.Hide(), 1))
+mainWv.Control.wv.AddHostObjectToScript("ahk", AhkDispatch())
+mainWv.Control.wv.AddHostObjectToScript("winCtrl", WinBridge())
 
 ; 改為直接載入由 FileInstall 解壓縮至本地目錄的 ui\ui.html
-NeutronLoadLocal(neutron, "ui\ui.html")
-try neutron.Control.NavigationCompleted((*) => ApplyNeutronZoom(GetEffectiveUiScalePct()))
+WebViewLoadLocal(mainWv, "ui\ui.html")
+try mainWv.Control.NavigationCompleted((*) => ApplyWebViewZoom(GetEffectiveUiScalePct()))
 
-NeutronLoadLocal(wvInstance, fileName) {
+WebViewLoadLocal(wvInstance, fileName) {
 	url := "file:///" . StrReplace(A_ScriptDir, "\", "/") . "/" . StrReplace(fileName, "\", "/")
 	wvInstance.Navigate(url)
 }
 
 WebCallJS(funcName, args*) {
-	global neutron
+	global mainWv
 	jsArgs := ""
 	for idx, arg in args {
 		if (idx > 1)
@@ -98,7 +98,7 @@ WebCallJS(funcName, args*) {
 			jsArgs .= '"' . esc . '"'
 		}
 	}
-	try neutron.ExecuteScriptAsync(funcName . "(" . jsArgs . ")")
+	try mainWv.ExecuteScriptAsync(funcName . "(" . jsArgs . ")")
 }
 
 ; === 腳本最上方（自動執行段） ===
@@ -107,7 +107,7 @@ GroupAdd("PoEGames", "Path of Exile 2")
 GroupAdd("PoEGames", "ahk_class POEWindowClass")
 GroupAdd("PoE2Win", "Path of Exile 2")
 GroupAdd("DualWins", "ahk_group PoEGames")
-GroupAdd("DualWins", "ahk_id " . neutron.hWnd)
+GroupAdd("DualWins", "ahk_id " . mainWv.hWnd)
 
 activeGameProfile := "PoE1"
 WASD模式 := 0
@@ -154,7 +154,7 @@ LoadActiveProfileSettings()
 讀取自訂快捷鍵()
 註冊動態熱鍵()
 註冊動態連段熱鍵()
-ApplyNeutronZoom(GetEffectiveUiScalePct())
+ApplyWebViewZoom(GetEffectiveUiScalePct())
 InitStatusHud()
 SetTimer(UpdateStatusHudTimer, 200)
 SetTimer(CheckGameProfileTimer, 500)
@@ -355,7 +355,7 @@ ApplyProfileDefaults(*) {
 
 }
 SwitchActiveGameProfile(targetProfile, notifyTip := true) {
-	global activeGameProfile, StopUser, isComboRunning, DialogValidOffsets, neutron
+	global activeGameProfile, StopUser, isComboRunning, DialogValidOffsets, mainWv
 	global safeZonePausedLoop, safeZonePausedFlask, lastUISection
 	if (targetProfile != "PoE1" && targetProfile != "PoE2")
 		return
@@ -487,15 +487,15 @@ Tray_Exit(*) {
 
 }
 GetEffectiveUiScalePct(&autoPct?, &resText?, &workW?, &workH?) {
-	global 介面縮放比例, neutron
+	global 介面縮放比例, mainWv
 	monLeft := 0, monTop := 0, monRight := A_ScreenWidth, monBottom := A_ScreenHeight
 	workLeft := 0, workTop := 0, workRight := A_ScreenWidth, workBottom := A_ScreenHeight
 	monCnt := MonitorGetCount()
 	refX := 0, refY := 0
 	hasRef := false
-	if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
+	if (mainWv.hWnd && DllCall("IsWindowVisible", "Ptr", mainWv.hWnd))
 	{
-		WinGetPos(&wx, &wy, &ww, &wh, "ahk_id " . neutron.hWnd)
+		WinGetPos(&wx, &wy, &ww, &wh, "ahk_id " . mainWv.hWnd)
 		if (ww > 0 && wh > 0)
 		{
 			refX := wx + (ww // 2)
@@ -562,19 +562,19 @@ GetEffectiveUiScalePct(&autoPct?, &resText?, &workW?, &workH?) {
 	return autoPct
 }
 
-ApplyNeutronZoom(pct) {
-	global neutron
+ApplyWebViewZoom(pct) {
+	global mainWv
 	if (pct < 85)
 		pct := 85
 	else if (pct > 225)
 		pct := 225
 	try {
-		neutron.Control.wvc.ZoomFactor := Round(pct) / 100.0
+		mainWv.Control.wvc.ZoomFactor := Round(pct) / 100.0
 	}
 }
 
 ShowMainUIWindow(resizeOnly := false) {
-	global neutron
+	global mainWv
 	pct := GetEffectiveUiScalePct(&autoPct, &resText, &workW, &workH)
 	targetW := Round(960 * (pct / 100.0))
 	targetH := Round(680 * (pct / 100.0))
@@ -589,24 +589,24 @@ ShowMainUIWindow(resizeOnly := false) {
 	if (targetH < 580 && maxH >= 580)
 		targetH := 580
 
-	ApplyNeutronZoom(pct)
-	if (neutron.Hwnd && DllCall("IsZoomed", "Ptr", neutron.Hwnd))
+	ApplyWebViewZoom(pct)
+	if (mainWv.Hwnd && DllCall("IsZoomed", "Ptr", mainWv.Hwnd))
 	{
 		if (!resizeOnly)
-			neutron.Show()
+			mainWv.Show()
 		return
 	}
 	if (resizeOnly)
 	{
-		if (neutron.Hwnd && DllCall("IsWindowVisible", "Ptr", neutron.Hwnd))
-			neutron.Show("w" . targetW . " h" . targetH . " Center")
+		if (mainWv.Hwnd && DllCall("IsWindowVisible", "Ptr", mainWv.Hwnd))
+			mainWv.Show("w" . targetW . " h" . targetH . " Center")
 		return
 	}
-	neutron.Show("w" . targetW . " h" . targetH . " Center")
+	mainWv.Show("w" . targetW . " h" . targetH . " Center")
 }
 
 OpenUISection(section) {
-	global neutron, lastUISection, activeGameProfile
+	global mainWv, lastUISection, activeGameProfile
 	if (section != "")
 		lastUISection := section
 	lastUISection := SanitizeSectionForProfile(lastUISection, activeGameProfile)
@@ -619,13 +619,13 @@ OpenUISection(section) {
 	ShowMainUIWindow(false)
 }
 
-NeutronSetLastSection(neutron, section) {
+AhkSetLastSection(mainWv, section) {
 	global lastUISection
 	if (section != "")
 		lastUISection := section
 }
 
-NeutronCancelStartupAutoHide(neutron) {
+AhkCancelStartupAutoHide(mainWv) {
 	SetTimer(自動關閉起始視窗, 0)
 }
 
@@ -726,13 +726,13 @@ F12:: {
 HK_OpenUI_Label(*) {
 	global
 	SetTimer(自動關閉起始視窗, 0)
-	if (neutron.hWnd && DllCall("IsWindowVisible", "Ptr", neutron.hWnd))
+	if (mainWv.hWnd && DllCall("IsWindowVisible", "Ptr", mainWv.hWnd))
 	{
 		try {
 			WebCallJS("flushPendingSaves")
 			WebCallJS("hideStartupModal")
 		}
-		neutron.Hide()
+		mainWv.Hide()
 	}
 	else
 	{
@@ -820,7 +820,7 @@ RemoveAlertToolTip(*) {
 	try {
 		WebCallJS("hideStartupModal")
 	}
-	neutron.Hide()
+	mainWv.Hide()
 	return
 
 	;---------------------------------------------------------
@@ -2389,14 +2389,14 @@ return
 return
 
 }
-NeutronCalibrateBagColors(neutron) {
+AhkCalibrateBagColors(mainWv) {
 	global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y, lastUISection
 	if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0)
 	{
 		ShowTip("⚠️ 請先至「📍 座標與顏色定位」抓取背包首末格座標！", 4000)
 		return
 	}
-	neutron.Hide()
+	mainWv.Hide()
 	if WinExist("ahk_group PoEGames")
 	{
 		WinActivate("ahk_group PoEGames")
@@ -2708,7 +2708,7 @@ HK_F7_Label(*) {
 		else if (捕捉類型 = "poe2Bench")
 		{
 			p2Keys := Map(1, "PoE2拆解", 5, "PoE2重鑄鈕", 6, "PoE2重鑄果", 7, "PoE2蛻變", 8, "PoE2增幅", 9, "PoE2點金", 10, "PoE2富豪", 11, "PoE2崇高", 12, "PoE2瓦爾")
-			p2K := p2Keys.Get(捕捉代號, "")
+			p2K := p2Keys.Get(IsInteger(捕捉代號) ? Integer(捕捉代號) : 捕捉代號, "")
 			p2N := GetAnchorDisplayName("poe2Bench", 捕捉代號)
 			if (p2K != "")
 			{
@@ -2751,7 +2751,7 @@ HK_F7_Label(*) {
 		batchCaptureQueue := []
 		batchCaptureTotal := 0
 		DisarmOverlayCancelEsc()
-		neutron.Show()
+		mainWv.Show()
 		捕捉模式:= 0
 	}
 	return
@@ -2815,14 +2815,14 @@ if (!RegExMatch(背包左上_X, "^\d+$") || !RegExMatch(背包右下_X, "^\d+$")
 背包每格高:= 背包步長_Y
 return
 
-	;[Neutron 介面溝通 bridge 函數]--------------------------------------------------------------------------------------
+	;[WebViewToo 介面溝通 bridge 函數]--------------------------------------------------------------------------------------
 
 }
-NeutronRunLabel(neutron, labelName) {
+AhkRunLabel(mainWv, labelName) {
 	try (%labelName%())
 }
 
-NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, enableOneKey := 1, silent := 0) {
+AhkSaveFlaskConfig(mainWv, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, enableOneKey := 1, silent := 0) {
 	global
 	藥劑觸發模式:= triggerMode
 	主要技能:= skillKey
@@ -2841,7 +2841,7 @@ NeutronSaveFlaskConfig(neutron, triggerMode, skillKey, skillFlasks, spaceFlasks,
 		ShowTip("藥劑觸發設置已儲存！ ")
 }
 
-NeutronSaveSkillComboConfig(neutron, status, key1, delay1, key2, delay2, key3, silent:=0) {
+AhkSaveSkillComboConfig(mainWv, status, key1, delay1, key2, delay2, key3, silent:=0) {
 	global
 	技能連段功能:= status
 	技1:= key1
@@ -2854,7 +2854,7 @@ NeutronSaveSkillComboConfig(neutron, status, key1, delay1, key2, delay2, key3, s
 		ShowTip("技能連段設置已儲存！ ")
 }
 
-NeutronSaveLoopSkillConfig(neutron, s1, t1, s2, t2, s3, t3, silent:=0) {
+AhkSaveLoopSkillConfig(mainWv, s1, t1, s2, t2, s3, t3, silent:=0) {
 	global
 	循環技能1:= s1
 	循環技能時間1:= t1
@@ -2868,7 +2868,7 @@ NeutronSaveLoopSkillConfig(neutron, s1, t1, s2, t2, s3, t3, silent:=0) {
 		ShowTip("循環技能設置已儲存！ ")
 }
 
-NeutronToggleLoopSkill(neutron, targetOn := -1) {
+AhkToggleLoopSkill(mainWv, targetOn := -1) {
 	global StopUser, safeZonePausedLoop
 	global 循環技能1, 循環技能2, 循環技能3, 循環技能時間1, 循環技能時間2, 循環技能時間3
 	wantOn := (targetOn = 1 || targetOn = "1" || targetOn = "true") ? 1 : ((targetOn = 0 || targetOn = "0" || targetOn = "false") ? 0 : (StopUser = 0 ? 1 : 0))
@@ -2924,7 +2924,7 @@ NeutronToggleLoopSkill(neutron, targetOn := -1) {
 	}
 }
 
-NeutronSaveMineConfig(neutron, mode, staffMode, key, delay1, smokeKey, delay2, silent:=0, detonateKey:="__NOT_PASSED__") {
+AhkSaveMineConfig(mainWv, mode, staffMode, key, delay1, smokeKey, delay2, silent:=0, detonateKey:="__NOT_PASSED__") {
 	global
 	地雷模式:= mode
 	地雷杖模式:= staffMode
@@ -2939,7 +2939,7 @@ NeutronSaveMineConfig(neutron, mode, staffMode, key, delay1, smokeKey, delay2, s
 		ShowTip("自動引爆地雷設置已儲存！ ")
 }
 
-NeutronSaveClickerConfig(neutron, mode, speed, silent:=0) {
+AhkSaveClickerConfig(mainWv, mode, speed, silent:=0) {
 	global
 	連點模式:= mode
 	滑鼠連點速度:= speed
@@ -2952,7 +2952,7 @@ NeutronSaveClickerConfig(neutron, mode, speed, silent:=0) {
 		ShowTip("滑鼠連點設置已儲存！ ")
 }
 
-NeutronSaveClearBagConfig(neutron, mode, ignoredSlots:="__NOT_PASSED__", refillPortal:="__NOT_PASSED__", silent:=0) {
+AhkSaveClearBagConfig(mainWv, mode, ignoredSlots:="__NOT_PASSED__", refillPortal:="__NOT_PASSED__", silent:=0) {
 	global
 	清包模式:= mode
 	secMode := GetProfileIniSection("按鍵模式切換")
@@ -2974,11 +2974,11 @@ NeutronSaveClearBagConfig(neutron, mode, ignoredSlots:="__NOT_PASSED__", refillP
 		ShowTip("清包設置已儲存！ ")
 }
 
-NeutronSwitchProfile(neutron, profileName) {
+AhkSwitchProfile(mainWv, profileName) {
 	SwitchActiveGameProfile(profileName, false)
 }
 
-NeutronSaveProfileSettings(neutron, wasdEnabled, silent:=0) {
+AhkSaveProfileSettings(mainWv, wasdEnabled, silent:=0) {
 	global WASD模式
 	WASD模式 := (wasdEnabled = 1 || wasdEnabled = "1" || wasdEnabled = "true") ? 1 : 0
 	sec := GetProfileIniSection("專用設定")
@@ -3002,7 +3002,7 @@ NeutronSaveProfileSettings(neutron, wasdEnabled, silent:=0) {
 return
 
 }
-NeutronSaveUiScaleConfig(neutron, scaleVal) {
+AhkSaveUiScaleConfig(mainWv, scaleVal) {
 	global 介面縮放比例
 	raw := Trim(scaleVal)
 	if (raw = "" || raw = "auto")
@@ -3030,13 +3030,13 @@ DeferredApplyUiScale(*) {
 	}
 }
 
-NeutronSaveSilentStartupConfig(neutron, enabled) {
+AhkSaveSilentStartupConfig(mainWv, enabled) {
 	global 靜默啟動
 	靜默啟動 := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
 	IniWrite(靜默啟動, "sidtooldata.ini", "介面設定", "靜默啟動")
 }
 
-NeutronSaveHudConfig(neutron, enabled, hudMode := "") {
+AhkSaveHudConfig(mainWv, enabled, hudMode := "") {
 	global 啟用狀態HUD, 狀態HUD顯示模式
 	啟用狀態HUD := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
 	IniWrite(啟用狀態HUD, "sidtooldata.ini", "介面設定", "啟用狀態HUD")
@@ -3048,7 +3048,7 @@ NeutronSaveHudConfig(neutron, enabled, hudMode := "") {
 	UpdateStatusHud()
 }
 
-NeutronSaveHideoutAutoPauseConfig(neutron, enabled) {
+AhkSaveHideoutAutoPauseConfig(mainWv, enabled) {
 	global 藏身處自動暫停循環, safeZonePausedLoop, safeZonePausedFlask
 	藏身處自動暫停循環 := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
 	IniWrite(藏身處自動暫停循環, "sidtooldata.ini", "介面設定", "藏身處自動暫停循環")
@@ -3059,7 +3059,7 @@ NeutronSaveHideoutAutoPauseConfig(neutron, enabled) {
 	}
 }
 
-NeutronSaveQuickModeConfig(neutron, f1Mode, f2Mode, autoReplyText, partyConfirm, silent := 0) {
+AhkSaveQuickModeConfig(mainWv, f1Mode, f2Mode, autoReplyText, partyConfirm, silent := 0) {
 	global F1模式, 回復模式, 自動回復內容, 快速組隊提醒
 	F1模式 := (f1Mode = "返角模式") ? "返角模式" : "原始鍵盤模式"
 	回復模式 := (f2Mode = "勿擾" || f2Mode = "自動回復") ? f2Mode : "暫離"
@@ -3442,7 +3442,7 @@ RestartAsAdmin() {
 	}
 }
 
-NeutronRestartAsAdmin(neutron) {
+AhkRestartAsAdmin(mainWv) {
 	RestartAsAdmin()
 }
 
@@ -3511,28 +3511,29 @@ GetTextModeExitHint() {
 }
 
 GetAnchorDisplayName(type, id) {
+	idKey := IsInteger(id) ? Integer(id) : id
 	if (type = "color")
 	{
 		colorNames := Map(5, "Enter 對話框(1)", 6, "Enter 對話框(2)")
-		name := colorNames.Get(id, "")
+		name := colorNames.Get(idKey, "")
 		return (name != "") ? name : ("對話框偵測 #" . id)
 	}
 	if (type = "bag")
 	{
 		bagNames := ["背包左上第一格", "背包右下最末格"]
-		name := bagNames[id]
+		name := bagNames[idKey]
 		return (name != "") ? name : ("背包定位 #" . id)
 	}
 	if (type = "haggle")
 	{
 		hagNames := ["討價還價確認按鈕", "討價還價重骰按鈕"]
-		name := hagNames[id]
+		name := hagNames[idKey]
 		return (name != "") ? name : ("討價還價 #" . id)
 	}
 	if (type = "gemSwap")
 	{
 		gemNames := ["交換寶石1 (插槽)", "交換寶石2 (背包)"]
-		name := gemNames[id]
+		name := gemNames[idKey]
 		return (name != "") ? name : ("交換寶石 #" . id)
 	}
 	if (type = "portalScroll")
@@ -3540,13 +3541,13 @@ GetAnchorDisplayName(type, id) {
 	if (type = "craft")
 	{
 		craftNames := ["目標裝備/地圖格", "改造石", "增幅石", "蛻變石", "重鑄石", "混沌石", "點金石", "瓦爾寶珠", "工匠石", "連結石", "幻色石"]
-		name := craftNames[id]
+		name := craftNames[idKey]
 		return (name != "") ? name : ("洗詞定位 #" . id)
 	}
 	if (type = "poe2Bench")
 	{
 		p2Names := Map(1, "回收按鈕", 5, "獻祭按鈕", 6, "重鑄結果格", 7, "蛻變石", 8, "增幅石", 9, "點金石", 10, "富豪石", 11, "崇高石", 12, "瓦爾寶珠")
-		name := p2Names.Get(id, "")
+		name := p2Names.Get(idKey, "")
 		return (name != "") ? name : ("PoE2 工作台 #" . id)
 	}
 	return type . " #" . id
@@ -3605,7 +3606,7 @@ ArmAnchorCaptureHotkey() {
 	HotIf()
 }
 
-StartAnchorCapture(neutron, type, id) {
+StartAnchorCapture(mainWv, type, id) {
 	global
 	batchCaptureQueue := []
 	batchCaptureTotal := 0
@@ -3614,7 +3615,7 @@ StartAnchorCapture(neutron, type, id) {
 	捕捉模式:= 1
 	ArmAnchorCaptureHotkey()
 	ArmOverlayCancelEsc()
-	neutron.Hide()
+	mainWv.Hide()
 	FocusGameForOverlay()
 	hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
 	if (type = "color" && (id = 5 || id = 6))
@@ -3628,7 +3629,7 @@ StartAnchorCapture(neutron, type, id) {
 	}
 }
 
-StartBatchAnchorCapture(neutron, type, idsStr) {
+StartBatchAnchorCapture(mainWv, type, idsStr) {
 	global
 	batchCaptureQueue := []
 	Loop Parse, idsStr, ","
@@ -3646,7 +3647,7 @@ StartBatchAnchorCapture(neutron, type, idsStr) {
 	捕捉模式 := 1
 	ArmAnchorCaptureHotkey()
 	ArmOverlayCancelEsc()
-	neutron.Hide()
+	mainWv.Hide()
 	FocusGameForOverlay()
 	firstLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
 	hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
@@ -3655,7 +3656,7 @@ StartBatchAnchorCapture(neutron, type, idsStr) {
 	ShowTip("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)", 8000)
 }
 
-NeutronClearAnchorPoint(neutron, type, id) {
+AhkClearAnchorPoint(mainWv, type, id) {
 	global
 	if (type = "color" && (id = 5 || id = 6))
 	{
@@ -3711,7 +3712,7 @@ NeutronClearAnchorPoint(neutron, type, id) {
 	else if (type = "poe2Bench")
 	{
 		p2Keys := Map(1, "PoE2拆解", 5, "PoE2重鑄鈕", 6, "PoE2重鑄果", 7, "PoE2蛻變", 8, "PoE2增幅", 9, "PoE2點金", 10, "PoE2富豪", 11, "PoE2崇高", 12, "PoE2瓦爾")
-		p2K := p2Keys.Get(id, "")
+		p2K := p2Keys.Get(IsInteger(id) ? Integer(id) : id, "")
 		if (p2K != "")
 		{
 			IniWrite("0", "sidtooldata.ini", "PoE2_工作台定位", p2K . "_X")
@@ -3726,7 +3727,7 @@ NeutronClearAnchorPoint(neutron, type, id) {
 	ShowTip("🗑️ 已清除【" . GetAnchorDisplayName(type, id) . "】座標")
 }
 
-NeutronGetSettings(neutron) {
+AhkGetSettings(mainWv) {
 	global
 	json:= "{"
 	json .= "`"flaskMode`":`"" . 藥劑觸發模式 . "`","
@@ -4001,7 +4002,7 @@ HotIf()
 Return
 
 }
-NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6", hkPoe2Salvage := "F5", hkPoe2Reforge := "F8", hkF7 := "*F7") {
+AhkSaveCustomHotkeys(mainWv, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hkF6 := "F6", hkOpenUI := "``", hkInspect := "F4", hkPoe2Craft := "F6", hkPoe2Salvage := "F5", hkPoe2Reforge := "F8", hkF7 := "*F7") {
 	global
 	解開動態熱鍵()
 	快捷鍵_F1:= hkF1
@@ -4028,7 +4029,7 @@ NeutronSaveCustomHotkeys(neutron, hkF1, hkF2, hkF3, hkSpace, hkInsert, hkEnd, hk
 	ShowTip("自訂快捷鍵設置已儲存並生效！ ")
 }
 
-NeutronSaveCraftConfig(neutron, scope, mode, matchLogic, useVaal, maxTries, delayMs, whitelist, blacklist, silent := 0, targetSockets := 6, targetLinks := 6, colorR := 0, colorG := 0, colorB := 0) {
+AhkSaveCraftConfig(mainWv, scope, mode, matchLogic, useVaal, maxTries, delayMs, whitelist, blacklist, silent := 0, targetSockets := 6, targetLinks := 6, colorR := 0, colorG := 0, colorB := 0) {
 	global
 	洗詞範圍:= scope
 	洗詞模式:= mode
@@ -4061,7 +4062,7 @@ NeutronSaveCraftConfig(neutron, scope, mode, matchLogic, useVaal, maxTries, dela
 		ShowTip("自動洗詞設置已儲存！ ")
 }
 
-NeutronSaveCraftPreset(neutron, presetName, whitelist, blacklist, matchLogic) {
+AhkSaveCraftPreset(mainWv, presetName, whitelist, blacklist, matchLogic) {
 	global
 	cleanName := Trim(StrReplace(StrReplace(StrReplace(presetName, "=", "_"), "`r", ""), "`n", ""))
 	if (cleanName = "")
@@ -4088,7 +4089,7 @@ NeutronSaveCraftPreset(neutron, presetName, whitelist, blacklist, matchLogic) {
 	ShowTip("已儲存/更新洗詞群組：【" . cleanName . "】")
 }
 
-NeutronDeleteCraftPreset(neutron, presetName) {
+AhkDeleteCraftPreset(mainWv, presetName) {
 	global
 	cleanName := Trim(StrReplace(StrReplace(StrReplace(presetName, "=", "_"), "`r", ""), "`n", ""))
 	if (cleanName = "")
@@ -4101,7 +4102,7 @@ NeutronDeleteCraftPreset(neutron, presetName) {
 	ShowTip("已刪除洗詞群組：【" . cleanName . "】")
 }
 
-NeutronSaveGemSwapConfig(neutron, weaponSwap) {
+AhkSaveGemSwapConfig(mainWv, weaponSwap) {
 	global 寶石副手切換
 	寶石副手切換:= weaponSwap
 	sec := GetProfileIniSection("交換寶石定位")
@@ -4383,7 +4384,7 @@ AddPreviewPointIfValid(markers, x, y, label, color := "00E5FF", compact := false
 		markers.Push({x: Round(x + 0), y: Round(y + 0), label: label, color: color, compact: compact, isGridDot: false})
 }
 
-NeutronPreviewAnchors(neutron, type, id := 0) {
+AhkPreviewAnchors(mainWv, type, id := 0) {
 	global 顏色5_X, 顏色5_Y, 顏色6_X, 顏色6_Y
 	global 背包左上_X, 背包左上_Y, 背包右下_X, 背包右下_Y, 背包步長_X, 背包步長_Y
 	global 確認按鈕_X, 確認按鈕_Y, 重骰按鈕_X, 重骰按鈕_Y
@@ -4484,7 +4485,7 @@ NeutronPreviewAnchors(neutron, type, id := 0) {
 		}
 		else
 		{
-			vName := p2Vars[id]
+			vName := p2Vars.Get(IsInteger(id) ? Integer(id) : id, "")
 			if (vName != "")
 				AddPreviewPointIfValid(markers, %vName%_X, %vName%_Y, GetAnchorDisplayName("poe2Bench", id), "00E5FF")
 		}
@@ -4499,7 +4500,7 @@ NeutronPreviewAnchors(neutron, type, id := 0) {
 }
 
 ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
-	global neutron, previewOverlayActive, previewRestoreUI
+	global mainWv, previewOverlayActive, previewRestoreUI
 	static previewHwnd := 0
 	if (!IsObject(markers) || markers.Length = 0)
 		return
@@ -4507,7 +4508,7 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
 	previewOverlayActive := true
 	previewRestoreUI := restoreUI
 	ArmOverlayCancelEsc()
-	neutron.Hide()
+	mainWv.Hide()
 	FocusGameForOverlay()
 
 	vX := SysGet(76)
@@ -4626,7 +4627,7 @@ return
 }
 $1:: {
 	global
-if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || !IsPoE1Active())
+if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . mainWv.hWnd) || !IsPoE1Active())
 {
 	SetTimer(防呆藥水1計時器, 0)
 	防呆藥水鎖1 := "無"
@@ -4677,7 +4678,7 @@ return
 }
 $2:: {
 	global
-if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || !IsPoE1Active())
+if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . mainWv.hWnd) || !IsPoE1Active())
 {
 	SetTimer(防呆藥水2計時器, 0)
 	防呆藥水鎖2 := "無"
@@ -4708,7 +4709,7 @@ return
 }
 $4:: {
 	global
-if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . neutron.hWnd) || activeGameProfile != "PoE1" || !IsPoE1Active())
+if (!GetKeyState("capslock","T") || Toolbutton = 1 || WinActive("ahk_id " . mainWv.hWnd) || activeGameProfile != "PoE1" || !IsPoE1Active())
 {
 	SetTimer(防呆藥水4計時器, 0)
 	防呆藥水鎖4 := "無"
@@ -5897,7 +5898,7 @@ AnalyzeItemQuickSummary(itemText)
 return
 
 }
-NeutronSavePoe2Config(neutron, mode, minTier, useAlch, addRegalExalt, targetMods, useVaal, maxTries, delayMs, matchLogic, wl, bl, silent := 0, alchExaltFull := 0) {
+AhkSavePoe2Config(mainWv, mode, minTier, useAlch, addRegalExalt, targetMods, useVaal, maxTries, delayMs, matchLogic, wl, bl, silent := 0, alchExaltFull := 0) {
 	global
 	PoE2模式 := mode
 	PoE2最小Tier := (minTier >= 1 && minTier <= 16) ? minTier : 1
@@ -6555,7 +6556,7 @@ RunPoe2BaseFilterCraft()
 	ShowTip("ℹ️ 背包底材篩選完畢（共檢查 " . checked . " 件，未發現新達標裝備）。" . augNote . FormatCraftStats(craftStats), 8000)
 }
 
-NeutronDryRunCraftRules(neutron, scopeMode) {
+AhkDryRunCraftRules(mainWv, scopeMode) {
 	global autoCraftActive, autoCraftStopRequested
 	global 洗詞範圍, 洗詞白名單, 洗詞黑名單, 洗詞匹配邏輯, 洗詞目標_X, 洗詞目標_Y, lastPoe1CraftSummary
 	global PoE2模式, PoE2最小Tier, PoE2白名單, PoE2黑名單, PoE2匹配邏輯, lastPoe2CraftSummary
@@ -6586,7 +6587,7 @@ NeutronDryRunCraftRules(neutron, scopeMode) {
 		}
 	}
 
-	neutron.Hide()
+	mainWv.Hide()
 	FocusGameForOverlay()
 	Sleep(120)
 	if ((scopeMode = "poe1" && !IsPoE1Active()) || (scopeMode = "poe2" && !IsPoE2Active()))

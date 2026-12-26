@@ -9,10 +9,10 @@ if (window.chrome && window.chrome.webview && window.chrome.webview.hostObjects 
                 };
             }
         });
-        window.neutron = new Proxy(function () {}, {
+        window.winCtrl = new Proxy(function () {}, {
             get: function (_t, prop) {
                 return function (...args) {
-                    return window.chrome.webview.hostObjects.sync.neutron[prop](...args);
+                    return window.chrome.webview.hostObjects.sync.winCtrl[prop](...args);
                 };
             }
         });
@@ -40,7 +40,7 @@ function cancelStartupAutoHide() {
     startupAutoHideArmed = false;
     try {
         if (typeof ahk !== 'undefined') {
-            ahk.NeutronCancelStartupAutoHide();
+            ahk.AhkCancelStartupAutoHide();
         }
     } catch (e) {}
 }
@@ -58,7 +58,7 @@ function showSection(sectionId, explicitTargetId) {
     currentUISection = sectionId || 'intro';
     try {
         if (typeof ahk !== 'undefined') {
-            ahk.NeutronSetLastSection(currentUISection);
+            ahk.AhkSetLastSection(currentUISection);
         }
     } catch (e) {}
 
@@ -101,7 +101,7 @@ function showSection(sectionId, explicitTargetId) {
 
     if (sectionId === 'intro' && typeof ahk !== 'undefined') {
         try {
-            var jsonStr = ahk.NeutronGetSettings();
+            var jsonStr = ahk.AhkGetSettings();
             if (jsonStr) updateSystemStatusUI(JSON.parse(jsonStr));
         } catch (e) {}
     }
@@ -262,7 +262,7 @@ function formatSkillKeyDisplay(rawVal) {
 function syncDataFromAHK() {
     try {
         if (typeof ahk === 'undefined') return;
-        var jsonStr = ahk.NeutronGetSettings();
+        var jsonStr = ahk.AhkGetSettings();
         if (!jsonStr) return;
         var data = JSON.parse(jsonStr);
 
@@ -562,7 +562,7 @@ function updateSystemStatusUI(data) {
 function switchGameProfile(prof) {
     if (typeof ahk !== 'undefined') {
         if (flushPendingSaves() === false) return;
-        try { ahk.NeutronSwitchProfile(prof); } catch (e) {}
+        try { ahk.AhkSwitchProfile(prof); } catch (e) {}
     }
 }
 
@@ -570,7 +570,7 @@ function saveProfileSettings() {
     var el = document.getElementById('wasdMode');
     if (!el || typeof ahk === 'undefined') return;
     try {
-        ahk.NeutronSaveProfileSettings(el.checked ? 1 : 0, 1);
+        ahk.AhkSaveProfileSettings(el.checked ? 1 : 0, 1);
         showSaveToast();
     } catch (e) {}
 }
@@ -579,14 +579,14 @@ function saveHideoutAutoPauseConfig() {
     var el = document.getElementById('hideoutAutoPause');
     if (!el || typeof ahk === 'undefined') return;
     try {
-        ahk.NeutronSaveHideoutAutoPauseConfig(el.checked ? 1 : 0);
+        ahk.AhkSaveHideoutAutoPauseConfig(el.checked ? 1 : 0);
         showSaveToast();
     } catch (e) {}
 }
 
 function restartAsAdmin() {
     if (typeof ahk !== 'undefined') {
-        try { ahk.NeutronRestartAsAdmin(); } catch (e) {}
+        try { ahk.AhkRestartAsAdmin(); } catch (e) {}
     }
 }
 
@@ -863,7 +863,7 @@ function saveCustomHotkeys() {
         return false;
     }
 
-    ahk.NeutronSaveCustomHotkeys(
+    ahk.AhkSaveCustomHotkeys(
         values.hk_F1, values.hk_F2, values.hk_F3,
         values.hk_Space, values.hk_Insert, values.hk_End, values.hk_F6, values.hk_OpenUI,
         values.hk_Inspect, values.hk_Poe2Craft, values.hk_Poe2Salvage, values.hk_Poe2Reforge,
@@ -987,7 +987,7 @@ function onLoopStatusToggle() {
     if (!el || typeof ahk === 'undefined') return;
     saveLoopConfig(true);
     try {
-        ahk.NeutronToggleLoopSkill(el.checked ? 1 : 0);
+        ahk.AhkToggleLoopSkill(el.checked ? 1 : 0);
     } catch (e) {}
 }
 
@@ -1038,7 +1038,7 @@ function onMasterSwitchToggle(which) {
         m = document.getElementById('masterLoopRunning');
         if (m && typeof ahk !== 'undefined') {
             try {
-                ahk.NeutronToggleLoopSkill(m.checked ? 1 : 0);
+                ahk.AhkToggleLoopSkill(m.checked ? 1 : 0);
             } catch (e) {}
         }
     }
@@ -1054,7 +1054,7 @@ function saveQuickModeConfig(silent) {
     if (!elF1 || !elF2 || !elReply || !elParty) return;
     var partyVal = (elParty.type === 'checkbox') ? (elParty.checked ? '開啟' : '關閉') : elParty.value;
     try {
-        ahk.NeutronSaveQuickModeConfig(elF1.value, elF2.value, elReply.value, partyVal, silent ? 1 : 0);
+        ahk.AhkSaveQuickModeConfig(elF1.value, elF2.value, elReply.value, partyVal, silent ? 1 : 0);
         if (silent) showSaveToast();
     } catch (e) {}
 }
@@ -1101,7 +1101,7 @@ function onQuickModeTextInput() {
 function calibrateClearBagColors() {
     if (typeof ahk === 'undefined') return;
     try {
-        ahk.NeutronCalibrateBagColors();
+        ahk.AhkCalibrateBagColors();
     } catch (e) {}
 }
 
@@ -1174,7 +1174,7 @@ function onOneKeyFlaskToggle() {
 function saveFlaskConfig(silent) {
     if (typeof ahk === 'undefined') return;
     var elOneKey = document.getElementById('enableOneKeyFlask');
-    ahk.NeutronSaveFlaskConfig(
+    ahk.AhkSaveFlaskConfig(
         document.getElementById('flaskMode').value,
         document.getElementById('mainSkill').value,
         document.getElementById('skillFlasks').value,
@@ -1204,7 +1204,7 @@ function saveComboConfig(silent) {
     var d2 = clampNumericValue(document.getElementById('comboDelay2').value, 0, 10000, 100);
     var elCombo = document.getElementById('comboStatus');
     var comboVal = (elCombo && elCombo.type === 'checkbox') ? (elCombo.checked ? '開啟' : '關閉') : (elCombo ? elCombo.value : '關閉');
-    ahk.NeutronSaveSkillComboConfig(
+    ahk.AhkSaveSkillComboConfig(
         comboVal,
         document.getElementById('comboKey1').value,
         d1,
@@ -1220,7 +1220,7 @@ function saveComboConfig(silent) {
 //儲存循環技能設定
 function saveLoopConfig(silent) {
     if (typeof ahk === 'undefined') return;
-    ahk.NeutronSaveLoopSkillConfig(
+    ahk.AhkSaveLoopSkillConfig(
         document.getElementById('loop1').value,
         document.getElementById('loopT1').value,
         document.getElementById('loop2').value,
@@ -1254,7 +1254,7 @@ function saveClearBagConfig(silent) {
     var ignoreSlots = getClearBagIgnoreSlots();
     var refillEl = document.getElementById('clearBagRefillPortal');
     var refillPortal = (refillEl && refillEl.checked) ? 1 : 0;
-    ahk.NeutronSaveClearBagConfig(mode, ignoreSlots, refillPortal, silent ? 1 : 0);
+    ahk.AhkSaveClearBagConfig(mode, ignoreSlots, refillPortal, silent ? 1 : 0);
 }
 
 // 點擊格子切換勾選
@@ -1348,7 +1348,7 @@ function clearBagSelectPreset(preset) {
 function saveClickerConfig(silent) {
     if (typeof ahk === 'undefined') return;
     var spd = clampNumericValue(document.getElementById('clickSpeed').value, 20, 2000, 50);
-    ahk.NeutronSaveClickerConfig(
+    ahk.AhkSaveClickerConfig(
         document.getElementById('clickMode').value,
         spd,
         silent ? 1 : 0
@@ -1365,7 +1365,7 @@ function saveMineConfig(silent) {
     var elMs = document.getElementById('mineStaffMode');
     var mmVal = (elMm && elMm.type === 'checkbox') ? (elMm.checked ? '開啟' : '關閉') : (elMm ? elMm.value : '關閉');
     var msVal = (elMs && elMs.type === 'checkbox') ? (elMs.checked ? '開啟' : '關閉') : (elMs ? elMs.value : '關閉');
-    ahk.NeutronSaveMineConfig(
+    ahk.AhkSaveMineConfig(
         mmVal,
         msVal,
         document.getElementById('mineKey').value,
@@ -1396,7 +1396,7 @@ function saveHudConfig() {
     var elMode = document.getElementById('statusHudMode');
     updateHudModeUIState();
     if (!el || typeof ahk === 'undefined') return;
-    ahk.NeutronSaveHudConfig(el.checked ? 1 : 0, elMode ? elMode.value : 'icon_text');
+    ahk.AhkSaveHudConfig(el.checked ? 1 : 0, elMode ? elMode.value : 'icon_text');
     showSaveToast();
 }
 
@@ -1429,7 +1429,7 @@ function onUiScaleChange() {
     var sel = document.getElementById('uiScaleSelect');
     if (!sel || typeof ahk === 'undefined') return;
     try {
-        ahk.NeutronSaveUiScaleConfig(sel.value || 'auto');
+        ahk.AhkSaveUiScaleConfig(sel.value || 'auto');
         showSaveToast('✓ 介面縮放比例已套用：' + (sel.value === 'auto' ? '自動' : (sel.value + '%')));
     } catch (e) {}
 }
@@ -1470,7 +1470,7 @@ function saveSilentStartupConfig(fromModal) {
     if (elModal) elModal.checked = isOn;
     if (typeof ahk === 'undefined') return;
     try {
-        ahk.NeutronSaveSilentStartupConfig(isOn ? 1 : 0);
+        ahk.AhkSaveSilentStartupConfig(isOn ? 1 : 0);
         showSaveToast();
     } catch (e) {}
 }
@@ -1541,8 +1541,8 @@ function flushPendingSaves() {
 
 function closeWindowSafely() {
     flushPendingSaves();
-    if (typeof neutron !== 'undefined' && neutron.Close) {
-        neutron.Close();
+    if (typeof winCtrl !== 'undefined' && winCtrl.Close) {
+        winCtrl.Close();
     }
 }
 
@@ -1589,7 +1589,7 @@ function getAnchorDomPrefix(type) {
 function previewAnchorPoint(type, id) {
     if (typeof ahk === 'undefined') return;
     try {
-        ahk.NeutronPreviewAnchors(type, (id !== undefined && id !== null) ? id : 0);
+        ahk.AhkPreviewAnchors(type, (id !== undefined && id !== null) ? id : 0);
     } catch (e) {}
 }
 
@@ -1597,7 +1597,7 @@ function previewAnchorPoint(type, id) {
 function clearAnchorPoint(type, id) {
     if (typeof ahk === 'undefined') return;
     try {
-        ahk.NeutronClearAnchorPoint(type, id);
+        ahk.AhkClearAnchorPoint(type, id);
         showSaveToast('✓ 已清除定位座標');
     } catch (e) {}
 }
@@ -1747,7 +1747,7 @@ function updateAnchorPoint(type, id, x, y, color) {
 function saveGemSwapConfig() {
     var el = document.getElementById('gemWeaponSwap');
     if (!el || typeof ahk === 'undefined') return;
-    ahk.NeutronSaveGemSwapConfig(el.checked ? 1 : 0);
+    ahk.AhkSaveGemSwapConfig(el.checked ? 1 : 0);
     showSaveToast();
 }
 
@@ -1763,7 +1763,7 @@ function saveCraftConfig(silent) {
     var elB = document.getElementById('craftColorB');
     var maxTries = clampNumericValue(document.getElementById('craftMaxTries').value, 1, 99999, 200);
     var craftDel = clampNumericValue(document.getElementById('craftDelay').value, 40, 5000, 120);
-    ahk.NeutronSaveCraftConfig(
+    ahk.AhkSaveCraftConfig(
         document.getElementById('craftScope').value,
         document.getElementById('craftMode').value,
         document.getElementById('craftMatchLogic').value,
@@ -1919,7 +1919,7 @@ function saveCraftPreset() {
         showSaveToast('⚠️ 請先輸入群組名稱！', true);
         return;
     }
-    ahk.NeutronSaveCraftPreset(
+    ahk.AhkSaveCraftPreset(
         name,
         document.getElementById('craftWhitelist').value,
         document.getElementById('craftBlacklist').value,
@@ -1936,7 +1936,7 @@ function deleteCraftPreset() {
         showSaveToast('⚠️ 請先選擇或輸入要刪除的群組名稱！', true);
         return;
     }
-    ahk.NeutronDeleteCraftPreset(name);
+    ahk.AhkDeleteCraftPreset(name);
     if (nameInput && nameInput.value.trim() === name) nameInput.value = '';
 }
 
@@ -1995,7 +1995,7 @@ function dryRunCraftRules(scopeMode) {
         savePoe2Config(true);
     }
     try {
-        ahk.NeutronDryRunCraftRules(scopeMode);
+        ahk.AhkDryRunCraftRules(scopeMode);
     } catch (e) {}
 }
 
@@ -2102,7 +2102,7 @@ function savePoe2Config(silent) {
         var p2Tries = clampNumericValue(document.getElementById('poe2MaxTries').value, 1, 99999, 120);
         var p2Delay = clampNumericValue(document.getElementById('poe2Delay').value, 40, 5000, 120);
         var elFull = document.getElementById('poe2AlchExaltFull');
-        ahk.NeutronSavePoe2Config(
+        ahk.AhkSavePoe2Config(
             document.getElementById('poe2Mode').value,
             document.getElementById('poe2MinTier').value,
             document.getElementById('poe2UseAlch').checked ? 1 : 0,

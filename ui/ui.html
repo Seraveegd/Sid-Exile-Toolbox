@@ -17,12 +17,12 @@
 
   <!-- Custom Title Bar -->
   <header>
-    <div class="title-bar" onmousedown="neutron.DragTitleBar()">
+    <div class="title-bar" onmousedown="winCtrl.DragTitleBar()">
       <span class="title-bar-icon"></span>
       <span>Sid 流亡工具箱 - 菜單設置</span>
     </div>
-    <div class="title-btn" onclick="neutron.Minimize()">0</div>
-    <div class="title-btn" onclick="neutron.Maximize()">1</div>
+    <div class="title-btn" onclick="winCtrl.Minimize()">0</div>
+    <div class="title-btn" onclick="winCtrl.Maximize()">1</div>
     <div class="title-btn title-btn-close" onclick="closeWindowSafely()">r</div>
   </header>
 
@@ -2180,7 +2180,7 @@
                   <p class="text-secondary small mb-3">線上查價工具安裝引導，支援台服與國際服價格查詢。</p>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm w-100 py-2"
-                  onclick="ahk.NeutronRunLabel('引導查價安裝網址')">🚀 前往查價工具網址</button>
+                  onclick="ahk.AhkRunLabel('引導查價安裝網址')">🚀 前往查價工具網址</button>
               </div>
             </div>
           </div>
@@ -2195,7 +2195,7 @@
                   <p class="text-secondary small mb-3">瀏覽作者發布站，獲取最新版本更新與使用指南。</p>
                 </div>
                 <button type="button" class="btn btn-outline-light btn-sm w-100 py-2"
-                  onclick="ahk.NeutronRunLabel('彈跳網頁')">🔗 前往官方發布網站</button>
+                  onclick="ahk.AhkRunLabel('彈跳網頁')">🔗 前往官方發布網站</button>
               </div>
             </div>
           </div>
