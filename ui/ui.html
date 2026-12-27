@@ -1400,8 +1400,7 @@
                 <label for="flaskMode" class="form-label">藥劑觸發模式</label>
                 <select id="flaskMode" class="form-select" data-custom-autosave="1"
                   onchange="updateFlaskUIState(); saveFlaskConfig(true); showSaveToast();">
-                  <option value="無">無</option>
-                  <option value="純藥劑防呆">純藥劑防呆</option>
+                  <option value="僅手動一鍵喝水">僅手動一鍵喝水</option>
                   <option value="讀秒循環喝水">讀秒循環喝水</option>
                   <option value="使用技能時喝水">使用技能時喝水</option>
                 </select>
@@ -1412,6 +1411,8 @@
                 <select id="mainSkill" class="form-select skill-key-select"></select>
               </div>
             </div>
+
+            <div id="flaskModeHint" class="text-info small mb-2"></div>
 
             <div class="row g-3">
               <div class="col-md-6" id="skillFlasksWrap">
@@ -1428,9 +1429,23 @@
         </div>
 
         <div class="card mb-3 shadow-sm">
+          <div class="card-body py-2">
+            <label class="switch-card-row mb-0" for="flaskCooldownGuard">
+              <span class="switch-card-label">
+                🛡️ 冷卻防重按保護（持續時間內不重複喝）
+                <span class="switch-card-sub">依下方各藥劑持續時間（毫秒）鎖定冷卻，避免連按一鍵喝水或技能時重複按出浪費充能；手動按 1~5 可立即重置冷卻</span>
+              </span>
+              <input class="ui-hidden-check" type="checkbox" id="flaskCooldownGuard" data-custom-autosave="1"
+                onchange="updateFlaskUIState(); saveFlaskConfig(true); showSaveToast();">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <div id="flaskDurationCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-1">藥劑 (1~5) 持續時間 (毫秒)</h6>
-            <p class="text-secondary small mb-2">1秒 = 1000毫秒，若不使用請輸入 off</p>
+            <p id="flaskDurationHint" class="text-secondary small mb-2">1秒 = 1000毫秒，若不使用請輸入 off</p>
 
             <div class="row g-2 mb-2">
               <div class="col-md-4">

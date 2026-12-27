@@ -269,6 +269,7 @@ function syncDataFromAHK() {
         var fieldMap = {
             flaskMode: 'flaskMode',
             enableOneKeyFlask: 'enableOneKeyFlask',
+            flaskCooldownGuard: 'flaskCooldownGuard',
             mainSkill: 'mainSkill',
             skillFlasks: 'skillFlasks',
             spaceFlasks: 'spaceFlasks',
@@ -345,6 +346,9 @@ function syncDataFromAHK() {
                 el.checked = safeValue(data[key]) === '+checked' || safeValue(data[key]) === '+Checked' || safeValue(data[key]) === '1' || safeValue(data[key]) === '開啟';
             } else if (el.tagName === 'SELECT' && el.className && el.className.indexOf('skill-key-select') !== -1) {
                 setSkillSelectValue(el, data[key]);
+            } else if (key === 'flaskMode') {
+                var fVal = safeValue(data[key]);
+                el.value = (!fVal || fVal === '無' || fVal === '純藥劑防呆') ? '僅手動一鍵喝水' : fVal;
             } else if (key === 'clearBagMode') {
                 var val = safeValue(data[key]);
                 el.value = (val && (val.indexOf('快搜') !== -1 || val.indexOf('翻頁') !== -1)) ? '掃描式' : val;
@@ -541,7 +545,9 @@ function updateSystemStatusUI(data) {
         var loopTxt = data.loopRunning ? '🔄 循環: 運行中' : '🔄 循環: 待機';
         var mineTxt = (data.mineMode === '開啟') ? ('💣 地雷: 開 (' + formatSkillKeyDisplay(data.detonateKey || 'D') + ')') : '💣 地雷: 關';
         var oneKeyOn = (data.enableOneKeyFlask === undefined || data.enableOneKeyFlask === '1' || data.enableOneKeyFlask === 1 || data.enableOneKeyFlask === true || data.enableOneKeyFlask === 'true');
-        var flaskTxt = '🧪 喝水: ' + (safeValue(data.flaskMode) || '無') + (oneKeyOn ? '' : ' (一鍵喝水關)');
+        var guardOn = (data.flaskCooldownGuard === undefined || data.flaskCooldownGuard === '1' || data.flaskCooldownGuard === 1 || data.flaskCooldownGuard === true || data.flaskCooldownGuard === 'true');
+        var fModeDisp = (!data.flaskMode || data.flaskMode === '無' || data.flaskMode === '純藥劑防呆') ? '僅手動一鍵喝水' : data.flaskMode;
+        var flaskTxt = '🧪 喝水: ' + fModeDisp + (guardOn ? ' (冷卻保護)' : '') + (oneKeyOn ? '' : ' (一鍵喝水關)');
         var bagTxt = '🎒 清包: ' + (safeValue(data.clearBagMode) || '未設定');
         var wasdOn = (data.wasdMode === '1' || data.wasdMode === 1 || data.wasdMode === 'true');
         var wasdTxt = wasdOn ? '🎮 WASD保護: 開' : '🎮 WASD保護: 關';
@@ -1127,18 +1133,61 @@ function updateFlaskUIState() {
     var elMode = document.getElementById('flaskMode');
     var elMain = document.getElementById('mainSkill');
     var elSkillFlasks = document.getElementById('skillFlasks');
+    var elGuard = document.getElementById('flaskCooldownGuard');
+    var elHint = document.getElementById('flaskModeHint');
+    var elDurCard = document.getElementById('flaskDurationCard');
+    var elDurHint = document.getElementById('flaskDurationHint');
+
+    var oneKeyOn = !elChk || !!elChk.checked;
+    var modeVal = elMode ? (elMode.value || '僅手動一鍵喝水') : '僅手動一鍵喝水';
+    var guardOn = !elGuard || !!elGuard.checked;
 
     if (elChk && elSpace) {
-        var oneKeyOn = !!elChk.checked;
         elSpace.disabled = !oneKeyOn;
         setSubGroupEnabled('spaceFlasksWrap', oneKeyOn, false);
     }
     if (elMode && elMain && elSkillFlasks) {
-        var isSkillMode = (elMode.value === '使用技能時喝水');
+        var isSkillMode = (modeVal === '使用技能時喝水');
         elMain.disabled = !isSkillMode;
         elSkillFlasks.disabled = !isSkillMode;
         setSubGroupEnabled('mainSkillWrap', isSkillMode, false);
         setSubGroupEnabled('skillFlasksWrap', isSkillMode, false);
+    }
+    if (elDurCard) {
+        var needDur = (modeVal === '讀秒循環喝水' || guardOn);
+        elDurCard.style.opacity = needDur ? '1' : '0.55';
+        for (var i = 1; i <= 5; i++) {
+            var durInput = document.getElementById('dur' + i);
+            if (durInput) durInput.disabled = !needDur;
+        }
+        if (elDurHint) {
+            if (modeVal === '讀秒循環喝水') {
+                elDurHint.textContent = '1秒 = 1000毫秒，讀秒循環會依以下時間定時自動補喝（若不使用該格請輸入 off）';
+            } else if (guardOn) {
+                elDurHint.textContent = '1秒 = 1000毫秒，冷卻保護會在此時間內略過重複喝水（若該格不需保護請輸入 off）';
+            } else {
+                elDurHint.textContent = '目前未啟用讀秒循環且已關閉冷卻保護，下方持續時間暫不使用';
+            }
+        }
+    }
+    if (elHint) {
+        if (modeVal === '讀秒循環喝水') {
+            elHint.textContent = oneKeyOn
+                ? '💡 讀秒循環：按一次「一鍵喝水」後，會依下方毫秒數自動定時續喝（進入藏身處自動暫停）。'
+                : '⚠️ 目前已關閉「一鍵喝水」，需先開啟才能用快捷鍵啟動讀秒循環。';
+        } else if (modeVal === '使用技能時喝水') {
+            elHint.textContent = guardOn
+                ? '💡 施放技能觸發：使用「主要觸發技能」時自動補水（受下方冷卻保護）；按「一鍵喝水」會強制立即補喝。'
+                : '💡 施放技能觸發：使用「主要觸發技能」時每次都會送出設定藥劑（目前已關閉冷卻保護）。';
+        } else {
+            if (!oneKeyOn) {
+                elHint.textContent = '⚠️ 目前已關閉「一鍵喝水」，「僅手動一鍵喝水」模式將不會自動或透過熱鍵喝水。';
+            } else if (guardOn) {
+                elHint.textContent = '💡 僅手動一鍵喝水（含冷卻保護）：按「一鍵喝水」才喝水，並在下方持續時間內略過重複按壓。';
+            } else {
+                elHint.textContent = '💡 僅手動一鍵喝水（無冷卻鎖）：每次按「一鍵喝水」都會直接送出設定的藥劑按鍵。';
+            }
+        }
     }
 }
 
@@ -1183,6 +1232,7 @@ function onOneKeyFlaskToggle() {
 function saveFlaskConfig(silent) {
     if (typeof ahk === 'undefined') return;
     var elOneKey = document.getElementById('enableOneKeyFlask');
+    var elGuard = document.getElementById('flaskCooldownGuard');
     ahk.AhkSaveFlaskConfig(
         document.getElementById('flaskMode').value,
         document.getElementById('mainSkill').value,
@@ -1194,7 +1244,8 @@ function saveFlaskConfig(silent) {
         document.getElementById('dur4').value,
         document.getElementById('dur5').value,
         elOneKey ? (elOneKey.checked ? 1 : 0) : 1,
-        silent ? 1 : 0
+        silent ? 1 : 0,
+        elGuard ? (elGuard.checked ? 1 : 0) : 1
     );
 }
 

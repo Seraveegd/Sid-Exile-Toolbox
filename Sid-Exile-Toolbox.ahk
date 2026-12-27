@@ -145,6 +145,7 @@ PoE2蛻變_X := 0, PoE2蛻變_Y := 0, PoE2增幅_X := 0, PoE2增幅_Y := 0, PoE2
 PoE2富豪_X := 0, PoE2富豪_Y := 0, PoE2崇高_X := 0, PoE2崇高_Y := 0, PoE2瓦爾_X := 0, PoE2瓦爾_Y := 0
 PoE2點金崇高滿詞 := 0
 清包掃描容許值 := 14
+藥劑冷卻防呆 := 1
 快捷鍵_F1 := "F1", 快捷鍵_F2 := "F2", 快捷鍵_F3 := "F3", 快捷鍵_F6 := "F6", 快捷鍵_F7 := "F7"
 快捷鍵_OpenUI := "F10", 快捷鍵_Space := "Space", 快捷鍵_Insert := "Insert", 快捷鍵_End := "End"
 快捷鍵_Inspect := "F4", 快捷鍵_Poe2Craft := "F6", 快捷鍵_Poe2Salvage := "F5", 快捷鍵_Poe2Reforge := "F8"
@@ -321,8 +322,10 @@ ApplyProfileDefaults(*) {
 		循環技能時間2 := "Off"
 	if (循環技能時間3 = "ERROR" || 循環技能時間3 = "")
 		循環技能時間3 := "Off"
-	if (藥劑觸發模式 = "ERROR" || 藥劑觸發模式 = "")
-		藥劑觸發模式 := "無"
+	if (藥劑觸發模式 = "ERROR" || 藥劑觸發模式 = "" || 藥劑觸發模式 = "無" || 藥劑觸發模式 = "純藥劑防呆")
+		藥劑觸發模式 := "僅手動一鍵喝水"
+	if (藥劑冷卻防呆 != 0 && 藥劑冷卻防呆 != 1)
+		藥劑冷卻防呆 := 1
 	if (使用技能時觸發的藥劑 = "ERROR" || 使用技能時觸發的藥劑 = "")
 		使用技能時觸發的藥劑 := 12345
 	if (一鍵喝水時觸發的藥劑 = "ERROR" || 一鍵喝水時觸發的藥劑 = "")
@@ -1003,6 +1006,7 @@ RemoveAlertToolTip(*) {
 	IniWrite(使用技能時觸發的藥劑, "sidtooldata.ini", sec, "使用技能時觸發的藥劑")
 	IniWrite(一鍵喝水時觸發的藥劑, "sidtooldata.ini", sec, "一鍵喝水時觸發的藥劑")
 	IniWrite(啟用一鍵喝水, "sidtooldata.ini", sec, "啟用一鍵喝水")
+	IniWrite(藥劑冷卻防呆, "sidtooldata.ini", sec, "藥劑冷卻防呆")
 	註冊動態連段熱鍵()
 	Return
 
@@ -1012,7 +1016,23 @@ RemoveAlertToolTip(*) {
 	sec := GetProfileIniSection("藥劑觸發數據")
 	defOneKey := (activeGameProfile = "PoE2") ? 0 : 1
 	主要技能 := IniRead("sidtooldata.ini", sec, "主要技能", "")
-	藥劑觸發模式 := IniRead("sidtooldata.ini", sec, "藥劑觸發模式", "")
+	rawMode := IniRead("sidtooldata.ini", sec, "藥劑觸發模式", "")
+	rawGuard := IniRead("sidtooldata.ini", sec, "藥劑冷卻防呆", "__UNSET__")
+	if (rawGuard = "__UNSET__" || rawGuard = "ERROR" || rawGuard = "")
+	{
+		if (rawMode = "無" || rawMode = "" || rawMode = "ERROR")
+			藥劑冷卻防呆 := 0
+		else
+			藥劑冷卻防呆 := 1
+	}
+	else
+	{
+		藥劑冷卻防呆 := (rawGuard = 1 || rawGuard = "1" || rawGuard = "true") ? 1 : 0
+	}
+	if (rawMode = "無" || rawMode = "純藥劑防呆" || rawMode = "" || rawMode = "ERROR")
+		藥劑觸發模式 := "僅手動一鍵喝水"
+	else
+		藥劑觸發模式 := rawMode
 	藥劑持續時間1 := IniRead("sidtooldata.ini", sec, "藥劑持續時間1", "")
 	藥劑持續時間2 := IniRead("sidtooldata.ini", sec, "藥劑持續時間2", "")
 	藥劑持續時間3 := IniRead("sidtooldata.ini", sec, "藥劑持續時間3", "")
@@ -1048,12 +1068,12 @@ IsGameInputAllowed()
 UseFlaskSlot(slotIdx)
 {
 	global 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
-	global 防呆藥水鎖1, 防呆藥水鎖2, 防呆藥水鎖3, 防呆藥水鎖4, 防呆藥水鎖5
+	global 防呆藥水鎖1, 防呆藥水鎖2, 防呆藥水鎖3, 防呆藥水鎖4, 防呆藥水鎖5, 藥劑冷卻防呆
 	if (!IsGameInputAllowed())
 		return
 	dur := 藥劑持續時間%slotIdx%
 	SetKeyDelay(0, 20)
-	if (Format("{:U}", Trim(dur)) = "OFF" || dur = "" || dur = "ERROR")
+	if (藥劑冷卻防呆 != 1 || Format("{:U}", Trim(dur)) = "OFF" || dur = "" || dur = "ERROR")
 	{
 		Send("{" . slotIdx . "}")
 	}
@@ -1643,12 +1663,7 @@ HK_Space_Label(*) {
 			OpenUISection("flask")
 			return
 		}
-		else if (藥劑觸發模式 = "無")
-		{
-			SetKeyDelay(0, 20)
-			Send(一鍵喝水時觸發的藥劑)
-		}
-		if (藥劑觸發模式 = "讀秒循環喝水")
+		else if (藥劑觸發模式 = "讀秒循環喝水")
 		{
 			SetKeyDelay(0, 20)
 			if !IsObject(timedFlaskActiveFlags)
@@ -1672,8 +1687,13 @@ HK_Space_Label(*) {
 			TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
 			return
 		}
-		if (藥劑觸發模式 = "純藥劑防呆")
+		else if (藥劑觸發模式 = "使用技能時喝水")
 		{
+			防呆藥水鎖1 := "無"
+			防呆藥水鎖2 := "無"
+			防呆藥水鎖3 := "無"
+			防呆藥水鎖4 := "無"
+			防呆藥水鎖5 := "無"
 			if InStr(一鍵喝水時觸發的藥劑, "1")
 				使用藥劑1()
 			if InStr(一鍵喝水時觸發的藥劑, "2")
@@ -1686,13 +1706,8 @@ HK_Space_Label(*) {
 				使用藥劑5()
 			TriggerNonFlaskKeys(一鍵喝水時觸發的藥劑)
 		}
-		if (藥劑觸發模式 = "使用技能時喝水")
+		else
 		{
-			防呆藥水鎖1 := "無"
-			防呆藥水鎖2 := "無"
-			防呆藥水鎖3 := "無"
-			防呆藥水鎖4 := "無"
-			防呆藥水鎖5 := "無"
 			if InStr(一鍵喝水時觸發的藥劑, "1")
 				使用藥劑1()
 			if InStr(一鍵喝水時觸發的藥劑, "2")
@@ -3040,7 +3055,7 @@ AhkRunLabel(mainWv, labelName) {
 	try (%labelName%())
 }
 
-AhkSaveFlaskConfig(mainWv, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, enableOneKey := 1, silent := 0) {
+AhkSaveFlaskConfig(mainWv, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1, dur2, dur3, dur4, dur5, enableOneKey := 1, silent := 0, cooldownGuard := 1) {
 	global
 	藥劑觸發模式:= triggerMode
 	主要技能:= skillKey
@@ -3052,6 +3067,7 @@ AhkSaveFlaskConfig(mainWv, triggerMode, skillKey, skillFlasks, spaceFlasks, dur1
 	藥劑持續時間4:= dur4
 	藥劑持續時間5:= dur5
 	啟用一鍵喝水 := (enableOneKey = 1 || enableOneKey = "1" || enableOneKey = "true") ? 1 : 0
+	藥劑冷卻防呆 := (cooldownGuard = 1 || cooldownGuard = "1" || cooldownGuard = "true") ? 1 : 0
 	儲存藥劑觸發紀錄()
 	讀取藥劑觸發紀錄()
 	註冊動態連段熱鍵()
@@ -3510,7 +3526,7 @@ return
 BuildHudOverviewText() {
 	global Toolbutton, autoCraftActive, 技能連段功能, 技1, 技2, 技3
 	global StopUser, 地雷模式, 地雷引爆鍵, 清包模式, 藥劑觸發模式, isPoEElevatedWarning
-	global activeGameProfile, WASD模式, safeZonePausedLoop, safeZonePausedFlask, 啟用一鍵喝水
+	global activeGameProfile, WASD模式, safeZonePausedLoop, safeZonePausedFlask, 啟用一鍵喝水, 藥劑冷卻防呆
 	profLabel := (activeGameProfile = "PoE2") ? "PoE 2" : "PoE 1"
 	if (WASD模式 = 1 || WASD模式 = "1" || WASD模式 = "true")
 		profLabel .= " (WASD保護)"
@@ -3519,6 +3535,7 @@ BuildHudOverviewText() {
 	loopLabel := (StopUser = 1) ? "運行中 (Ins)" : ((safeZonePausedLoop || safeZonePausedFlask) ? "安全區自動暫停中" : "待機 (Ins)")
 	mineLabel := (地雷模式 = "開啟") ? ("開啟 (引爆: " . 地雷引爆鍵 . ")") : "關閉"
 	oneKeyTxt := (啟用一鍵喝水 = 1 || 啟用一鍵喝水 = "1") ? "開啟" : "關閉"
+	guardTxt := (藥劑冷卻防呆 = 1 || 藥劑冷卻防呆 = "1") ? "開啟" : "關閉"
 	permLabel := (isPoEElevatedWarning && !A_IsAdmin) ? "⚠️ 權限不對等（遊戲為系統管理員）" : "正常"
 	txt := "=== Sid 流亡工具箱狀態總覽 ==="
 	txt .= "`n設定檔位：" . profLabel
@@ -3526,7 +3543,7 @@ BuildHudOverviewText() {
 	txt .= "`n技能連段：" . comboLabel
 	txt .= "`n循環技能：" . loopLabel
 	txt .= "`n自動地雷：" . mineLabel
-	txt .= "`n喝水模式：" . 藥劑觸發模式 . " (一鍵喝水:" . oneKeyTxt . ")"
+	txt .= "`n喝水模式：" . 藥劑觸發模式 . " (防呆:" . guardTxt . "｜一鍵:" . oneKeyTxt . ")"
 	txt .= "`n清包模式：" . 清包模式
 	txt .= "`n執行權限：" . permLabel
 	return txt
@@ -3974,6 +3991,7 @@ AhkGetSettings(mainWv) {
 	json:= "{"
 	json .= "`"flaskMode`":`"" . 藥劑觸發模式 . "`","
 	json .= "`"enableOneKeyFlask`":`"" . 啟用一鍵喝水 . "`","
+	json .= "`"flaskCooldownGuard`":`"" . 藥劑冷卻防呆 . "`","
 	json .= "`"mainSkill`":`"" . 主要技能 . "`","
 	json .= "`"skillFlasks`":`"" . 使用技能時觸發的藥劑 . "`","
 	json .= "`"spaceFlasks`":`"" . 一鍵喝水時觸發的藥劑 . "`","

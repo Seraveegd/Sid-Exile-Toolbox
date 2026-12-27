@@ -9,7 +9,8 @@
 <h2 id="english">English</h2>
 
 **Target game**: Path of Exile 1 & Path of Exile 2 (POE 1 & POE 2)  
-**Language**: AutoHotkey  
+**Language / UI**: AutoHotkey v2.0 + WebViewToo (Edge WebView2 + Bootstrap 5.3)  
+**Repository (Fork)**: https://github.com/Seraveegd/Sid-Exile-Toolbox  
 **License**: GNU AGPLv3 (open source, protects user freedom; derivatives must use the same license)
 
 ---
@@ -20,14 +21,14 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
 
 | Category | Feature | Hotkey |
 |----------|---------|--------|
-| General | Toggle settings panel (remembers last tab & PoE 1/2 profile) | `` ` `` |
+| General | Toggle settings panel (remembers last tab & PoE 1/2 profile) | F10 (customizable) |
 |          | Item / Weapon DPS / Waystone quick inspect | F4 |
-|          | Visual coordinate capture / screen preview overlay | F7 / UI `👁️` |
-| Combat | One-key flask / cyclic flask / flask anti-fail | Space (configured via UI) |
+|          | Visual coordinate capture (with top banner) / screen preview overlay | F7 / UI `👁️` |
+| Combat | One-key flask / cyclic flask / skill-triggered + Cooldown Guard | Space (configured via UI) |
 |        | Manual logout (F1 toggle to logout mode) | F1 (Win+F1 or UI toggle) |
 |        | Skill combo (with optional WASD protection for PoE 2) | Q/W/E/R/T/Mouse/Space |
 |        | Cycling skills (with Hideout/Town auto-pause) | Insert |
-| Inventory | One-key cleanup (auto / hold / scan) | F3 (Win+F3 or UI toggle) |
+| Inventory | One-key cleanup (auto / hold / 9-point color scan + tolerance) | F3 (Win+F3 or UI toggle) |
 | Trade & Party | Quick party request (non-blocking 10s double-tap confirmation) | End (Win+End or UI toggle) |
 | Mouse | Auto-click (`[Ctrl/Shift+LButton]`, wheel, etc.) | Ctrl/Shift+LButton / MButton |
 | **PoE 1 Only** | Auto detonate mines | Q/W/E/R/T (configured via UI) |
@@ -35,24 +36,24 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
 |                | One-key gem swap | CapsLock + 4 |
 |                | Auto crafting & socket/link/chrome rolling | F6 (Esc to stop) |
 | **PoE 2 Only** | Smart Salvage Bench (sockets / quality equipment) | F5 (Esc to stop) |
-|                | 3-to-1 Reforge Bench pipeline (skips unid/corrupted) | F8 (Esc to stop) |
-|                | Waystone & normal/magic base crafting pipeline | F6 (Esc to stop) |
-| System | AFK / Do-Not-Disturb / Auto-reply (3 modes) | F2 (Win+F2 or UI toggle) |
+|                | 3-to-1 Reforge Bench pipeline (skips unid/corrupted/unplaceable) | F8 (Esc to stop) |
+|                | Waystone & normal/magic base crafting (supports Alch+Exalt full-mod) | F6 (Esc to stop) |
+| System | AFK / Do-Not-Disturb / Auto-reply (custom text for all 3 modes) | F2 (Win+F2 or UI toggle) |
 |        | Pause tool (restore keyboard) | F9 |
 |        | Reload tool / Exit tool | F11 / F12 |
 | Mode Detection | Text / game mode auto switch | Enter / Ctrl+F / paste / hold LButton (or RButton in WASD mode) |
 
 **Advanced Settings**:
-- **Tray Icon / `` ` `` Hotkey**: Open the resolution-aware Neutron UI (**automatic PoE 1 / PoE 2 profile separation** & tray quick switches)
-  - Overview & Quick Switches (global preferences: WASD protection, Hideout auto-pause, Capsule/Icon HUD, silent startup, 4K auto UI scale + one-click master switches)
+- **Tray Icon / `F10` Hotkey**: Open the resolution-aware WebViewToo UI (**automatic PoE 1 / PoE 2 profile separation** & tray quick switches)
+  - Overview & Quick Switches (global preferences: WASD protection, Hideout auto-pause, dark translucent Capsule/Icon HUD, silent startup, WebView2 UI scale + one-click master switches)
   - Hotkeys & Guides (customizable keyboard/mouse side-button hotkeys, F4 inspect, Tujen / Gem Swap / PoE 2 bench quick guides)
-  - Coordinate & color anchors (**F7** capture + **👁️ visual dot & label overlay preview**)
-  - Inventory cleanup settings (ignore matrix, empty-bag color calibration button, PoE 1 portal scroll refill)
-  - Flask trigger settings & Merged Skill Combo / Cycling skills (automatic Hideout/Town pause via `Client.txt`)
+  - Coordinate & color anchors (**F7** capture with top translucent guide banner + **👁️ visual dot & label overlay preview**)
+  - Inventory cleanup settings (ignore matrix, 9-point empty-bag color calibration & tolerance selector, PoE 1 portal scroll refill)
+  - Flask trigger settings (3 trigger modes + independent Cooldown Guard switch) & Merged Skill Combo / Cycling skills (automatic Hideout/Town pause via `Client.txt`)
   - Mouse auto-click & Auto detonate mines (**PoE 1** mines auto-hidden under PoE 2)
   - Auto crafting (**PoE 1**, **F6**) & Waystone/Base crafting (**PoE 2**, **F6**) with **🧪 dry-run rule scanner**
-  - Links to price-check tool & author Sid's website
-- **Win + F1 / F2 / F3 / End**: In-game mode toggles (synced live with UI)
+  - External links: [Exile Appraiser](https://github.com/Hsiung-Shao/exile-appraiser), Sid's original website, and this [Fork repository](https://github.com/Seraveegd/Sid-Exile-Toolbox)
+- **Win + F1 / F2 / F3 / End**: In-game mode toggles (synced live with UI & dark capsule toast overlays)
 
 ## 📺 Tutorials
 
@@ -80,21 +81,20 @@ This software is for personal study and exchange only, limited to personal game 
 ## 📖 Quick Start
 
 ### 1. Requirements
-- Install [AutoHotkey v1.1](https://www.autohotkey.com/)
-- > ⚠️ This tool is built on AHK **v1.1**; do not install v2, as the syntax is incompatible.
+- Run the compiled `Sid-Exile-Toolbox.exe` directly, **or** install [AutoHotkey v2.0](https://www.autohotkey.com/) to run `Sid-Exile-Toolbox.ahk` from source (Edge WebView2 Runtime required, built into Windows 10/11).
 - This tool only supports **Path of Exile windowed mode** (fullscreen windowed or windowed)
 
 ### 2. Download and Run
 Click `Code` in the top-right → `Download ZIP`, or clone with Git:
 
 ```bash
-git clone https://github.com/Sid-1996/Sid-Exile-Toolbox.git
+git clone https://github.com/Seraveegd/Sid-Exile-Toolbox.git
 ```
 
-After extracting, double-click `Sid-Exile-Toolbox.ahk` to start.
+After extracting, launch `Sid-Exile-Toolbox.exe` (or double-click `Sid-Exile-Toolbox.ahk` with AHK v2.0 installed).
 
 ### 3. Initial Setup
-1. Open the menu via **Tray Icon** or `` ` `` and switch/confirm **PoE 1** or **PoE 2** profile (also switches automatically when focusing the game window)
+1. Open the menu via **Tray Icon** or **F10** and switch/confirm **PoE 1** or **PoE 2** profile (also switches automatically when focusing the game window)
 2. Go to **📍 Coordinate & Color Setup** and press **F7** to capture **Enter dialog box (1)(2)** and **Bag top-left / bottom-right**, then click **👁️ Preview** to visually verify alignment on screen
 3. Configure your flasks, combos (enable WASD mode for PoE 2), and crafting/bench coordinates as needed
 
@@ -118,7 +118,10 @@ Settings are stored in `sidtooldata.ini`, with automatic separate sections for *
 
 | File | Purpose |
 |------|---------|
-| `Sid-Exile-Toolbox.ahk` | Main program script |
+| `Sid-Exile-Toolbox.ahk` | Main AutoHotkey v2.0 script |
+| `Sid-Exile-Toolbox.exe` | Compiled standalone executable |
+| `Lib/WebViewToo.ahk` | Edge WebView2 GUI bridge |
+| `ui/` | Bootstrap 5.3 UI (`ui.html`, `ui.css`, `ui.js`, `vendor/`) |
 | `sidtooldata.ini` | Settings file (auto-generated) |
 
 > ⚠️ `.ini` files are included in `.gitignore`; personal coordinate data will not be uploaded.
@@ -155,7 +158,8 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 <h2 id="chinese">繁體中文</h2>
 
 **適用遊戲**：Path of Exile 1 & Path of Exile 2（流亡黯道 1 代 & 2 代）  
-**開發語言**：AutoHotkey  
+**開發語言 / 介面**：AutoHotkey v2.0 + WebViewToo（Edge WebView2 + Bootstrap 5.3）  
+**專案分支 (Fork)**：https://github.com/Seraveegd/Sid-Exile-Toolbox  
 **授權**：GNU AGPLv3（開源、保障使用者自由，衍生軟體需以同授權釋出）
 
 ---
@@ -166,14 +170,14 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 
 | 類別 | 功能 | 熱鍵 |
 |------|------|------|
-| 一般與設定 | 開啟／關閉設定面板（記憶上次分頁與 PoE 1/2 檔位） | `` ` `` |
+| 一般與設定 | 開啟／關閉設定面板（記憶上次分頁與 PoE 1/2 檔位） | F10（可自訂） |
 |            | 裝備／武器 DPS／換界石一鍵數值快檢 | F4 |
-|            | 座標抓取 ／ 畫面圓點與標籤視覺化預覽 | F7 ／ UI `👁️` |
-| 戰鬥輔助 | 一鍵喝水 / 讀秒循環喝水 / 藥劑防呆 | Space (於介面設定) |
+|            | 座標抓取（含頂部導引橫幅） ／ 畫面圓點與標籤視覺化預覽 | F7 ／ UI `👁️` |
+| 戰鬥輔助 | 僅手動一鍵 / 讀秒循環 / 施放技能觸發 + 冷卻防重按保護 | Space (於介面設定) |
 |          | 手動返角 (F1 切換至返角模式) | F1 (Win+F1 或介面切換) |
 |          | 技能連段（PoE 2 支援 WASD 移動保護） | Q/W/E/R/T/滑鼠/Space |
 |          | 循環使用技能（進藏身處／城鎮自動暫停） | Insert |
-| 背包管理 | 一鍵清包 (自動 / 按壓 / 掃描) | F3 (Win+F3 或介面切換) |
+| 背包管理 | 一鍵清包 (自動 / 按壓 / 9 點採樣掃描 + 容許度調整) | F3 (Win+F3 或介面切換) |
 | 交易組隊 | 快速申請組隊 (遊戲內 10 秒雙按二次確認，不搶焦點) | End (Win+End 或介面切換) |
 | 滑鼠輔助 | 滑鼠連點（預設 `[Ctrl / Shift + 左鍵]` 存倉做裝雙用） | Ctrl/Shift+左鍵 / 滾輪中鍵 |
 | **PoE 1 專屬** | 自動引爆地雷 / 地雷杖 | Q/W/E/R/T (於介面設定) |
@@ -181,22 +185,23 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 |                | 一鍵快速交換寶石 | CapsLock + 4 |
 |                | 自動洗詞與工匠/連結/幻色加工 | F6 (Esc 或再按停止) |
 | **PoE 2 專屬** | 智慧回收台（僅回收帶洞／品質裝） | F5 (Esc 或再按停止) |
-|                | 3 合 1 重鑄台（略過未鑑定與已汙染，滿 3 獻祭 2 秒取回） | F8 (Esc 或再按停止) |
-|                | 換界石批次加工與白／藍底材篩選 | F6 (Esc 或再按停止) |
-| 系統控制 | 暫離/勿擾/自動回復 (三模式切換) | F2 (Win+F2 或介面切換) |
+|                | 3 合 1 重鑄台（略過未鑑定／已汙染／不可放入物品，滿 3 獻祭 2 秒取回） | F8 (Esc 或再按停止) |
+|                | 換界石批次加工（支援點金＋崇高滿詞）與白／藍底材篩選 | F6 (Esc 或再按停止) |
+| 系統控制 | 暫離/勿擾/自動回復 (三模式均支援自訂文字) | F2 (Win+F2 或介面切換) |
 |          | 暫停工具 (回復鍵盤) | F9 |
 |          | 重新載入工具 / 結束工具 | F11 / F12 |
 | 模式偵測 | 文字/遊戲模式自動切換 | Enter / Ctrl+F / 貼上物品 / 長按左鍵 (WASD模式含右鍵) |
 
 **進階設定**：  
-- **系統匣圖示 ／ `` ` `` 快捷鍵**：開啟自動適配 4K/2K/1080p 解析度的設定菜單（**依 PoE 1 / PoE 2 自動隔離頁面與功能**，支援系統匣右鍵快速切換）  
-  - ⚙️ 總覽與快速開關（全域偏好：WASD 保護、藏身處暫停、狀態 HUD 圖示/膠囊模式、靜默啟動、介面字體縮放 ＋ 各功能一鍵總開關看板）  
+- **系統匣圖示 ／ `F10` 快捷鍵**：開啟基於 WebView2 + Bootstrap 5.3 的設定菜單（**依 PoE 1 / PoE 2 自動隔離頁面與功能**，支援系統匣右鍵快速切換）  
+  - ⚙️ 總覽與快速開關（全域偏好：WASD 保護、藏身處暫停、深色半透明 HUD 圖示/膠囊模式、靜默啟動、介面縮放比例 ＋ 各功能一鍵總開關看板）  
   - ⌨️ 快捷鍵與說明（支援鍵盤／滑鼠側鍵錄製，F4 快檢、圖貞、換寶石與回收／重鑄操作說明）  
-  - 📍 座標與顏色定位（**F7** 抓取座標，並支援點擊 **👁️ 視覺化預覽**於畫面直接繪出圓點與標籤）  
-  - 🎒 清包設置（60 格保留矩陣、空包背景色一鍵校準、PoE 1 補充傳送卷軸）  
-  - 🧪 藥劑觸發、⚔️ 技能連段與循環（支援藏身處自動暫停）、🖱️ 連點與地雷輔助（**PoE 1** 地雷於 PoE 2 自動隱藏）  
+  - 📍 座標與顏色定位（**F7** 抓取座標並於螢幕頂部顯示半透明導引橫幅，支援點擊 **👁️ 視覺化預覽**於畫面直接繪出圓點與標籤）  
+  - 🎒 清包設置（60 格保留矩陣、9 點空包背景色校準與色差容許度調整、PoE 1 補充傳送卷軸）  
+  - 🧪 藥劑觸發（三種觸發模式 ＋ 獨立「冷卻防重按保護」開關）、⚔️ 技能連段與循環（支援藏身處自動暫停）、🖱️ 連點與地雷輔助（**PoE 1** 地雷於 PoE 2 自動隱藏）  
   - 🔮 自動洗詞（**PoE 1**）、🔧 換界石 & 做裝（**PoE 2**），內建 **🧪 不耗通貨規則乾跑試掃** 與正則即時驗證  
-- **Win + F1 / F2 / F3 / End**：遊戲內快速切換對應模式（與介面即時雙向同步）
+  - 🔗 外部連結：查價工具（[Exile Appraiser](https://github.com/Hsiung-Shao/exile-appraiser)）、Sid 原作者官方網站、本 [Fork 專案 GitHub](https://github.com/Seraveegd/Sid-Exile-Toolbox)
+- **Win + F1 / F2 / F3 / End**：遊戲內快速切換對應模式（與介面及深色半透明膠囊 Toast 提示即時同步）
 
 ## 📺 教學影片與圖片
 
@@ -224,21 +229,20 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 ## 📖 快速入門
 
 ### 1. 環境需求
-- 安裝 [AutoHotkey v1.1](https://www.autohotkey.com/)
-- > ⚠️ 本工具基於 AHK **v1.1**，請勿安裝 v2，兩者語法不相容。
+- 直接執行已編譯的 `Sid-Exile-Toolbox.exe`，**或**安裝 [AutoHotkey v2.0](https://www.autohotkey.com/) 以原始碼啟動 `Sid-Exile-Toolbox.ahk`（需具備 Edge WebView2 Runtime，Windows 10/11 預設內建）。
 - 本工具僅支援 **Path of Exile 視窗模式**（全螢幕視窗化或視窗化）
 
 ### 2. 下載與執行
 點選右上角 `Code` → `Download ZIP`，或使用 Git 克隆：
 
 ```bash
-git clone https://github.com/Sid-1996/Sid-Exile-Toolbox.git
+git clone https://github.com/Seraveegd/Sid-Exile-Toolbox.git
 ```
 
-解壓後雙擊 `Sid-Exile-Toolbox.ahk` 即可啟動。
+解壓後直接啟動 `Sid-Exile-Toolbox.exe`（或於安裝 AHK v2.0 後雙擊 `Sid-Exile-Toolbox.ahk`）即可使用。
 
 ### 3. 初始設定
-1. 點擊右下角**系統匣圖示**或按 `` ` `` 打開設定面板（可切換或隨遊戲視窗自動對應 **PoE 1** / **PoE 2** 檔位）
+1. 點擊右下角**系統匣圖示**或按 **F10** 打開設定面板（可切換或隨遊戲視窗自動對應 **PoE 1** / **PoE 2** 檔位）
 2. 進入「📍 **座標與顏色定位設置**」按 **F7** 抓取 **Enter 對話框 (1)(2) 黑幕**與 **背包首末格**，並可點擊 **👁️ 預覽**在遊戲畫面上直接確認圓點與標籤是否對準
 3. 依需求調整喝水、連段（PoE 2 建議開啟 WASD 保護）或工作台／洗詞座標即可開始使用
 
@@ -262,7 +266,10 @@ git clone https://github.com/Sid-1996/Sid-Exile-Toolbox.git
 
 | 檔案 | 用途 |
 |------|------|
-| `Sid-Exile-Toolbox.ahk` | 主程式腳本 |
+| `Sid-Exile-Toolbox.ahk` | 主程式腳本（AutoHotkey v2.0） |
+| `Sid-Exile-Toolbox.exe` | 已編譯的獨立執行檔 |
+| `Lib/WebViewToo.ahk` | Edge WebView2 介面橋接函式庫 |
+| `ui/` | Bootstrap 5.3 設定介面（`ui.html`、`ui.css`、`ui.js`、`vendor/`） |
 | `sidtooldata.ini` | 設定檔（自動產生） |
 
 > ⚠️ `.ini` 檔案已納入 `.gitignore`，不會上傳個人座標資訊。
