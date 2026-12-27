@@ -20,15 +20,21 @@ SetWorkingDir(A_ScriptDir)
 
 if A_IsCompiled
 {
-	DirCreate(A_ScriptDir . "\ui")
-	FileInstall("ui\ui.html", "ui\ui.html", 1)
-	FileInstall("ui\ui.css", "ui\ui.css", 1)
-	FileInstall("ui\ui.js", "ui\ui.js", 1)
-	FileInstall("ui\bootstrap.min.css", "ui\bootstrap.min.css", 1)
-	FileInstall("ui\bootstrap.min.js", "ui\bootstrap.min.js", 1)
-	if !DirExist(A_ScriptDir . "\Lib\64bit")
-		DirCreate(A_ScriptDir . "\Lib\64bit")
-	FileInstall("Lib\64bit\WebView2Loader.dll", "Lib\64bit\WebView2Loader.dll", 1)
+	try {
+		if !DirExist(A_ScriptDir . "\ui")
+			DirCreate(A_ScriptDir . "\ui")
+		FileInstall("ui\ui.html", "ui\ui.html", 1)
+		FileInstall("ui\ui.css", "ui\ui.css", 1)
+		FileInstall("ui\ui.js", "ui\ui.js", 1)
+		FileInstall("ui\bootstrap.min.css", "ui\bootstrap.min.css", 1)
+		FileInstall("ui\bootstrap.min.js", "ui\bootstrap.min.js", 1)
+	}
+	try {
+		if !DirExist(A_ScriptDir . "\Lib\64bit")
+			DirCreate(A_ScriptDir . "\Lib\64bit")
+		if !FileExist(A_ScriptDir . "\Lib\64bit\WebView2Loader.dll")
+			FileInstall("Lib\64bit\WebView2Loader.dll", "Lib\64bit\WebView2Loader.dll", 1)
+	}
 }
 
 #Include Lib\WebViewToo.ahk
@@ -68,7 +74,8 @@ class WinBridge {
 	}
 }
 
-global mainWv := WebViewGui("+Resize -Caption -DPIScale", "Sid 流亡工具箱 - 菜單設置")
+wvDllPath := FileExist(A_ScriptDir . "\Lib\64bit\WebView2Loader.dll") ? (A_ScriptDir . "\Lib\64bit\WebView2Loader.dll") : (A_ScriptDir . "\WebView2Loader.dll")
+global mainWv := WebViewGui("+Resize -Caption -DPIScale", "Sid 流亡工具箱 - 菜單設置", , {DllPath: wvDllPath, DataDir: A_Temp . "\SidExileToolbox_WV2"})
 mainWv.OnEvent("Close", (*) => (mainWv.Hide(), 1))
 mainWv.Control.wv.AddHostObjectToScript("ahk", AhkDispatch())
 mainWv.Control.wv.AddHostObjectToScript("winCtrl", WinBridge())
@@ -144,6 +151,8 @@ PoE2點金崇高滿詞 := 0
 activeDynSkillKeys := Map()
 Toolbutton := 0, autoCraftActive := false, heldDetonateKey := ""
 開始時間 := "", 右鍵開始時間 := ""
+捕捉模式 := 0, 捕捉類型 := "", 捕捉代號 := 0
+timedFlaskActiveFlags := [0, 0, 0, 0, 0], safeZoneSavedFlaskFlags := []
 
 LoadActiveProfileSettings()
 讀取討價還價定位()
@@ -2359,27 +2368,43 @@ RefillPortalScroll()
 return
 
 }
-快速掃描背包顏色並儲存(*) {
-	global
-	迴圈狀態:= 0
-	掃描顏色Array:= []
-	ToolTip("開始掃描背包顏色...", 0, 0, 1)
+CaptureBagGridColors() {
+	global 掃描開始左上_X, 掃描開始左上_Y, 掃描開始右下_X, 掃描開始右下_Y, 掃描水平數量, 掃描垂直數量, 背包步長_X, 背包步長_Y
+	colors := []
+	x0 := Round(掃描開始左上_X)
+	y0 := Round(掃描開始左上_Y)
+	w := Max(1, Round(掃描開始右下_X - 掃描開始左上_X) + 2)
+	h := Max(1, Round(掃描開始右下_Y - 掃描開始左上_Y) + 2)
+	hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
+	hdcMem := DllCall("CreateCompatibleDC", "Ptr", hdcScreen, "Ptr")
+	hbm := DllCall("CreateCompatibleBitmap", "Ptr", hdcScreen, "Int", w, "Int", h, "Ptr")
+	hOld := DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hbm, "Ptr")
+	DllCall("BitBlt", "Ptr", hdcMem, "Int", 0, "Int", 0, "Int", w, "Int", h, "Ptr", hdcScreen, "Int", x0, "Int", y0, "UInt", 0x00CC0020)
 	Loop 掃描水平數量
 	{
-		colIdx:= A_Index
-		PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
+		colIdx := A_Index
+		px := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X) - x0
 		Loop 掃描垂直數量
 		{
-			rowIdx:= A_Index
-			PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-			pcol := PixelGetColor(PosX, PosY)
-			掃描顏色Array.Push(pcol)
-			迴圈狀態:= 迴圈狀態 + 1
-			背包初始顏色[迴圈狀態] := pcol
+			rowIdx := A_Index
+			py := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y) - y0
+			bgr := DllCall("GetPixel", "Ptr", hdcMem, "Int", px, "Int", py, "UInt")
+			colors.Push(Format("0x{:02X}{:02X}{:02X}", bgr & 0xFF, (bgr >> 8) & 0xFF, (bgr >> 16) & 0xFF))
 		}
-		ToolTip("掃描進度: " . 迴圈狀態 . " / 60", 0, 22, 2)
 	}
-	ToolTip("", , , 2)
+	DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hOld)
+	DllCall("DeleteObject", "Ptr", hbm)
+	DllCall("DeleteDC", "Ptr", hdcMem)
+	DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcScreen)
+	return colors
+}
+
+快速掃描背包顏色並儲存(*) {
+	global
+	ToolTip("開始掃描背包顏色...", 0, 0, 1)
+	掃描顏色Array := CaptureBagGridColors()
+	for idx, val in 掃描顏色Array
+		背包初始顏色[idx] := val
 	ToolTip("", , , 1)
 	; 掃描完成後批次寫入 INI
 	sec := GetProfileIniSection("快速掃描顏色")
@@ -2413,6 +2438,10 @@ AhkCalibrateBagColors(mainWv) {
 一鍵清包(*) {
 	global
 cleanF3Key:= CleanKeyName(快捷鍵_F3)
+if (InStr(清包模式, "按壓"))
+	ToolTip("鬆開[" . cleanF3Key . "]停止。", 0, 22, 3)
+else if (InStr(清包模式, "自動"))
+	ToolTip("按[Esc]或[~]停止。", 0, 22, 3)
 Send("{ctrl down}")
 Loop 掃描水平數量
 {
@@ -2448,7 +2477,6 @@ PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
 MouseClick(, PosX, PosY, 1, 0)
 	if (InStr(清包模式, "按壓"))
 	{
-		ToolTip("鬆開[" . cleanF3Key . "]停止。", 0, 22, 3)
 		if not(GetKeyState(cleanF3Key,"P"))
 		{
 		Send("{ctrl up}")
@@ -2459,7 +2487,6 @@ MouseClick(, PosX, PosY, 1, 0)
 	}
 	if (InStr(清包模式, "自動"))
 	{
-		ToolTip("按[Esc]或[~]停止。", 0, 22, 3)
 		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
 		Send("{" . cleanF3Key . " up}")
@@ -2477,59 +2504,51 @@ return
 }
 快速掃描並存倉(*) {
 	global
-迴圈狀態:= 0
-CoordMode("Pixel", "Screen")
-global 存倉掃描顏色Array:= []
-{
- 存倉掃描顏色Array:= []
- Send("{ctrl down}")
- Loop 掃描水平數量
+	迴圈狀態:= 0
+	CoordMode("Pixel", "Screen")
+	ToolTip("掃描背包並存倉中，按[Esc]或[~]停止。", 0, 0, 1)
+	global 存倉掃描顏色Array := CaptureBagGridColors()
+	Send("{ctrl down}")
+	Loop 掃描水平數量
 	{
-	if (GetKeyState("Esc","P") || GetKeyState("~","P"))
-	{
-	Send("{ctrl up}")
-	Send("{Shift up}")
-	ToolTip("", , , 3)
-	ToolTip("", , , 2)
-	ToolTip("", , , 1)
-	Break
-	Return
-	}
-	colIdx:= A_Index
-	PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-	Loop 掃描垂直數量
-		{
-		rowIdx:= A_Index
 		if (GetKeyState("Esc","P") || GetKeyState("~","P"))
 		{
-		Send("{ctrl up}")
-		Send("{Shift up}")
-		ToolTip("", , , 3)
-		ToolTip("", , , 2)
-		ToolTip("", , , 1)
-		Break
-		Return
+			Send("{ctrl up}")
+			Send("{Shift up}")
+			ToolTip("", , , 3)
+			ToolTip("", , , 2)
+			ToolTip("", , , 1)
+			return
 		}
-		PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
-		ToolTip("掃描: " PosX "/" PosY "，按[Esc]或[~]停止。", 0, 0, 1)
-		pcol2 := PixelGetColor(PosX, PosY)
-		存倉掃描顏色Array.Push(pcol2)
-		迴圈狀態:= 迴圈狀態 +1
-		ToolTip("掃描格子數: " 迴圈狀態 " /60 ，按[Esc]或[~]停止。", 0, 22, 2)
+		colIdx:= A_Index
+		PosX:= Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
+		Loop 掃描垂直數量
+		{
+			rowIdx:= A_Index
+			if (GetKeyState("Esc","P") || GetKeyState("~","P"))
+			{
+				Send("{ctrl up}")
+				Send("{Shift up}")
+				ToolTip("", , , 3)
+				ToolTip("", , , 2)
+				ToolTip("", , , 1)
+				return
+			}
+			迴圈狀態:= 迴圈狀態 + 1
 			if (清包保留Array[迴圈狀態])
 				continue
-			if (!IsColorWithinTolerance(pcol2, 背包初始顏色.Get(迴圈狀態, "error"), 12))
+			if (!IsColorWithinTolerance(存倉掃描顏色Array[迴圈狀態], 背包初始顏色.Get(迴圈狀態, "error"), 12))
 			{
-			MouseClick(, PosX, PosY, 1, 0)
+				PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
+				MouseClick(, PosX, PosY, 1, 0)
 			}
 		}
 	}
- ToolTip("", , , 3)
- ToolTip("", , , 2)
+	ToolTip("", , , 3)
+	ToolTip("", , , 2)
  ToolTip("", , , 1)
  ShowTip("背包已淨空或停止。 ")
  Send("{ctrl up}")
-}
 return
 
 	;[F7座標定位區]------------------------------------------------------------------------------------------------------
@@ -3488,10 +3507,10 @@ IsProcessElevated(pid) {
 		return true
 	hTok := 0
 	elev := 0
-	if DllCall("Advapi32\OpenProcessToken", "Ptr", hProc, "UInt", 0x0008, "Ptr*", hTok)
+	if DllCall("Advapi32\OpenProcessToken", "Ptr", hProc, "UInt", 0x0008, "Ptr*", &hTok)
 	{
 		retLen := 0
-		if DllCall("Advapi32\GetTokenInformation", "Ptr", hTok, "Int", 20, "UInt*", elev, "UInt", 4, "UInt*", retLen)
+		if DllCall("Advapi32\GetTokenInformation", "Ptr", hTok, "Int", 20, "UInt*", &elev, "UInt", 4, "UInt*", &retLen)
 		{
 			DllCall("CloseHandle", "Ptr", hTok)
 			DllCall("CloseHandle", "Ptr", hProc)
@@ -5092,15 +5111,15 @@ UseCurrencyOnTarget(currX, currY, tgtX, tgtY, delayMs, statKey := "")
 	ReleaseInputModifiers()
 	MouseMove(currX, currY, 0)
 	Sleep(45)
-	Click("Right, Down")
+	Click("Right Down")
 	Sleep(30)
-	Click("Right, Up")
+	Click("Right Up")
 	Sleep(50)
 	MouseMove(tgtX, tgtY, 0)
 	Sleep(45)
-	Click("Left, Down")
+	Click("Left Down")
 	Sleep(30)
-	Click("Left, Up")
+	Click("Left Up")
 	jitter := Random(0, 25)
 	Sleep((delayMs + jitter))
 }
@@ -5939,23 +5958,25 @@ CopyPoe2SlotQuick(tgtX, tgtY, useAdv := false)
 {
 	ReleaseInputModifiers()
 	MouseMove(tgtX, tgtY, 0)
-	Sleep(35)
+	Sleep(45)
 	A_Clipboard := ""
 	Send("^c")
 	clipOk := ClipWait(0.15)
+	ReleaseInputModifiers()
 	if (!clipOk || A_Clipboard = "")
 		return ""
 	basicText := A_Clipboard
 	if (!useAdv)
 		return basicText
-	if (IsNormalRarityText(basicText))
+	if (IsNormalRarityText(basicText) || RegExMatch(basicText, "im)^(?:Corrupted|已汙染|已腐化|Unidentified|未鑑定)\s*$"))
 		return basicText
 	A_Clipboard := ""
 	Send("^!c")
 	clipOk2 := ClipWait(0.22)
+	ReleaseInputModifiers()
+	Sleep(25)
 	if (clipOk2 && A_Clipboard != "")
 		return A_Clipboard
-	ReleaseInputModifiers()
 	return basicText
 }
 
@@ -6055,9 +6076,9 @@ ExecutePoe2BenchTask(taskMode)
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
-	OpenUISection((scopeMode = "poe1") ? "craft" : "poe2bench")
+	OpenUISection("poe2bench")
 	try {
-		WebCallJS("highlightLastCraftSummary", scopeMode)
+		WebCallJS("highlightLastCraftSummary", "poe2")
 	}
 }
 
@@ -6136,17 +6157,17 @@ RunPoe2ReforgeBench()
 		OpenUISection("anchor")
 		return
 	}
-	delayMs := (PoE2延遲 >= 40) ? PoE2延遲 : 120
 	scannedItems := 0
 	skippedBad := 0
-	batchCount := 0
 	merged := 0
+	rarityOrder := ["Normal", "Magic", "Rare", "Unique"]
+	rarityBuckets := Map("Normal", [], "Magic", [], "Rare", [], "Unique", [])
 
 	Loop 12
 	{
 		colIdx := A_Index
 		slotX := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X)
-		ShowTip("🔍 重鑄台流水線：第 " . colIdx . "/12 欄（已投入 " . scannedItems . " / 已獻祭 " . merged . " 次）", 3000)
+		ShowTip("🔍 重鑄台掃描分類中：第 " . colIdx . "/12 欄...", 3000)
 		Loop 5
 		{
 			if (IsPoe2CraftStopped())
@@ -6163,54 +6184,13 @@ RunPoe2ReforgeBench()
 			if (itemText = "")
 				continue
 			info := ParsePoEItemInfo(itemText)
-			if (info.isCorrupted || info.isUnidentified)
+			if (info.isCorrupted || info.isUnidentified || !rarityBuckets.Has(info.rarity))
 			{
 				skippedBad++
 				continue
 			}
 			scannedItems++
-			CtrlClickAt(slotX, slotY, 85)
-			if (CopyPoe2SlotQuick(slotX, slotY, false) != "")
-			{
-				; 若一般 CtrlClickAt 未成功送入重鑄台，改用左 Ctrl + MouseClick 重試一次
-				ReleaseInputModifiers()
-				MouseMove(slotX, slotY, 0)
-				Sleep(65)
-				Send("{LCtrl down}")
-				Sleep(70)
-				MouseClick("Left", slotX, slotY, 1, 0)
-				Sleep(70)
-				Send("{LCtrl up}")
-				Sleep(110)
-				if (CopyPoe2SlotQuick(slotX, slotY, false) != "")
-				{
-					ShowTip("⚠️ Ctrl+點擊未能將物品放入重鑄台，請確認重鑄台視窗已開啟且該格物品可放入！", 8000)
-					return
-				}
-			}
-			batchCount++
-			if (batchCount >= 3)
-			{
-				ReleaseInputModifiers()
-				MouseMove(PoE2重鑄鈕_X, PoE2重鑄鈕_Y, 0)
-				Sleep(50)
-				Click("Down")
-				Sleep(40)
-				Click("Up")
-				Loop 20
-				{
-					if (IsPoe2CraftStopped())
-					{
-						ShowTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
-						return
-					}
-					Sleep(100)
-				}
-				CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 100)
-				merged++
-				craftStats["重鑄合成"] := merged
-				batchCount := 0
-			}
+			rarityBuckets[info.rarity].Push({x: slotX, y: slotY})
 		}
 	}
 
@@ -6219,16 +6199,76 @@ RunPoe2ReforgeBench()
 		ShowTip(BuildItemReadFailHint("重鑄台與背包"), 8000)
 		return
 	}
-	skipNote := (skippedBad > 0) ? ("（已略過未鑑定／已汙染 " . skippedBad . " 件）") : ""
+
+	for _, rName in rarityOrder
+	{
+		bucket := rarityBuckets[rName]
+		while (bucket.Length >= 3)
+		{
+			if (IsPoe2CraftStopped())
+			{
+				ShowTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
+				return
+			}
+			ShowTip("⚒️ 重鑄台合成中（" . rName . " 3合1｜已完成 " . merged . " 次）...", 3500)
+			Loop 3
+			{
+				itemPos := bucket.RemoveAt(1)
+				CtrlClickAt(itemPos.x, itemPos.y, 85)
+				if (CopyPoe2SlotQuick(itemPos.x, itemPos.y, false) != "")
+				{
+					ReleaseInputModifiers()
+					MouseMove(itemPos.x, itemPos.y, 0)
+					Sleep(65)
+					Send("{LCtrl down}")
+					Sleep(70)
+					MouseClick("Left", itemPos.x, itemPos.y, 1, 0)
+					Sleep(70)
+					Send("{LCtrl up}")
+					Sleep(110)
+					if (CopyPoe2SlotQuick(itemPos.x, itemPos.y, false) != "")
+					{
+						ShowTip("⚠️ Ctrl+點擊未能將物品放入重鑄台，請確認重鑄台視窗已開啟且該格物品可放入！", 8000)
+						return
+					}
+				}
+			}
+
+			ReleaseInputModifiers()
+			Sleep(120)
+			MouseMove(PoE2重鑄鈕_X, PoE2重鑄鈕_Y, 0)
+			Sleep(80)
+			MouseClick("Left", PoE2重鑄鈕_X, PoE2重鑄鈕_Y, 1, 0, "D")
+			Sleep(60)
+			MouseClick("Left", PoE2重鑄鈕_X, PoE2重鑄鈕_Y, 1, 0, "U")
+			Loop 20
+			{
+				if (IsPoe2CraftStopped())
+				{
+					ShowTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
+					return
+				}
+				Sleep(100)
+			}
+			CtrlClickAt(PoE2重鑄果_X, PoE2重鑄果_Y, 100)
+			merged++
+			craftStats["重鑄合成"] := merged
+		}
+	}
+
+	leftoverCnt := 0
+	for _, rName in rarityOrder
+		leftoverCnt += rarityBuckets[rName].Length
+	skipNote := (skippedBad > 0) ? ("（已略過不可用／未鑑定／已汙染 " . skippedBad . " 件）") : ""
 	if (merged > 0)
 	{
 		SoundBeep(750, 200)
-		remNote := (batchCount > 0) ? ("（重鑄台尚餘 " . batchCount . " 件未滿 3 件）") : ""
+		remNote := (leftoverCnt > 0) ? ("（背包尚餘 " . leftoverCnt . " 件同稀有度不足 3 件）") : ""
 		ShowTip("🎉 PoE 2 重鑄台 3 合 1 完成！共獻祭 " . merged . " 次。" . remNote . skipNote, 8000)
 	}
 	else
 	{
-		ShowTip("ℹ️ 已放入 " . batchCount . " 件物品至重鑄台，未滿 3 件因此不點擊獻祭。" . skipNote, 8000)
+		ShowTip("ℹ️ 背包內沒有相同稀有度滿 3 件的可重鑄物品。" . skipNote, 8000)
 	}
 }
 
@@ -6311,7 +6351,7 @@ RunPoe2WaystoneCraft()
 					ShowTip("🛑 已停止換界石加工（完成 " . doneCnt . " / 黑名單 " . blCnt . "）" . FormatCraftStats(craftStats), 8000)
 					return
 				}
-				itemText := CopyPoe2SlotQuick(slotX, slotY, true)
+				itemText := CopyPoe2SlotQuick(slotX, slotY, A_Index > 1)
 				if (itemText = "")
 					break
 				if (didCraftAction && itemText = prevItemText)
@@ -6334,17 +6374,30 @@ RunPoe2WaystoneCraft()
 					if (info.isCorrupted)
 					{
 						corruptedCnt++
+						Sleep(25)
 						break
 					}
 					if (info.isUnidentified)
 					{
 						unidCnt++
+						Sleep(25)
 						break
 					}
 					if (info.waystoneTier < minTierReq)
 					{
 						lowTierCnt++
+						Sleep(25)
 						break
+					}
+					if (info.rarity != "Normal" && !(useAlch && info.rarity = "Magic"))
+					{
+						advText := CopyPoe2SlotQuick(slotX, slotY, true)
+						if (advText != "")
+						{
+							itemText := advText
+							prevItemText := itemText
+							info := ParsePoEItemInfo(itemText)
+						}
 					}
 				}
 				else if (!info.isWaystone || info.isCorrupted)
@@ -6718,9 +6771,9 @@ AhkDryRunCraftRules(mainWv, scopeMode) {
 	autoCraftActive := false
 	autoCraftStopRequested := false
 	UpdateStatusHud()
-	OpenUISection((scopeMode = "poe1") ? "craft" : "poe2bench")
+	OpenUISection("poe2bench")
 	try {
-		WebCallJS("highlightLastCraftSummary", scopeMode)
+		WebCallJS("highlightLastCraftSummary", "poe2")
 	}
 }
 
