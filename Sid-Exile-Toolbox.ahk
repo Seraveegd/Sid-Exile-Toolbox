@@ -144,6 +144,7 @@ PoE2拆解_X := 0, PoE2拆解_Y := 0, PoE2重鑄鈕_X := 0, PoE2重鑄鈕_Y := 0
 PoE2蛻變_X := 0, PoE2蛻變_Y := 0, PoE2增幅_X := 0, PoE2增幅_Y := 0, PoE2點金_X := 0, PoE2點金_Y := 0
 PoE2富豪_X := 0, PoE2富豪_Y := 0, PoE2崇高_X := 0, PoE2崇高_Y := 0, PoE2瓦爾_X := 0, PoE2瓦爾_Y := 0
 PoE2點金崇高滿詞 := 0
+清包掃描容許值 := 14
 快捷鍵_F1 := "F1", 快捷鍵_F2 := "F2", 快捷鍵_F3 := "F3", 快捷鍵_F6 := "F6", 快捷鍵_F7 := "F7"
 快捷鍵_OpenUI := "F10", 快捷鍵_Space := "Space", 快捷鍵_Insert := "Insert", 快捷鍵_End := "End"
 快捷鍵_Inspect := "F4", 快捷鍵_Poe2Craft := "F6", 快捷鍵_Poe2Salvage := "F5", 快捷鍵_Poe2Reforge := "F8"
@@ -181,6 +182,15 @@ pendingPartyInviteTick := 0
 pendingExitApp := false
 lastMatchedCraftRule := ""
 StatusHudTextHwnd := 0
+ToastNormalGui := ""
+ToastNormalTextCtrl := ""
+ToastNormalLastH := 0
+ToastAlertGui := ""
+ToastAlertTextCtrl := ""
+CaptureBannerGui := ""
+CaptureBannerTextCtrl := ""
+HudOverviewGui := ""
+HudOverviewTextCtrl := ""
 lastPoe1CraftSummary := ""
 lastPoe2CraftSummary := ""
 
@@ -698,8 +708,9 @@ F12:: {
 		batchCaptureTotal := 0
 		SetTimer(UpdateCaptureOverlay, 0)
 		HideCaptureOverlay()
+		HideCaptureBanner()
 		DisarmOverlayCancelEsc()
-		ShowTip("🛑 已取消座標抓取")
+		ShowTip("🛑 已取消座標抓取", 2000)
 		OpenUISection(lastUISection != "" ? lastUISection : "intro")
 		return
 	}
@@ -756,24 +767,136 @@ HK_OpenUI_Label(*) {
 
 ShowTip(label, durationMs := 3000)
 {
+	global ToastNormalGui, ToastNormalTextCtrl, ToastNormalLastH, ToastAlertGui, ToastAlertTextCtrl
 	if (label = "")
 	{
+		try {
+			if (IsObject(ToastNormalGui))
+				ToastNormalGui.Hide()
+		}
+		ToastNormalLastH := 0
 		ToolTip("", , , 1)
 		return
 	}
 	isAlert := (durationMs >= 4500 || InStr(label, "⚠️") = 1 || InStr(label, "🛑") = 1 || InStr(label, "🎉") = 1)
-	CoordMode("ToolTip", "Screen")
 	if (isAlert)
 	{
-		ToolTip(label, 18, 92, 2)
-		CoordMode("ToolTip", "Window")
+		bgCol := "161B26"
+		fgCol := "38BDF8"
+		if (InStr(label, "⚠️") = 1)
+		{
+			bgCol := "2B1D0E"
+			fgCol := "FCD34D"
+		}
+		else if (InStr(label, "🛑") = 1)
+		{
+			bgCol := "2A1215"
+			fgCol := "FCA5A5"
+		}
+		else if (InStr(label, "🎉") = 1)
+		{
+			bgCol := "0F291E"
+			fgCol := "6EE7B7"
+		}
+		dpiScale := A_ScreenDPI / 96.0
+		if (dpiScale < 1)
+			dpiScale := 1.0
+		alertY := Round(44 * dpiScale)
+		try {
+			if (IsObject(ToastNormalGui) && DllCall("IsWindowVisible", "Ptr", ToastNormalGui.Hwnd) && ToastNormalLastH > 0)
+				alertY += ToastNormalLastH + Round(8 * dpiScale)
+		}
+		RenderToastOverlay(&ToastAlertGui, &ToastAlertTextCtrl, label, Round(12 * dpiScale), alertY, bgCol, fgCol)
 		SetTimer(RemoveAlertToolTip, "-" . ((durationMs > 0) ? durationMs : 5000))
 	}
 	else
 	{
-		ToolTip(label, 18, 42, 1)
-		CoordMode("ToolTip", "Window")
+		dpiScale := A_ScreenDPI / 96.0
+		if (dpiScale < 1)
+			dpiScale := 1.0
+		ToastNormalLastH := RenderToastOverlay(&ToastNormalGui, &ToastNormalTextCtrl, label, Round(12 * dpiScale), Round(44 * dpiScale), "161B26", "E2E8F0")
 		SetTimer(RemoveToolTip, "-" . ((durationMs > 0) ? durationMs : 3000))
+	}
+}
+
+MeasureMultilineTextSize(hCtrl, txt, &outW, &outH, maxW := 560) {
+	hdc := DllCall("GetDC", "Ptr", hCtrl, "Ptr")
+	if (!hdc)
+	{
+		outW := 220
+		outH := 24
+		return
+	}
+	hFont := DllCall("SendMessage", "Ptr", hCtrl, "UInt", 0x0031, "Ptr", 0, "Ptr", 0, "Ptr")
+	hOldFont := hFont ? DllCall("SelectObject", "Ptr", hdc, "Ptr", hFont, "Ptr") : 0
+	rc := Buffer(16, 0)
+	NumPut("Int", 0, "Int", 0, "Int", maxW, "Int", 0, rc, 0)
+	; DT_CALCRECT (0x400) | DT_WORDBREAK (0x10) | DT_NOPREFIX (0x800)
+	DllCall("DrawTextW", "Ptr", hdc, "WStr", txt, "Int", StrLen(txt), "Ptr", rc, "UInt", 0x0C10)
+	outW := NumGet(rc, 8, "Int")
+	outH := NumGet(rc, 12, "Int")
+	if (hOldFont)
+		DllCall("SelectObject", "Ptr", hdc, "Ptr", hOldFont, "Ptr")
+	DllCall("ReleaseDC", "Ptr", hCtrl, "Ptr", hdc)
+}
+
+RenderToastOverlay(&guiObj, &txtCtrl, label, posX, posY, bgCol, fgCol, centerX := false, fontPt := 9.5, alpha := 235) {
+	dpiScale := A_ScreenDPI / 96.0
+	if (dpiScale < 1)
+		dpiScale := 1.0
+	cleanTxt := StrReplace(label, "`r`n", "`n")
+	cleanTxt := StrReplace(cleanTxt, "`r", "`n")
+	if (!IsObject(guiObj))
+	{
+		guiObj := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20 +E0x08000000")
+		guiObj.MarginX := 0
+		guiObj.MarginY := 0
+		guiObj.SetFont("s" . fontPt . " c" . fgCol, "Microsoft JhengHei")
+		txtCtrl := guiObj.Add("Text", "x0 y0 w200 h28 +0x80", cleanTxt)
+		guiObj.BackColor := bgCol
+		guiObj.Show("x" . posX . " y" . posY . " w200 h28 Hide NoActivate")
+	}
+	else
+	{
+		guiObj.BackColor := bgCol
+		txtCtrl.SetFont("s" . fontPt . " c" . fgCol, "Microsoft JhengHei")
+	}
+	maxTextW := Round(560 * dpiScale)
+	MeasureMultilineTextSize(txtCtrl.Hwnd, cleanTxt, &tw, &th, maxTextW)
+	padX := Round(14 * dpiScale)
+	padY := Round(8 * dpiScale)
+	boxW := tw + padX * 2 + 4
+	boxH := th + padY * 2 + 2
+	minW := Round(96 * dpiScale)
+	minH := Round(30 * dpiScale)
+	if (boxW < minW)
+		boxW := minW
+	if (boxH < minH)
+		boxH := minH
+	if (centerX)
+		posX := Max(8, (A_ScreenWidth - boxW) // 2)
+	txtCtrl.Move(padX, padY, boxW - padX * 2, boxH - padY * 2)
+	txtCtrl.Text := cleanTxt
+	guiObj.Show("x" . posX . " y" . posY . " w" . boxW . " h" . boxH . " NoActivate")
+	r := Round(10 * dpiScale)
+	WinSetRegion("0-0 W" . boxW . " H" . boxH . " R" . r . "-" . r, "ahk_id " . guiObj.Hwnd)
+	WinSetTransparent(alpha, "ahk_id " . guiObj.Hwnd)
+	return boxH
+}
+
+ShowCaptureBanner(txt) {
+	global CaptureBannerGui, CaptureBannerTextCtrl
+	dpiScale := A_ScreenDPI / 96.0
+	if (dpiScale < 1)
+		dpiScale := 1.0
+	RenderToastOverlay(&CaptureBannerGui, &CaptureBannerTextCtrl, txt, 0, Round(16 * dpiScale), "0F172A", "38BDF8", true, 10, 232)
+}
+
+HideCaptureBanner() {
+	global CaptureBannerGui
+	try {
+		if (IsObject(CaptureBannerGui))
+			CaptureBannerGui.Hide()
 	}
 }
 
@@ -793,13 +916,22 @@ GetFlaskDuration(idx) {
 }
 
 RemoveToolTip(*) {
-	global
+	global ToastNormalGui, ToastNormalLastH
+	try {
+		if (IsObject(ToastNormalGui))
+			ToastNormalGui.Hide()
+	}
+	ToastNormalLastH := 0
 	ToolTip("", , , 1)
 	Return
 
 }
 RemoveAlertToolTip(*) {
-	global
+	global ToastAlertGui
+	try {
+		if (IsObject(ToastAlertGui))
+			ToastAlertGui.Hide()
+	}
 	ToolTip("", , , 2)
 	Return
 }
@@ -838,6 +970,12 @@ RemoveAlertToolTip(*) {
 彈跳網頁(*) {
 	global
 	Run("https://sid-1996.github.io/sid-automation-lab/index.html")
+	return
+
+}
+開啟Fork專案網址(*) {
+	global
+	Run("https://github.com/Seraveegd/Sid-Exile-Toolbox")
 	return
 
 }
@@ -1474,7 +1612,7 @@ HK_DynamicComboSkill_Label(*) {
 }
 引導查價安裝網址(*) {
 	global
-	Run("https://forum.gamer.com.tw/C.php?bsn=18966&snA=123938")
+	Run("https://github.com/Hsiung-Shao/exile-appraiser")
 	return
 
 	;[Space空白一鍵喝水區(熱鍵)]------------------------------------------------------------------------------------------
@@ -2291,6 +2429,11 @@ Return
 	if (清包保留格 = "ERROR")
 		清包保留格:= ""
 	清包保留格:= Trim(清包保留格)
+	tolStr := Trim(IniRead("sidtooldata.ini", sec, "清包掃描容許值", "14"))
+	if (IsInteger(tolStr) && Integer(tolStr) >= 4 && Integer(tolStr) <= 40)
+		清包掃描容許值 := Integer(tolStr)
+	else
+		清包掃描容許值 := 14
 	global 清包保留Array := Map()
 	Loop 60
 		清包保留Array[A_Index] := 0
@@ -2591,7 +2734,7 @@ return
 			迴圈狀態:= 迴圈狀態 + 1
 			if (清包保留Array[迴圈狀態])
 				continue
-			if (IsBagSlotOccupied(存倉掃描顏色Array[迴圈狀態], 背包初始顏色.Get(迴圈狀態, "error"), 14))
+			if (IsBagSlotOccupied(存倉掃描顏色Array[迴圈狀態], 背包初始顏色.Get(迴圈狀態, "error"), Integer(清包掃描容許值)))
 			{
 				PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
 				MouseClick(, PosX, PosY, 1, 0)
@@ -2818,9 +2961,11 @@ HK_F7_Label(*) {
 			hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
 			if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
 				SetTimer(UpdateCaptureOverlay, 30)
-			ShowTip("✅ 已儲存【" . savedLabel . "】`r⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 [" . hkF7Disp . "] (Esc 取消)", 8000)
+			ShowCaptureBanner("⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 [" . hkF7Disp . "] (Esc 取消)")
+			ShowTip("✅ 已儲存【" . savedLabel . "】", 2200)
 			return
 		}
+		HideCaptureBanner()
 		batchCaptureQueue := []
 		batchCaptureTotal := 0
 		DisarmOverlayCancelEsc()
@@ -3025,7 +3170,7 @@ AhkSaveClickerConfig(mainWv, mode, speed, silent:=0) {
 		ShowTip("滑鼠連點設置已儲存！ ")
 }
 
-AhkSaveClearBagConfig(mainWv, mode, ignoredSlots:="__NOT_PASSED__", refillPortal:="__NOT_PASSED__", silent:=0) {
+AhkSaveClearBagConfig(mainWv, mode, ignoredSlots:="__NOT_PASSED__", refillPortal:="__NOT_PASSED__", silent:=0, tolerance:="__NOT_PASSED__") {
 	global
 	清包模式:= mode
 	secMode := GetProfileIniSection("按鍵模式切換")
@@ -3035,6 +3180,15 @@ AhkSaveClearBagConfig(mainWv, mode, ignoredSlots:="__NOT_PASSED__", refillPortal
 		清包保留格:= ignoredSlots
 		儲存清包保留格()
 		讀取清包保留格()
+	}
+	if (tolerance != "__NOT_PASSED__")
+	{
+		tolVal := IsInteger(Trim(tolerance)) ? Integer(Trim(tolerance)) : 14
+		if (tolVal < 4 || tolVal > 40)
+			tolVal := 14
+		清包掃描容許值 := tolVal
+		secBag := GetProfileIniSection("清包設置")
+		IniWrite(清包掃描容許值, "sidtooldata.ini", secBag, "清包掃描容許值")
 	}
 	if (refillPortal != "__NOT_PASSED__")
 	{
@@ -3319,16 +3473,17 @@ InitStatusHud() {
 	initW := Round(140 * dpiScale)
 	initH := Round(26 * dpiScale)
 	r := Round(13 * dpiScale)
-	StatusHudGui := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20")
+	StatusHudGui := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20 +E0x08000000")
 	StatusHudGui.MarginX := 0
 	StatusHudGui.MarginY := 0
-	StatusHudGui.SetFont("s9 Bold cFFFFFF", "Microsoft JhengHei")
+	StatusHudGui.SetFont("s9 Bold c6EE7B7", "Microsoft JhengHei")
 	StatusHudTextCtrl := StatusHudGui.Add("Text", "x0 y0 w" initW " h" initH " Center +0x200", "● PoE 1 遊戲")
-	StatusHudGui.BackColor := "22C55E"
+	StatusHudGui.BackColor := "0F291E"
 	StatusHudGui.Show("x12 y12 w" initW " h" initH " Hide NoActivate")
 	StatusHudHwnd := StatusHudGui.Hwnd
 	StatusHudTextHwnd := StatusHudTextCtrl.Hwnd
 	WinSetRegion("0-0 W" . initW . " H" . initH . " R" . r . "-" . r, "ahk_id " . StatusHudHwnd)
+	WinSetTransparent(235, "ahk_id " . StatusHudHwnd)
 }
 
 MeasureHudTextWidth(hCtrl, txt) {
@@ -3379,14 +3534,18 @@ BuildHudOverviewText() {
 
 UpdateStatusHud() {
 	global 啟用狀態HUD, 狀態HUD顯示模式, Toolbutton, autoCraftActive, StatusHudGui, StatusHudHwnd, StatusHudTextCtrl, StatusHudTextHwnd
-	global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask
-	static lastState := "", lastHudPt := 0, hudHoverShown := false, curHudW := 140, curHudH := 26
+	global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask, HudOverviewGui, HudOverviewTextCtrl
+	static lastState := "", lastHudPt := 0, lastFgColor := "", hudHoverShown := false, curHudW := 140, curHudH := 26
 	enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
 	if (!enabled || !WinActive("ahk_group PoEGames"))
 	{
 		ReleaseHeldDetonateKey()
 		if (hudHoverShown)
 		{
+			try {
+				if (IsObject(HudOverviewGui))
+					HudOverviewGui.Hide()
+			}
 			ToolTip("", , , 4)
 			hudHoverShown := false
 		}
@@ -3406,31 +3565,36 @@ UpdateStatusHud() {
 	if (A_IsSuspended)
 	{
 		stateKey := "SUSPEND|" . profShort . "|" . hudMode . "|" . uiPct
-		color := "EF4444"
+		color := (hudMode = "icon") ? "EF4444" : "2A1215"
+		fgColor := "FCA5A5"
 		hudLabel := (hudMode = "icon") ? "⏸" : "⏸ F9 已暫停"
 	}
 	else if (autoCraftActive)
 	{
 		stateKey := "CRAFT|" . profShort . "|" . hudMode . "|" . uiPct
-		color := "3B82F6"
+		color := (hudMode = "icon") ? "3B82F6" : "0F172A"
+		fgColor := "38BDF8"
 		hudLabel := (hudMode = "icon") ? "⚙" : ("⚙ " . profShort . " 作業中")
 	}
 	else if (Toolbutton = 1)
 	{
 		stateKey := "TEXT|" . profShort . "|" . hudMode . "|" . uiPct
-		color := "F59E0B"
+		color := (hudMode = "icon") ? "F59E0B" : "2B1D0E"
+		fgColor := "FCD34D"
 		hudLabel := (hudMode = "icon") ? "✎" : "✎ 文字｜Esc返"
 	}
 	else if (isPausedSafe)
 	{
 		stateKey := "PAUSE|" . profShort . "|" . hudMode . "|" . uiPct
-		color := "64748B"
+		color := (hudMode = "icon") ? "64748B" : "1E293B"
+		fgColor := "94A3B8"
 		hudLabel := (hudMode = "icon") ? "⏸" : ("⏸ " . profShort . " 暫停")
 	}
 	else
 	{
 		stateKey := "GAME|" . profShort . "|" . hudMode . "|" . uiPct
-		color := "22C55E"
+		color := (hudMode = "icon") ? "22C55E" : "0F291E"
+		fgColor := "6EE7B7"
 		hudLabel := (hudMode = "icon") ? "" : ((activeGameProfile = "PoE2") ? "● PoE 2 遊戲" : "● PoE 1 遊戲")
 	}
 	if (stateKey != lastState)
@@ -3456,11 +3620,12 @@ UpdateStatusHud() {
 			else if (hudPt > 20)
 				hudPt := 20
 		}
-		if (hudPt != lastHudPt)
+		if (hudPt != lastHudPt || fgColor != lastFgColor)
 		{
-			StatusHudGui.SetFont("s" hudPt " Bold cFFFFFF", "Microsoft JhengHei")
-			StatusHudTextCtrl.SetFont("s" hudPt " Bold cFFFFFF", "Microsoft JhengHei")
+			StatusHudGui.SetFont("s" hudPt " Bold c" fgColor, "Microsoft JhengHei")
+			StatusHudTextCtrl.SetFont("s" hudPt " Bold c" fgColor, "Microsoft JhengHei")
 			lastHudPt := hudPt
+			lastFgColor := fgColor
 		}
 		if (hudMode = "icon")
 		{
@@ -3486,20 +3651,23 @@ UpdateStatusHud() {
 			r := Round(curHudH / 2)
 			WinSetRegion("0-0 W" . curHudW . " H" . curHudH . " R" . r . "-" . r, "ahk_id " . StatusHudHwnd)
 		}
+		WinSetTransparent(235, "ahk_id " . StatusHudHwnd)
 		lastState := stateKey
 	}
 	MouseGetPos(&mx, &my)
 	if (mx >= 4 && mx <= (12 + curHudW + 10) && my >= 4 && my <= (12 + curHudH + 10))
 	{
-		CoordMode("ToolTip", "Screen")
 		overview := BuildHudOverviewText()
 		tipY := 12 + curHudH + 8
-		ToolTip(overview, 12, tipY, 4)
-		CoordMode("ToolTip", "Window")
+		RenderToastOverlay(&HudOverviewGui, &HudOverviewTextCtrl, overview, 12, tipY, "161B26", "E2E8F0", false, 9, 238)
 		hudHoverShown := true
 	}
 	else if (hudHoverShown)
 	{
+		try {
+			if (IsObject(HudOverviewGui))
+				HudOverviewGui.Hide()
+		}
 		ToolTip("", , , 4)
 		hudHoverShown := false
 	}
@@ -3662,8 +3830,9 @@ CancelOverlayOrCapture_Label(*) {
 		batchCaptureTotal := 0
 		SetTimer(UpdateCaptureOverlay, 0)
 		HideCaptureOverlay()
+		HideCaptureBanner()
 		DisarmOverlayCancelEsc()
-		ShowTip("🛑 已取消座標抓取")
+		ShowTip("🛑 已取消座標抓取", 2000)
 		OpenUISection(lastUISection != "" ? lastUISection : "intro")
 	}
 return
@@ -3694,11 +3863,11 @@ StartAnchorCapture(mainWv, type, id) {
 	if (type = "color" && (id = 5 || id = 6))
 	{
 		SetTimer(UpdateCaptureOverlay, 30)
-		ShowTip("📍 請將滑鼠框對準對話框黑幕（綠框=安全、紅框=貼邊），按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
+		ShowCaptureBanner("📍 請將滑鼠框對準對話框黑幕（綠框=安全、紅框=貼邊），按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
 	}
 	else
 	{
-		ShowTip("📍 請將滑鼠游標移至【" . GetAnchorDisplayName(type, id) . "】，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
+		ShowCaptureBanner("📍 請將滑鼠游標移至【" . GetAnchorDisplayName(type, id) . "】，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
 	}
 }
 
@@ -3726,7 +3895,7 @@ StartBatchAnchorCapture(mainWv, type, idsStr) {
 	hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
 	if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
 		SetTimer(UpdateCaptureOverlay, 30)
-	ShowTip("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)", 8000)
+	ShowCaptureBanner("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
 }
 
 AhkClearAnchorPoint(mainWv, type, id) {
@@ -3837,6 +4006,7 @@ AhkGetSettings(mainWv) {
 	json .= "`"clearBagMode`":`"" . 清包模式 . "`","
 	json .= "`"clearBagIgnoreSlots`":`"" . 清包保留格 . "`","
 	json .= "`"clearBagRefillPortal`":`"" . 補充傳送卷軸 . "`","
+	json .= "`"clearBagTolerance`":`"" . 清包掃描容許值 . "`","
 	effPct := GetEffectiveUiScalePct(&autoPct, &resText)
 	json .= "`"enableStatusHud`":`"" . 啟用狀態HUD . "`","
 	json .= "`"statusHudMode`":`"" . 狀態HUD顯示模式 . "`","
@@ -4407,7 +4577,7 @@ HideCaptureOverlay()
 {
 	global CaptureOverlayGui
 	try {
-		if (IsSet(CaptureOverlayGui) && CaptureOverlayGui)
+		if (IsSet(CaptureOverlayGui) && IsObject(CaptureOverlayGui))
 			CaptureOverlayGui.Hide()
 	}
 }
@@ -4430,17 +4600,36 @@ UpdateCaptureOverlay(*) {
 		if (IsColorWithinTolerance(ovLeftC, ovCenterC, 20) && IsColorWithinTolerance(ovRightC, ovCenterC, 20))
 			ovSafe := true
 	}
+	if (捕捉模式 != 1 || 捕捉類型 != "color" || (捕捉代號 != 5 && 捕捉代號 != 6))
+	{
+		SetTimer(UpdateCaptureOverlay, 0)
+		HideCaptureOverlay()
+		return
+	}
 	ShowCaptureOverlay(ovX, ovY, ovSafe ? "00FF88" : "FF4444")
 return
 
 }
 OnToolboxExit(ExitReason, ExitCode) {
-	global StatusHudGui
+	global StatusHudGui, ToastNormalGui, ToastAlertGui, CaptureBannerGui, HudOverviewGui
 	DisarmOverlayCancelEsc()
 	ReleaseHeldDetonateKey()
 	ReleaseInputModifiers()
 	HideCaptureOverlay()
+	HideCaptureBanner()
 	HidePointPreviewMarkers(false)
+	try {
+		if (IsObject(ToastNormalGui))
+			ToastNormalGui.Hide()
+	}
+	try {
+		if (IsObject(ToastAlertGui))
+			ToastAlertGui.Hide()
+	}
+	try {
+		if (IsObject(HudOverviewGui))
+			HudOverviewGui.Hide()
+	}
 	try {
 		if (IsSet(StatusHudGui) && StatusHudGui)
 			StatusHudGui.Hide()
@@ -5264,8 +5453,8 @@ ParsePoEItemInfo(itemText)
 					{
 						grpCount++
 						info.socketCount++
-						if (info.colors.Has(ch))
-							info.colors[ch] := info.colors[ch] + 1
+						if (info.colors.HasOwnProp(ch))
+							info.colors.%ch% := info.colors.%ch% + 1
 					}
 				}
 				if (grpCount > info.maxLink)
@@ -6265,8 +6454,15 @@ RunPoe2ReforgeBench()
 				return
 			}
 			ShowTip("⚒️ 重鑄台合成中（" . rName . " 3合1｜已完成 " . merged . " 次）...", 3500)
-			Loop 3
+			placedInBench := 0
+			batchFailed := false
+			while (placedInBench < 3 && (placedInBench + bucket.Length) >= 3)
 			{
+				if (IsPoe2CraftStopped())
+				{
+					ShowTip("🛑 已停止重鑄台作業（已完成 " . merged . " 次）", 5000)
+					return
+				}
 				itemPos := bucket.RemoveAt(1)
 				CtrlClickAt(itemPos.x, itemPos.y, 85)
 				if (CopyPoe2SlotQuick(itemPos.x, itemPos.y, false) != "")
@@ -6282,11 +6478,22 @@ RunPoe2ReforgeBench()
 					Sleep(110)
 					if (CopyPoe2SlotQuick(itemPos.x, itemPos.y, false) != "")
 					{
-						ShowTip("⚠️ Ctrl+點擊未能將物品放入重鑄台，請確認重鑄台視窗已開啟且該格物品可放入！", 8000)
-						return
+						if (placedInBench = 0)
+						{
+							skippedBad++
+							continue
+						}
+						ShowTip("⚠️ 已放入 " . placedInBench . " 件但後續物品未能放入重鑄台，請手動確認重鑄台狀態！", 8000)
+						batchFailed := true
+						break
 					}
 				}
+				placedInBench++
 			}
+			if (batchFailed)
+				return
+			if (placedInBench < 3)
+				break
 
 			ReleaseInputModifiers()
 			Sleep(120)

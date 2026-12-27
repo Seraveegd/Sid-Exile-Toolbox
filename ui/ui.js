@@ -292,6 +292,7 @@ function syncDataFromAHK() {
             clickMode: 'clickMode',
             clickSpeed: 'clickSpeed',
             clearBagMode: 'clearBagMode',
+            clearBagTolerance: 'clearBagTolerance',
             clearBagRefillPortal: 'clearBagRefillPortal',
             enableStatusHud: 'enableStatusHud',
             statusHudMode: 'statusHudMode',
@@ -347,6 +348,9 @@ function syncDataFromAHK() {
             } else if (key === 'clearBagMode') {
                 var val = safeValue(data[key]);
                 el.value = (val && (val.indexOf('快搜') !== -1 || val.indexOf('翻頁') !== -1)) ? '掃描式' : val;
+            } else if (key === 'clearBagTolerance') {
+                var tol = safeValue(data[key]);
+                el.value = (tol === '8' || tol === '14' || tol === '20') ? tol : '14';
             } else if (key === 'poe2Mode') {
                 var p2Val = safeValue(data[key]);
                 el.value = (!p2Val || p2Val === '智慧回收台' || p2Val === '智慧拆解台' || p2Val === '3合1重鑄台') ? '換界石加工' : p2Val;
@@ -1153,9 +1157,14 @@ function updateMineUIState() {
 function updateClearBagUIState() {
     var modeEl = document.getElementById('clearBagMode');
     var scanBox = document.getElementById('clearBagScanCalibrateBox');
-    if (modeEl && scanBox) {
-        var isScan = ((modeEl.value || '').indexOf('掃描') !== -1);
+    var tolEl = document.getElementById('clearBagTolerance');
+    var isScan = !!(modeEl && ((modeEl.value || '').indexOf('掃描') !== -1));
+    if (scanBox) {
         scanBox.style.opacity = isScan ? '1' : '0.55';
+    }
+    if (tolEl) {
+        tolEl.disabled = !isScan;
+        tolEl.style.opacity = isScan ? '1' : '0.55';
     }
     var refillEl = document.getElementById('clearBagRefillPortal');
     if (refillEl) {
@@ -1254,7 +1263,9 @@ function saveClearBagConfig(silent) {
     var ignoreSlots = getClearBagIgnoreSlots();
     var refillEl = document.getElementById('clearBagRefillPortal');
     var refillPortal = (refillEl && refillEl.checked) ? 1 : 0;
-    ahk.AhkSaveClearBagConfig(mode, ignoreSlots, refillPortal, silent ? 1 : 0);
+    var tolEl = document.getElementById('clearBagTolerance');
+    var tolerance = tolEl ? tolEl.value : '14';
+    ahk.AhkSaveClearBagConfig(mode, ignoreSlots, refillPortal, silent ? 1 : 0, tolerance);
 }
 
 // 點擊格子切換勾選
