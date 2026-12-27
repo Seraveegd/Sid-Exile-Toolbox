@@ -2368,28 +2368,60 @@ RefillPortalScroll()
 return
 
 }
-CaptureBagGridColors() {
+MoveCursorOutsideBagForSnapshot() {
+	global 掃描開始左上_X, 掃描開始左上_Y, 掃描開始右下_X, 掃描開始右下_Y, 背包步長_X, 背包步長_Y
+	padX := Max(24, Round(背包步長_X * 0.6))
+	padY := Max(24, Round(背包步長_Y * 0.6))
+	MouseGetPos(&mx, &my)
+	if (mx >= 掃描開始左上_X - padX && mx <= 掃描開始右下_X + padX && my >= 掃描開始左上_Y - padY && my <= 掃描開始右下_Y + padY)
+	{
+		safeX := Max(2, Round(掃描開始左上_X - padX - 8))
+		safeY := Max(2, Round(掃描開始左上_Y - padY - 8))
+		MouseMove(safeX, safeY, 0)
+		Sleep(40)
+	}
+}
+
+CaptureBagGridColors(sampleMulti := false) {
 	global 掃描開始左上_X, 掃描開始左上_Y, 掃描開始右下_X, 掃描開始右下_Y, 掃描水平數量, 掃描垂直數量, 背包步長_X, 背包步長_Y
 	colors := []
-	x0 := Round(掃描開始左上_X)
-	y0 := Round(掃描開始左上_Y)
-	w := Max(1, Round(掃描開始右下_X - 掃描開始左上_X) + 2)
-	h := Max(1, Round(掃描開始右下_Y - 掃描開始左上_Y) + 2)
+	dx := Max(3, Round(背包步長_X * 0.22))
+	dy := Max(3, Round(背包步長_Y * 0.22))
+	x0 := Max(0, Round(掃描開始左上_X) - dx - 2)
+	y0 := Max(0, Round(掃描開始左上_Y) - dy - 2)
+	w := Max(1, Round(掃描開始右下_X - x0) + dx + 4)
+	h := Max(1, Round(掃描開始右下_Y - y0) + dy + 4)
 	hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
 	hdcMem := DllCall("CreateCompatibleDC", "Ptr", hdcScreen, "Ptr")
 	hbm := DllCall("CreateCompatibleBitmap", "Ptr", hdcScreen, "Int", w, "Int", h, "Ptr")
 	hOld := DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hbm, "Ptr")
 	DllCall("BitBlt", "Ptr", hdcMem, "Int", 0, "Int", 0, "Int", w, "Int", h, "Ptr", hdcScreen, "Int", x0, "Int", y0, "UInt", 0x00CC0020)
+	offsets := sampleMulti ? [[-dx, -dy], [0, -dy], [dx, -dy], [-dx, 0], [0, 0], [dx, 0], [-dx, dy], [0, dy], [dx, dy]] : [[0, 0]]
 	Loop 掃描水平數量
 	{
 		colIdx := A_Index
-		px := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X) - x0
+		cx := Round(掃描開始左上_X + (colIdx - 1) * 背包步長_X) - x0
 		Loop 掃描垂直數量
 		{
 			rowIdx := A_Index
-			py := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y) - y0
-			bgr := DllCall("GetPixel", "Ptr", hdcMem, "Int", px, "Int", py, "UInt")
-			colors.Push(Format("0x{:02X}{:02X}{:02X}", bgr & 0xFF, (bgr >> 8) & 0xFF, (bgr >> 16) & 0xFF))
+			cy := Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y) - y0
+			if (!sampleMulti)
+			{
+				bgr := DllCall("GetPixel", "Ptr", hdcMem, "Int", cx, "Int", cy, "UInt")
+				colors.Push(Format("0x{:02X}{:02X}{:02X}", bgr & 0xFF, (bgr >> 8) & 0xFF, (bgr >> 16) & 0xFF))
+			}
+			else
+			{
+				pts := []
+				for _, off in offsets
+				{
+					px := Max(0, Min(w - 1, cx + off[1]))
+					py := Max(0, Min(h - 1, cy + off[2]))
+					bgr := DllCall("GetPixel", "Ptr", hdcMem, "Int", px, "Int", py, "UInt")
+					pts.Push(Format("0x{:02X}{:02X}{:02X}", bgr & 0xFF, (bgr >> 8) & 0xFF, (bgr >> 16) & 0xFF))
+				}
+				colors.Push(pts)
+			}
 		}
 	}
 	DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hOld)
@@ -2399,10 +2431,24 @@ CaptureBagGridColors() {
 	return colors
 }
 
+IsBagSlotOccupied(slotSamples, baseColor, tolerance := 14) {
+	if (baseColor = "" || baseColor = "error" || baseColor = "ERROR")
+		return true
+	if !IsObject(slotSamples)
+		return !IsColorWithinTolerance(slotSamples, baseColor, tolerance)
+	for _, c in slotSamples
+	{
+		if (!IsColorWithinTolerance(c, baseColor, tolerance))
+			return true
+	}
+	return false
+}
+
 快速掃描背包顏色並儲存(*) {
 	global
+	MoveCursorOutsideBagForSnapshot()
 	ToolTip("開始掃描背包顏色...", 0, 0, 1)
-	掃描顏色Array := CaptureBagGridColors()
+	掃描顏色Array := CaptureBagGridColors(false)
 	for idx, val in 掃描顏色Array
 		背包初始顏色[idx] := val
 	ToolTip("", , , 1)
@@ -2504,10 +2550,18 @@ return
 }
 快速掃描並存倉(*) {
 	global
+	firstBase := 背包初始顏色.Get(1, "error")
+	if (firstBase = "" || firstBase = "error" || firstBase = "ERROR")
+	{
+		ShowTip("⚠️ 尚未校準目前代別的「空背包背景色」，請先至【清包設置】清空背包並點選擷取！", 5000)
+		OpenUISection("clearbag")
+		return
+	}
 	迴圈狀態:= 0
 	CoordMode("Pixel", "Screen")
+	MoveCursorOutsideBagForSnapshot()
 	ToolTip("掃描背包並存倉中，按[Esc]或[~]停止。", 0, 0, 1)
-	global 存倉掃描顏色Array := CaptureBagGridColors()
+	global 存倉掃描顏色Array := CaptureBagGridColors(true)
 	Send("{ctrl down}")
 	Loop 掃描水平數量
 	{
@@ -2537,7 +2591,7 @@ return
 			迴圈狀態:= 迴圈狀態 + 1
 			if (清包保留Array[迴圈狀態])
 				continue
-			if (!IsColorWithinTolerance(存倉掃描顏色Array[迴圈狀態], 背包初始顏色.Get(迴圈狀態, "error"), 12))
+			if (IsBagSlotOccupied(存倉掃描顏色Array[迴圈狀態], 背包初始顏色.Get(迴圈狀態, "error"), 14))
 			{
 				PosY:= Round(掃描開始左上_Y + (rowIdx - 1) * 背包步長_Y)
 				MouseClick(, PosX, PosY, 1, 0)
