@@ -308,6 +308,7 @@ function syncDataFromAHK() {
             detonateKey: 'detonateKey',
             wasdMode: 'wasdMode',
             hideoutAutoPause: 'hideoutAutoPause',
+            enableMapTimer: 'enableMapTimer',
             poe2Mode: 'poe2Mode',
             poe2MinTier: 'poe2MinTier',
             poe2UseAlch: 'poe2UseAlch',
@@ -336,7 +337,17 @@ function syncDataFromAHK() {
             craftTargetLinks: 'craftTargetLinks',
             craftColorR: 'craftColorR',
             craftColorG: 'craftColorG',
-            craftColorB: 'craftColorB'
+            craftColorB: 'craftColorB',
+            regexName1: 'regexName1', regexPattern1: 'regexPattern1',
+            regexName2: 'regexName2', regexPattern2: 'regexPattern2',
+            regexName3: 'regexName3', regexPattern3: 'regexPattern3',
+            regexName4: 'regexName4', regexPattern4: 'regexPattern4',
+            regexName5: 'regexName5', regexPattern5: 'regexPattern5',
+            regexName6: 'regexName6', regexPattern6: 'regexPattern6',
+            skillHudSize: 'skillHudSize',
+            shEnabled1: 'shEnabled1', shKey1: 'shKey1', shMode1: 'shMode1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
+            shEnabled2: 'shEnabled2', shKey2: 'shKey2', shMode2: 'shMode2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
+            shEnabled3: 'shEnabled3', shKey3: 'shKey3', shMode3: 'shMode3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shHudX3: 'shHudX3', shHudY3: 'shHudY3'
         };
 
         Object.keys(fieldMap).forEach(function (key) {
@@ -366,8 +377,23 @@ function syncDataFromAHK() {
         if (data.clearBagIgnoreSlots !== undefined) {
             loadClearBagIgnoreSlots(data.clearBagIgnoreSlots);
         }
+        for (var shi = 1; shi <= 3; shi++) {
+            var shStEl = document.getElementById('shAnchorStatus' + shi);
+            if (shStEl) {
+                var sx = parseInt(data['shX' + shi], 10) || 0;
+                var sy = parseInt(data['shY' + shi], 10) || 0;
+                shStEl.textContent = (sx > 0 && sy > 0) ? ('✓ ' + sx + ', ' + sy) : '未定位';
+                shStEl.className = (sx > 0 && sy > 0) ? 'small text-success' : 'small text-secondary';
+            }
+        }
+        var btnDrag = document.getElementById('btnToggleSkillHudDrag');
+        if (btnDrag && data.skillHudDragMode !== undefined) {
+            var isDrag = (data.skillHudDragMode === '1' || data.skillHudDragMode === 1 || data.skillHudDragMode === true);
+            btnDrag.textContent = isDrag ? '🔒 鎖定並完成位置' : '🔓 拖曳調整位置';
+            btnDrag.className = isDrag ? 'btn btn-warning btn-sm text-dark fw-bold' : 'btn btn-outline-warning btn-sm';
+        }
 
-        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_F7', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'];
+        var hkFields = ['hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_F7', 'hk_OpenUI', 'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge', 'hk_RegexBar'];
         hkFields.forEach(function (id) {
             var el = document.getElementById(id);
             if (el && data[id]) {
@@ -594,6 +620,15 @@ function saveHideoutAutoPauseConfig() {
     } catch (e) {}
 }
 
+function saveMapTimerConfig() {
+    var el = document.getElementById('enableMapTimer');
+    if (!el || typeof ahk === 'undefined') return;
+    try {
+        ahk.AhkSaveMapTimerConfig(el.checked ? 1 : 0);
+        showSaveToast();
+    } catch (e) {}
+}
+
 function restartAsAdmin() {
     if (typeof ahk !== 'undefined') {
         try { ahk.AhkRestartAsAdmin(); } catch (e) {}
@@ -613,7 +648,8 @@ var defaultHotkeys = {
     hk_Inspect: 'F4',
     hk_Poe2Craft: 'F6',
     hk_Poe2Salvage: 'F5',
-    hk_Poe2Reforge: 'F8'
+    hk_Poe2Reforge: 'F8',
+    hk_RegexBar: '^+f'
 };
 
 function parseAHKHotkeyToDisplay(ahkStr) {
@@ -795,7 +831,7 @@ function saveCustomHotkeys() {
 
     var hkFields = [
         'hk_F1', 'hk_F2', 'hk_F3', 'hk_F6', 'hk_F7', 'hk_OpenUI',
-        'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge'
+        'hk_Space', 'hk_Insert', 'hk_End', 'hk_Inspect', 'hk_Poe2Craft', 'hk_Poe2Salvage', 'hk_Poe2Reforge', 'hk_RegexBar'
     ];
 
     var values = {};
@@ -814,7 +850,8 @@ function saveCustomHotkeys() {
         hk_Inspect: '裝備數值快檢',
         hk_Poe2Craft: '換界石與底材做裝',
         hk_Poe2Salvage: '智慧回收台',
-        hk_Poe2Reforge: '3合1重鑄台'
+        hk_Poe2Reforge: '3合1重鑄台',
+        hk_RegexBar: 'Regex 搜尋膠囊條'
     };
 
     var conflictFound = false;
@@ -877,7 +914,7 @@ function saveCustomHotkeys() {
         values.hk_F1, values.hk_F2, values.hk_F3,
         values.hk_Space, values.hk_Insert, values.hk_End, values.hk_F6, values.hk_OpenUI,
         values.hk_Inspect, values.hk_Poe2Craft, values.hk_Poe2Salvage, values.hk_Poe2Reforge,
-        values.hk_F7
+        values.hk_F7, values.hk_RegexBar
     );
     setHotkeyDirty(false);
     updateHotkeyMirrors(values);
@@ -1307,6 +1344,41 @@ function updateClearBagHint() {
 }
 
 //儲存清包模式與保留格子設定
+function saveRegexPresetsConfig(silent) {
+    if (typeof ahk === 'undefined') return;
+    var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+    ahk.AhkSaveRegexPresets(
+        g('regexName1'), g('regexPattern1'),
+        g('regexName2'), g('regexPattern2'),
+        g('regexName3'), g('regexPattern3'),
+        g('regexName4'), g('regexPattern4'),
+        g('regexName5'), g('regexPattern5'),
+        g('regexName6'), g('regexPattern6'),
+        silent ? 1 : 0
+    );
+    if (!silent) showSaveToast('✓ Regex 快捷設定已儲存');
+}
+
+function toggleSkillHudDragMode() {
+    if (typeof ahk === 'undefined') return;
+    saveSkillHudConfig(true);
+    ahk.AhkToggleSkillHudDrag();
+}
+
+function saveSkillHudConfig(silent) {
+    if (typeof ahk === 'undefined') return;
+    var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+    var c = function (id) { var e = document.getElementById(id); return (e && e.checked) ? 1 : 0; };
+    ahk.AhkSaveSkillHudConfig(
+        g('skillHudSize') || '54',
+        c('shEnabled1'), g('shKey1') || 'Off', g('shMode1') || 'timer', g('shSec1') || '8', g('shStyle1') || 'tile', g('shPng1'), g('shHudX1') || '24', g('shHudY1') || '120',
+        c('shEnabled2'), g('shKey2') || 'Off', g('shMode2') || 'timer', g('shSec2') || '8', g('shStyle2') || 'tile', g('shPng2'), g('shHudX2') || '90', g('shHudY2') || '120',
+        c('shEnabled3'), g('shKey3') || 'Off', g('shMode3') || 'timer', g('shSec3') || '8', g('shStyle3') || 'tile', g('shPng3'), g('shHudX3') || '156', g('shHudY3') || '120',
+        silent ? 1 : 0
+    );
+    showSaveToast();
+}
+
 function saveClearBagConfig(silent) {
     if (typeof ahk === 'undefined') return;
     var modeEl = document.getElementById('clearBagMode');

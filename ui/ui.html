@@ -141,6 +141,23 @@
                 onchange="saveHideoutAutoPauseConfig()">
               <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
+            <div class="switch-card-row mb-2">
+              <label class="d-flex align-items-center flex-grow-1 mb-0" for="enableMapTimer" style="cursor:pointer;">
+                <span class="switch-card-label">
+                  ⏱️ 無感自動「刷圖計時與節奏統計」
+                  <span class="switch-card-sub">進出地圖與藏身處自動計時結算，滑鼠移至左上角狀態 HUD 即可檢視本場／今日／均速</span>
+                </span>
+              </label>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
+                  onclick="ahk.AhkResetMapTimerStats()">🔄 重置今日</button>
+                <label class="mb-0" for="enableMapTimer" style="cursor:pointer;">
+                  <input class="ui-hidden-check" type="checkbox" id="enableMapTimer" data-custom-autosave="1"
+                    onchange="saveMapTimerConfig()">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+                </label>
+              </div>
+            </div>
             <label class="switch-card-row mb-2" for="quickPartyConfirmSelect">
               <span class="switch-card-label">
                 🤝 快速組隊送出前二次確認（<span data-hk-mirror="hk_End">End</span>）
@@ -409,6 +426,11 @@
                   <label class="form-label mb-1 small text-secondary">啟動 / 停止 3合1重鑄台 <span
                       class="badge bg-info text-dark ms-1">PoE 2</span></label>
                   <input type="text" class="form-control form-control-sm hotkey-input" id="hk_Poe2Reforge"
+                    placeholder="點擊按下新按鍵">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1 small text-secondary">顯示 / 隱藏 Regex 搜尋膠囊條</label>
+                  <input type="text" class="form-control form-control-sm hotkey-input" id="hk_RegexBar"
                     placeholder="點擊按下新按鍵">
                 </div>
                 <!-- 系統固定按鍵 (保持不能自訂) -->
@@ -1361,6 +1383,33 @@
             </div>
           </div>
         </div>
+
+        <div class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="card-title text-light mb-0">🗺️ 倉庫／地圖搜尋 Regex 快捷膠囊條</h6>
+              <span class="badge bg-primary text-white px-2 py-1" data-hk-mirror="hk_RegexBar">Ctrl + Shift + F</span>
+            </div>
+            <p class="text-secondary small mb-2">遊戲內按快捷鍵可於畫面上方彈出可點擊的 Regex 快捷條，點選後自動送出 Ctrl+F 並貼上搜尋詞綴（依 PoE 1 / PoE 2 分開儲存）。</p>
+            <div class="row g-2">
+              <div class="col-md-4"><input type="text" id="regexName1" class="form-control form-control-sm" placeholder="名稱 1 (例: 安全地圖)"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern1" class="form-control form-control-sm font-monospace" placeholder="Regex 1"></div>
+              <div class="col-md-4"><input type="text" id="regexName2" class="form-control form-control-sm" placeholder="名稱 2"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern2" class="form-control form-control-sm font-monospace" placeholder="Regex 2"></div>
+              <div class="col-md-4"><input type="text" id="regexName3" class="form-control form-control-sm" placeholder="名稱 3"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern3" class="form-control form-control-sm font-monospace" placeholder="Regex 3"></div>
+              <div class="col-md-4"><input type="text" id="regexName4" class="form-control form-control-sm" placeholder="名稱 4"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern4" class="form-control form-control-sm font-monospace" placeholder="Regex 4"></div>
+              <div class="col-md-4"><input type="text" id="regexName5" class="form-control form-control-sm" placeholder="名稱 5"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern5" class="form-control form-control-sm font-monospace" placeholder="Regex 5"></div>
+              <div class="col-md-4"><input type="text" id="regexName6" class="form-control form-control-sm" placeholder="名稱 6"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern6" class="form-control form-control-sm font-monospace" placeholder="Regex 6"></div>
+            </div>
+            <div class="text-end mt-2">
+              <button type="button" class="btn btn-outline-info btn-sm" onclick="saveRegexPresetsConfig(false)">💾 儲存 Regex 快捷設定</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Panel 3: 藥劑觸發設置 -->
@@ -1608,6 +1657,110 @@
                     class="form-select skill-key-select" data-allow-off="1"></select></div>
                 <div class="col-md-6"><label for="mineDelay2" class="form-label">引爆延遲 2 (ms)</label><input type="number"
                     id="mineDelay2" class="form-control" min="10" max="5000" placeholder="300"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <h6 class="card-title text-light mb-0">⏳ 4. 技能／Buff 視覺狀態與倒數提醒 HUD</h6>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" id="btnToggleSkillHudDrag" class="btn btn-outline-warning btn-sm"
+                  onclick="toggleSkillHudDragMode()">🔓 拖曳調整位置</button>
+                <span class="small text-secondary">方格尺寸(px)</span>
+                <input type="number" id="skillHudSize" class="form-control form-control-sm" style="width: 76px;" min="32" max="128" value="54"
+                  onchange="saveSkillHudConfig(true)">
+              </div>
+            </div>
+            <p class="text-secondary small mb-2">所有變更即時自動儲存。倒數計時模式於時間歸零後自動隱藏；點擊「🔓 拖曳調整位置」可直接在螢幕上拖曳方格／PNG 位置（按 Esc 或再點一次鎖定）。</p>
+            <div class="row g-2">
+              <div class="col-12 border border-secondary-subtle rounded p-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="shEnabled1" onchange="saveSkillHudConfig(true)">
+                    <label class="form-check-label small fw-bold text-light" for="shEnabled1">槽位 1</label>
+                  </div>
+                  <select id="shKey1" class="form-select form-select-sm skill-key-select" style="width: 110px;" data-allow-off="1" onchange="saveSkillHudConfig(true)"></select>
+                  <select id="shMode1" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                    <option value="timer">倒數計時</option>
+                    <option value="anchor">F7 技能格偵測</option>
+                    <option value="both">雙重並用</option>
+                  </select>
+                  <input type="number" id="shSec1" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
+                  <select id="shStyle1" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                    <option value="tile">方格＋倒數時間</option>
+                    <option value="png">自訂 PNG 漸變</option>
+                  </select>
+                  <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 1)">📍 F7抓技能格</button>
+                  <span id="shAnchorStatus1" class="small text-secondary">未定位</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <input type="text" id="shPng1" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG 路徑（選用）" onchange="saveSkillHudConfig(true)">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(1)">🖼️ 瀏覽 PNG</button>
+                  <span class="small text-secondary">HUD X/Y</span>
+                  <input type="number" id="shHudX1" class="form-control form-control-sm" style="width: 74px;" placeholder="X" onchange="saveSkillHudConfig(true)">
+                  <input type="number" id="shHudY1" class="form-control form-control-sm" style="width: 74px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+                </div>
+              </div>
+
+              <div class="col-12 border border-secondary-subtle rounded p-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="shEnabled2" onchange="saveSkillHudConfig(true)">
+                    <label class="form-check-label small fw-bold text-light" for="shEnabled2">槽位 2</label>
+                  </div>
+                  <select id="shKey2" class="form-select form-select-sm skill-key-select" style="width: 110px;" data-allow-off="1" onchange="saveSkillHudConfig(true)"></select>
+                  <select id="shMode2" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                    <option value="timer">倒數計時</option>
+                    <option value="anchor">F7 技能格偵測</option>
+                    <option value="both">雙重並用</option>
+                  </select>
+                  <input type="number" id="shSec2" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
+                  <select id="shStyle2" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                    <option value="tile">方格＋倒數時間</option>
+                    <option value="png">自訂 PNG 漸變</option>
+                  </select>
+                  <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 2)">📍 F7抓技能格</button>
+                  <span id="shAnchorStatus2" class="small text-secondary">未定位</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <input type="text" id="shPng2" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG 路徑（選用）" onchange="saveSkillHudConfig(true)">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(2)">🖼️ 瀏覽 PNG</button>
+                  <span class="small text-secondary">HUD X/Y</span>
+                  <input type="number" id="shHudX2" class="form-control form-control-sm" style="width: 74px;" placeholder="X" onchange="saveSkillHudConfig(true)">
+                  <input type="number" id="shHudY2" class="form-control form-control-sm" style="width: 74px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+                </div>
+              </div>
+
+              <div class="col-12 border border-secondary-subtle rounded p-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="shEnabled3" onchange="saveSkillHudConfig(true)">
+                    <label class="form-check-label small fw-bold text-light" for="shEnabled3">槽位 3</label>
+                  </div>
+                  <select id="shKey3" class="form-select form-select-sm skill-key-select" style="width: 110px;" data-allow-off="1" onchange="saveSkillHudConfig(true)"></select>
+                  <select id="shMode3" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                    <option value="timer">倒數計時</option>
+                    <option value="anchor">F7 技能格偵測</option>
+                    <option value="both">雙重並用</option>
+                  </select>
+                  <input type="number" id="shSec3" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
+                  <select id="shStyle3" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                    <option value="tile">方格＋倒數時間</option>
+                    <option value="png">自訂 PNG 漸變</option>
+                  </select>
+                  <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 3)">📍 F7抓技能格</button>
+                  <span id="shAnchorStatus3" class="small text-secondary">未定位</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <input type="text" id="shPng3" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG 路徑（選用）" onchange="saveSkillHudConfig(true)">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(3)">🖼️ 瀏覽 PNG</button>
+                  <span class="small text-secondary">HUD X/Y</span>
+                  <input type="number" id="shHudX3" class="form-control form-control-sm" style="width: 74px;" placeholder="X" onchange="saveSkillHudConfig(true)">
+                  <input type="number" id="shHudY3" class="form-control form-control-sm" style="width: 74px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+                </div>
               </div>
             </div>
           </div>
