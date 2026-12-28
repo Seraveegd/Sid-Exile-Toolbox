@@ -166,9 +166,11 @@ skillHudSawCooldown := [false, false, false]
 skillHudGuis := ["", "", ""]
 skillHudTxtCtrls := ["", "", ""]
 skillHudPngCache := Map()
+skillHudAlphaAttrs := []
 skillHudGdipToken := 0
 skillHudSize := 54
 skillHudDragMode := false
+skillHudDraggingSlot := 0
 
 LoadActiveProfileSettings()
 讀取討價還價定位()
@@ -3701,6 +3703,9 @@ CancelOverlayOrCapture_Label(*) {
         ShowTip("🛑 已取消座標抓取", 2000)
         OpenUISection(lastUISection != "" ? lastUISection : "intro")
     }
+    else if (skillHudDragMode) {
+        AhkToggleSkillHudDrag(mainWv)
+    }
     return
 
 }
@@ -3932,13 +3937,14 @@ AhkGetSettings(mainWv) {
     json .= "`"skillHudDragMode`":`"" . (skillHudDragMode ? 1 : 0) . "`","
     loop 3 {
         sl := (IsObject(skillHudSlots) && A_Index <= skillHudSlots.Length) ? skillHudSlots[A_Index] : { enabled: 0, key: "Off",
-            mode: "timer", sec: "8", style: "tile", png: "", x: 0, y: 0, c: "", hudX: 24 + (A_Index - 1) * 64, hudY: 120 }
+            mode: "timer", sec: "8", style: "tile", png: "", pngScale: 100, x: 0, y: 0, c: "", hudX: 24 + (A_Index - 1) * 64, hudY: 120 }
         json .= "`"shEnabled" . A_Index . "`":`"" . sl.enabled . "`","
         json .= "`"shKey" . A_Index . "`":`"" . EscapeJsonStr(sl.key) . "`","
         json .= "`"shMode" . A_Index . "`":`"" . EscapeJsonStr(sl.mode) . "`","
         json .= "`"shSec" . A_Index . "`":`"" . EscapeJsonStr(sl.sec) . "`","
         json .= "`"shStyle" . A_Index . "`":`"" . EscapeJsonStr(sl.style) . "`","
         json .= "`"shPng" . A_Index . "`":`"" . EscapeJsonStr(sl.png) . "`","
+        json .= "`"shPngScale" . A_Index . "`":`"" . sl.pngScale . "`","
         json .= "`"shX" . A_Index . "`":`"" . sl.x . "`","
         json .= "`"shY" . A_Index . "`":`"" . sl.y . "`","
         json .= "`"shC" . A_Index . "`":`"" . EscapeJsonStr(sl.c) . "`","
@@ -5949,7 +5955,7 @@ OnRegexPresetClick(slotIdx, *) {
     global skillHudSlots, skillHudSize, skillHudEndTick, skillHudPngCache
     sec := GetProfileIniSection("技能HUD")
     szStr := Trim(IniRead("sidtooldata.ini", sec, "方格大小", "54"))
-    skillHudSize := (IsInteger(szStr) && Integer(szStr) >= 32 && Integer(szStr) <= 128) ? Integer(szStr) : 54
+    skillHudSize := (IsInteger(szStr) && Integer(szStr) >= 24 && Integer(szStr) <= 512) ? Integer(szStr) : 54
     skillHudSlots := []
     anyEnabled := false
     loop 3 {
@@ -5969,6 +5975,8 @@ OnRegexPresetClick(slotIdx, *) {
         png := IniRead("sidtooldata.ini", sec, "圖片" . idx, "")
         if (png = "ERROR")
             png := ""
+        psStr := Trim(IniRead("sidtooldata.ini", sec, "縮放" . idx, "100"))
+        psVal := (IsInteger(psStr) && Integer(psStr) >= 20 && Integer(psStr) <= 400) ? Integer(psStr) : 100
         ax := IniRead("sidtooldata.ini", sec, "X" . idx, "0")
         ay := IniRead("sidtooldata.ini", sec, "Y" . idx, "0")
         ac := IniRead("sidtooldata.ini", sec, "C" . idx, "")
@@ -5983,6 +5991,7 @@ OnRegexPresetClick(slotIdx, *) {
             sec: (s = "ERROR" || s = "") ? "8" : s,
             style: st,
             png: png,
+            pngScale: psVal,
             x: IsInteger(ax) ? Integer(ax) : 0,
             y: IsInteger(ay) ? Integer(ay) : 0,
             c: ac,
@@ -6001,14 +6010,14 @@ OnRegexPresetClick(slotIdx, *) {
 }
 
 AhkSaveSkillHudConfig(mainWv, hudSize, e1, k1, m1, s1, st1, p1, hx1, hy1, e2, k2, m2, s2, st2, p2, hx2, hy2, e3, k3, m3,
-    s3, st3, p3, hx3, hy3, silent := 0) {
+    s3, st3, p3, hx3, hy3, silent := 0, ps1 := 100, ps2 := 100, ps3 := 100) {
     global
     sec := GetProfileIniSection("技能HUD")
     sz := IsInteger(Trim(hudSize)) ? Integer(Trim(hudSize)) : 54
-    sz := Max(32, Min(128, sz))
+    sz := Max(24, Min(512, sz))
     IniWrite(sz, "sidtooldata.ini", sec, "方格大小")
-    arr := [{ e: e1, k: k1, m: m1, s: s1, st: st1, p: p1, hx: hx1, hy: hy1 }, { e: e2, k: k2, m: m2, s: s2, st: st2, p: p2,
-        hx: hx2, hy: hy2 }, { e: e3, k: k3, m: m3, s: s3, st: st3, p: p3, hx: hx3, hy: hy3 }
+    arr := [{ e: e1, k: k1, m: m1, s: s1, st: st1, p: p1, ps: ps1, hx: hx1, hy: hy1 }, { e: e2, k: k2, m: m2, s: s2, st: st2, p: p2, ps: ps2,
+        hx: hx2, hy: hy2 }, { e: e3, k: k3, m: m3, s: s3, st: st3, p: p3, ps: ps3, hx: hx3, hy: hy3 }
     ]
     loop 3 {
         idx := A_Index
@@ -6020,9 +6029,19 @@ AhkSaveSkillHudConfig(mainWv, hudSize, e1, k1, m1, s1, st1, p1, hx1, hy1, e2, k2
         IniWrite(Trim(it.s) != "" ? Trim(it.s) : "8", "sidtooldata.ini", sec, "秒數" . idx)
         IniWrite(it.st, "sidtooldata.ini", sec, "樣式" . idx)
         IniWrite(Trim(it.p), "sidtooldata.ini", sec, "圖片" . idx)
+        psV := IsInteger(Trim(it.ps)) ? Max(20, Min(400, Integer(Trim(it.ps)))) : 100
+        IniWrite(psV, "sidtooldata.ini", sec, "縮放" . idx)
         IniWrite(IsInteger(Trim(it.hx)) ? Integer(Trim(it.hx)) : (24 + (idx - 1) * 66), "sidtooldata.ini", sec, "HudX" .
         idx)
         IniWrite(IsInteger(Trim(it.hy)) ? Integer(Trim(it.hy)) : 120, "sidtooldata.ini", sec, "HudY" . idx)
+    }
+    loop 3 {
+        try {
+            if (IsObject(skillHudGuis[A_Index]))
+                skillHudGuis[A_Index].Destroy()
+        }
+        skillHudGuis[A_Index] := ""
+        skillHudTxtCtrls[A_Index] := ""
     }
     讀取技能HUD設定()
     註冊動態連段熱鍵()
@@ -6034,10 +6053,15 @@ AhkBrowseSkillHudPng(mainWv, slotIdx) {
     idx := IsInteger(slotIdx) ? Integer(slotIdx) : 1
     if (idx < 1 || idx > 3)
         return
-    chosen := FileSelect(1, , "選擇技能／Buff 圖示 PNG", "PNG 圖片 (*.png)")
+    initDir := DirExist(A_ScriptDir . "\Image\Textures") ? (A_ScriptDir . "\Image\Textures") : A_ScriptDir
+    chosen := FileSelect(1, initDir, "選擇技能／Buff 圖示 (PNG / TGA)", "圖片檔案 (*.png;*.tga)")
     if (chosen != "") {
+        prefix := A_ScriptDir . "\"
+        if (SubStr(chosen, 1, StrLen(prefix)) = prefix)
+            chosen := SubStr(chosen, StrLen(prefix) + 1)
         sec := GetProfileIniSection("技能HUD")
         IniWrite(chosen, "sidtooldata.ini", sec, "圖片" . idx)
+        IniWrite("png", "sidtooldata.ini", sec, "樣式" . idx)
         讀取技能HUD設定()
         try {
             WebCallJS("syncDataFromAHK")
@@ -6045,8 +6069,170 @@ AhkBrowseSkillHudPng(mainWv, slotIdx) {
     }
 }
 
+ResolveSkillHudImagePath(rawPath) {
+    p := Trim(rawPath)
+    if (p = "")
+        return ""
+    if (FileExist(p))
+        return p
+    rel := A_ScriptDir . "\" . p
+    if (FileExist(rel))
+        return rel
+    return ""
+}
+
+AhkGetSkillHudImagePresets(mainWv) {
+    items := []
+    texDir := A_ScriptDir . "\Image\Textures"
+    if (DirExist(texDir)) {
+        loop files texDir . "\*.tga" {
+            items.Push({ label: "[WeakAuras] " . A_LoopFileName, path: "Image\Textures\" . A_LoopFileName })
+        }
+        loop files texDir . "\*.png" {
+            items.Push({ label: "[WeakAuras] " . A_LoopFileName, path: "Image\Textures\" . A_LoopFileName })
+        }
+    }
+    imgDir := A_ScriptDir . "\Image"
+    if (DirExist(imgDir)) {
+        loop files imgDir . "\*.png" {
+            items.Push({ label: "[Image] " . A_LoopFileName, path: "Image\" . A_LoopFileName })
+        }
+        loop files imgDir . "\*.tga" {
+            items.Push({ label: "[Image] " . A_LoopFileName, path: "Image\" . A_LoopFileName })
+        }
+    }
+    out := "["
+    for idx, it in items {
+        if (idx > 1)
+            out .= ","
+        out .= "{`"label`":`"" . EscapeJsonStr(it.label) . "`",`"path`":`"" . EscapeJsonStr(it.path) . "`"}"
+    }
+    out .= "]"
+    return out
+}
+
+LoadTgaAsGdipBitmap(tgaPath) {
+    if (!FileExist(tgaPath))
+        return 0
+    buf := FileRead(tgaPath, "RAW")
+    if (buf.Size < 18)
+        return 0
+    idLen := NumGet(buf, 0, "UChar")
+    colorMapType := NumGet(buf, 1, "UChar")
+    imgType := NumGet(buf, 2, "UChar")
+    cmLen := NumGet(buf, 5, "UShort")
+    cmBits := NumGet(buf, 7, "UChar")
+    w := NumGet(buf, 12, "UShort")
+    h := NumGet(buf, 14, "UShort")
+    bpp := NumGet(buf, 16, "UChar")
+    desc := NumGet(buf, 17, "UChar")
+    if (w <= 0 || h <= 0 || (bpp != 8 && bpp != 24 && bpp != 32))
+        return 0
+    if (imgType != 2 && imgType != 3 && imgType != 10 && imgType != 11)
+        return 0
+
+    offset := 18 + idLen + (colorMapType ? (cmLen * ((cmBits + 7) // 8)) : 0)
+    bytesPerPx := bpp // 8
+    totalPx := w * h
+    bgra := Buffer(totalPx * 4, 0)
+    isTopDown := (desc & 0x20) != 0
+    isRle := (imgType = 10 || imgType = 11)
+    srcPtr := buf.Ptr
+    dstPtr := bgra.Ptr
+
+    if (!isRle && bytesPerPx = 4) {
+        if (offset + totalPx * 4 > buf.Size)
+            return 0
+        DllCall("RtlMoveMemory", "Ptr", dstPtr, "Ptr", srcPtr + offset, "Ptr", totalPx * 4)
+    } else if (!isRle) {
+        if (offset + totalPx * bytesPerPx > buf.Size)
+            return 0
+        sOff := offset
+        dOff := 0
+        loop totalPx {
+            if (bytesPerPx = 3)
+                val := (0xFF << 24) | (NumGet(srcPtr + sOff + 2, "UChar") << 16) | (NumGet(srcPtr + sOff + 1, "UChar") << 8) | NumGet(srcPtr + sOff, "UChar")
+            else {
+                v := NumGet(srcPtr + sOff, "UChar")
+                val := (v << 24) | (v << 16) | (v << 8) | v
+            }
+            NumPut("UInt", val, dstPtr + dOff)
+            sOff += bytesPerPx
+            dOff += 4
+        }
+    } else {
+        pos := offset
+        pxIdx := 0
+        dOff := 0
+        bufSize := buf.Size
+        while (pxIdx < totalPx && pos < bufSize) {
+            hdr := NumGet(srcPtr + pos, "UChar"), pos++
+            cnt := (hdr & 0x7F) + 1
+            if (pxIdx + cnt > totalPx)
+                cnt := totalPx - pxIdx
+            if (hdr & 0x80) {
+                if (pos + bytesPerPx > bufSize)
+                    break
+                if (bytesPerPx = 4)
+                    val := NumGet(srcPtr + pos, "UInt")
+                else if (bytesPerPx = 3)
+                    val := (0xFF << 24) | (NumGet(srcPtr + pos + 2, "UChar") << 16) | (NumGet(srcPtr + pos + 1, "UChar") << 8) | NumGet(srcPtr + pos, "UChar")
+                else {
+                    v := NumGet(srcPtr + pos, "UChar")
+                    val := (v << 24) | (v << 16) | (v << 8) | v
+                }
+                pos += bytesPerPx
+                if (val != 0) {
+                    loop cnt {
+                        NumPut("UInt", val, dstPtr + dOff)
+                        dOff += 4
+                    }
+                } else {
+                    dOff += cnt * 4
+                }
+                pxIdx += cnt
+            } else {
+                if (bytesPerPx = 4) {
+                    avail := Min(cnt, (bufSize - pos) // 4)
+                    if (avail > 0) {
+                        DllCall("RtlMoveMemory", "Ptr", dstPtr + dOff, "Ptr", srcPtr + pos, "Ptr", avail * 4)
+                        pos += avail * 4
+                        dOff += avail * 4
+                        pxIdx += avail
+                    }
+                } else {
+                    loop cnt {
+                        if (pos + bytesPerPx > bufSize)
+                            break
+                        if (bytesPerPx = 3)
+                            val := (0xFF << 24) | (NumGet(srcPtr + pos + 2, "UChar") << 16) | (NumGet(srcPtr + pos + 1, "UChar") << 8) | NumGet(srcPtr + pos, "UChar")
+                        else {
+                            v := NumGet(srcPtr + pos, "UChar")
+                            val := (v << 24) | (v << 16) | (v << 8) | v
+                        }
+                        NumPut("UInt", val, dstPtr + dOff)
+                        pos += bytesPerPx
+                        dOff += 4
+                        pxIdx++
+                    }
+                }
+            }
+        }
+    }
+
+    pBmp := 0
+    DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", w, "Int", h, "Int", w * 4, "Int", 0x26200A, "Ptr", dstPtr, "Ptr*", &pBmp, "Int")
+    pClone := 0
+    if (pBmp) {
+        if (!isTopDown)
+            DllCall("gdiplus\GdipImageRotateFlip", "Ptr", pBmp, "Int", 6)
+        DllCall("gdiplus\GdipCloneBitmapAreaI", "Int", 0, "Int", 0, "Int", w, "Int", h, "Int", 0x26200A, "Ptr", pBmp, "Ptr*", &pClone, "Int")
+        DllCall("gdiplus\GdipDisposeImage", "Ptr", pBmp)
+    }
+    return pClone
+}
+
 TriggerSkillHudOnKey(keyName) {
-    global skillHudSlots, skillHudEndTick
     global skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown
     if (!IsObject(skillHudSlots) || !IsGameInputAllowed())
         return
@@ -6084,35 +6270,90 @@ EnsureSkillHudGdip() {
 }
 
 ShutdownSkillHudGdip() {
-    global skillHudGdipToken, skillHudPngCache
+    global skillHudGdipToken, skillHudPngCache, skillHudAlphaAttrs
     for _, entry in skillHudPngCache {
         try {
             if (entry.hbm)
                 DllCall("DeleteObject", "Ptr", entry.hbm)
+            if (entry.HasOwnProp("workHbm") && entry.workHbm)
+                DllCall("DeleteObject", "Ptr", entry.workHbm)
+            if (entry.HasOwnProp("pScaledBmp") && entry.pScaledBmp)
+                DllCall("gdiplus\GdipDisposeImage", "Ptr", entry.pScaledBmp)
         }
     }
     if (IsObject(skillHudPngCache))
         skillHudPngCache.Clear()
+    if (IsObject(skillHudAlphaAttrs)) {
+        for _, pAttr in skillHudAlphaAttrs {
+            try {
+                if (pAttr)
+                    DllCall("gdiplus\GdipDisposeImageAttributes", "Ptr", pAttr)
+            }
+        }
+        skillHudAlphaAttrs := []
+    }
     if (skillHudGdipToken != 0) {
         DllCall("gdiplus\GdiplusShutdown", "Ptr", skillHudGdipToken)
         skillHudGdipToken := 0
     }
 }
 
-GetScaledPngBitmap(pngPath, sizePx) {
+EnsureSkillHudAlphaAttrs() {
+    global skillHudAlphaAttrs
+    if (IsObject(skillHudAlphaAttrs) && skillHudAlphaAttrs.Length = 8)
+        return true
+    if (!EnsureSkillHudGdip())
+        return false
+    skillHudAlphaAttrs := []
+    ratios := [0.12, 0.25, 0.37, 0.50, 0.62, 0.75, 0.87, 1.0]
+    for _, a in ratios {
+        pAttr := 0
+        DllCall("gdiplus\GdipCreateImageAttributes", "Ptr*", &pAttr, "Int")
+        if (pAttr) {
+            cm := Buffer(100, 0)
+            NumPut("Float", 1.0, cm, 0)
+            NumPut("Float", 1.0, cm, 24)
+            NumPut("Float", 1.0, cm, 48)
+            NumPut("Float", a, cm, 72)
+            NumPut("Float", 1.0, cm, 96)
+            DllCall("gdiplus\GdipSetImageAttributesColorMatrix", "Ptr", pAttr, "Int", 0, "Int", 1, "Ptr", cm, "Ptr", 0, "Int", 0, "Int")
+        }
+        skillHudAlphaAttrs.Push(pAttr)
+    }
+    return (skillHudAlphaAttrs.Length = 8)
+}
+
+GetScaledPngBitmap(pngPath, pngScalePct := 100, forDrag := false) {
     global skillHudPngCache
-    cacheKey := pngPath . "|" . sizePx
+    realPath := ResolveSkillHudImagePath(pngPath)
+    if (realPath = "")
+        return ""
+    scalePct := Max(20, Min(400, Integer(pngScalePct)))
+    cacheKey := realPath . "|" . scalePct . "|" . (forDrag ? "D" : "N")
     if (skillHudPngCache.Has(cacheKey))
         return skillHudPngCache[cacheKey]
-    if (!FileExist(pngPath) || !EnsureSkillHudGdip())
+    if (!EnsureSkillHudGdip())
         return ""
     pImg := 0
-    if (DllCall("gdiplus\GdipCreateBitmapFromFile", "WStr", pngPath, "Ptr*", &pImg, "Int") != 0 || !pImg)
+    if (RegExMatch(realPath, "i)\.tga$"))
+        pImg := LoadTgaAsGdipBitmap(realPath)
+    else
+        DllCall("gdiplus\GdipCreateBitmapFromFile", "WStr", realPath, "Ptr*", &pImg, "Int")
+    if (!pImg)
         return ""
+    origW := 0, origH := 0
+    DllCall("gdiplus\GdipGetImageWidth", "Ptr", pImg, "UInt*", &origW, "Int")
+    DllCall("gdiplus\GdipGetImageHeight", "Ptr", pImg, "UInt*", &origH, "Int")
+    if (origW <= 0 || origH <= 0) {
+        origW := 64
+        origH := 64
+    }
+    drawW := Max(16, Round(origW * (scalePct / 100.0)))
+    drawH := Max(16, Round(origH * (scalePct / 100.0)))
     bi := Buffer(40, 0)
     NumPut("UInt", 40, bi, 0)
-    NumPut("Int", sizePx, bi, 4)
-    NumPut("Int", sizePx, bi, 8)
+    NumPut("Int", drawW, bi, 4)
+    NumPut("Int", drawH, bi, 8)
     NumPut("UShort", 1, bi, 12)
     NumPut("UShort", 32, bi, 14)
     hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
@@ -6123,17 +6364,92 @@ GetScaledPngBitmap(pngPath, sizePx) {
     pGfx := 0
     if (DllCall("gdiplus\GdipCreateFromHDC", "Ptr", hdcMem, "Ptr*", &pGfx, "Int") = 0 && pGfx) {
         DllCall("gdiplus\GdipSetInterpolationMode", "Ptr", pGfx, "Int", 7)
-        DllCall("gdiplus\GdipDrawImageRectI", "Ptr", pGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", sizePx, "Int",
-            sizePx)
+        if (forDrag) {
+            pBgBrush := 0
+            DllCall("gdiplus\GdipCreateSolidFill", "UInt", 0x330F172A, "Ptr*", &pBgBrush)
+            if (pBgBrush) {
+                DllCall("gdiplus\GdipFillRectangleI", "Ptr", pGfx, "Ptr", pBgBrush, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH)
+                DllCall("gdiplus\GdipDeleteBrush", "Ptr", pBgBrush)
+            }
+        }
+        DllCall("gdiplus\GdipDrawImageRectI", "Ptr", pGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int",
+            drawH)
+        if (forDrag) {
+            pPen := 0
+            DllCall("gdiplus\GdipCreatePen1", "UInt", 0xFF38BDF8, "Float", 2.0, "Int", 2, "Ptr*", &pPen)
+            if (pPen) {
+                DllCall("gdiplus\GdipDrawRectangleI", "Ptr", pGfx, "Ptr", pPen, "Int", 1, "Int", 1, "Int", Max(1, drawW - 2), "Int", Max(1, drawH - 2))
+                DllCall("gdiplus\GdipDeletePen", "Ptr", pPen)
+            }
+        }
         DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGfx)
     }
     DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hOld)
     DllCall("DeleteDC", "Ptr", hdcMem)
     DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcScreen)
+
+    pScaledBmp := 0
+    workHbm := 0
+    if (!forDrag) {
+        if (DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", drawW, "Int", drawH, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &pScaledBmp, "Int") = 0 && pScaledBmp) {
+            pSGfx := 0
+            if (DllCall("gdiplus\GdipGetImageGraphicsContext", "Ptr", pScaledBmp, "Ptr*", &pSGfx, "Int") = 0 && pSGfx) {
+                DllCall("gdiplus\GdipSetInterpolationMode", "Ptr", pSGfx, "Int", 7)
+                DllCall("gdiplus\GdipDrawImageRectI", "Ptr", pSGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH)
+                DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pSGfx)
+            }
+        }
+        hdcS2 := DllCall("GetDC", "Ptr", 0, "Ptr")
+        workHbm := DllCall("CreateDIBSection", "Ptr", hdcS2, "Ptr", bi, "UInt", 0, "Ptr*", &pWBits := 0, "Ptr", 0, "UInt", 0, "Ptr")
+        DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcS2)
+    }
+
     DllCall("gdiplus\GdipDisposeImage", "Ptr", pImg)
-    entry := { hbm: hbm, w: sizePx, h: sizePx }
+    entry := { hbm: hbm, workHbm: workHbm, pScaledBmp: pScaledBmp, w: drawW, h: drawH, origW: origW, origH: origH }
     skillHudPngCache[cacheKey] := entry
     return entry
+}
+
+RenderPngTopDownFade(entry, remRatio) {
+    global skillHudAlphaAttrs
+    if (remRatio >= 0.995 || !entry.pScaledBmp || !entry.workHbm || !EnsureSkillHudAlphaAttrs())
+        return entry.hbm
+    r := Max(0.0, Min(1.0, remRatio))
+    cleared := 1.0 - r
+    feather := Max(10, Round(entry.h * 0.22))
+    wipeTop := Round(cleared * (entry.h + feather)) - feather
+    wipeBot := wipeTop + feather
+
+    hdcS := DllCall("GetDC", "Ptr", 0, "Ptr")
+    hdcM := DllCall("CreateCompatibleDC", "Ptr", hdcS, "Ptr")
+    hOld := DllCall("SelectObject", "Ptr", hdcM, "Ptr", entry.workHbm, "Ptr")
+    pGfx := 0
+    if (DllCall("gdiplus\GdipCreateFromHDC", "Ptr", hdcM, "Ptr*", &pGfx, "Int") = 0 && pGfx) {
+        DllCall("gdiplus\GdipGraphicsClear", "Ptr", pGfx, "UInt", 0x00000000)
+        bands := 7
+        loop bands {
+            bIdx := A_Index
+            y0 := wipeTop + Round(((bIdx - 1) / bands) * feather)
+            y1 := wipeTop + Round((bIdx / bands) * feather)
+            cy0 := Max(0, y0)
+            cy1 := Min(entry.h, y1)
+            if (cy1 > cy0) {
+                bh := cy1 - cy0
+                pAttr := skillHudAlphaAttrs[bIdx]
+                DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pGfx, "Ptr", entry.pScaledBmp, "Int", 0, "Int", cy0, "Int", entry.w, "Int", bh, "Int", 0, "Int", cy0, "Int", entry.w, "Int", bh, "Int", 2, "Ptr", pAttr, "Ptr", 0, "Ptr", 0)
+            }
+        }
+        solidY := Max(0, wipeBot)
+        if (solidY < entry.h) {
+            sh := entry.h - solidY
+            DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pGfx, "Ptr", entry.pScaledBmp, "Int", 0, "Int", solidY, "Int", entry.w, "Int", sh, "Int", 0, "Int", solidY, "Int", entry.w, "Int", sh, "Int", 2, "Ptr", skillHudAlphaAttrs[8], "Ptr", 0, "Ptr", 0)
+        }
+        DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGfx)
+    }
+    DllCall("SelectObject", "Ptr", hdcM, "Ptr", hOld)
+    DllCall("DeleteDC", "Ptr", hdcM)
+    DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcS)
+    return entry.workHbm
 }
 
 HideSkillHudOverlays() {
@@ -6147,9 +6463,18 @@ HideSkillHudOverlays() {
 }
 
 AhkToggleSkillHudDrag(mainWv) {
-    global skillHudDragMode, skillHudSlots, skillHudGuis, skillHudTxtCtrls
-    skillHudDragMode := !skillHudDragMode
-    ; Destroy cached GUIs so they recreate with/without +E0x20 click-through
+    global skillHudDragMode, skillHudDraggingSlot, skillHudSlots, skillHudGuis, skillHudTxtCtrls, lastUISection
+    newMode := !skillHudDragMode
+    skillHudDragMode := newMode
+    skillHudDraggingSlot := 0
+    if (!newMode) {
+        OnMessage(0x0084, HandleSkillHudWmNcHitTest, 0)
+        OnMessage(0x0232, HandleSkillHudWmExitSizeMove, 0)
+        OnMessage(0x020A, HandleSkillHudWmMouseWheel, 0)
+        DisarmOverlayCancelEsc()
+        HideCaptureBanner()
+    }
+    ; Destroy cached GUIs so they recreate cleanly with/without +E0x20 click-through
     loop 3 {
         try {
             if (IsObject(skillHudGuis[A_Index]))
@@ -6158,7 +6483,7 @@ AhkToggleSkillHudDrag(mainWv) {
         skillHudGuis[A_Index] := ""
         skillHudTxtCtrls[A_Index] := ""
     }
-    if (skillHudDragMode) {
+    if (newMode) {
         hasAny := false
         if (IsObject(skillHudSlots)) {
             for _, sl in skillHudSlots {
@@ -6171,61 +6496,127 @@ AhkToggleSkillHudDrag(mainWv) {
             ShowTip("⚠️ 請先開啟至少一個技能 HUD 槽位，再拖曳調整位置！", 3000)
             return
         }
+        mainWv.Hide()
+        FocusGameForOverlay()
         ArmOverlayCancelEsc()
-        OnMessage(0x0201, HandleSkillHudWmLButtonDown)
+        OnMessage(0x0084, HandleSkillHudWmNcHitTest)
+        OnMessage(0x0232, HandleSkillHudWmExitSizeMove)
+        OnMessage(0x020A, HandleSkillHudWmMouseWheel)
         UpdateSkillHudTimer()
-        ShowTip("🔓 已開啟技能 HUD 拖曳模式：直接拖曳方格／PNG 至理想位置，按 [Esc] 或點按鈕鎖定", 5000)
+        ShowCaptureBanner("🔓 技能 HUD 拖曳模式：左鍵拖曳移動｜滾輪調整大小｜按 [Esc] 鎖定返回")
     }
     else {
-        OnMessage(0x0201, HandleSkillHudWmLButtonDown, 0)
-        DisarmOverlayCancelEsc()
-        UpdateSkillHudTimer()
         ShowTip("🔒 已鎖定技能 HUD 位置並恢復點擊穿透", 2500)
+        OpenUISection(lastUISection != "" ? lastUISection : "combo")
+    }
+    SetTimer(DeferredSyncSkillHudUI, -60)
+}
+
+DeferredSyncSkillHudUI(*) {
+    try {
+        WebCallJS("syncDataFromAHK")
+    }
+}
+
+HandleSkillHudWmNcHitTest(wParam, lParam, msg, hwnd) {
+    global skillHudDragMode, skillHudGuis
+    if (!skillHudDragMode)
+        return
+    loop 3 {
+        g := skillHudGuis[A_Index]
+        if (IsObject(g) && (hwnd = g.Hwnd || DllCall("IsChild", "Ptr", g.Hwnd, "Ptr", hwnd)))
+            return 2 ; HTCAPTION
+    }
+}
+
+HandleSkillHudWmExitSizeMove(wParam, lParam, msg, hwnd) {
+    global skillHudDragMode, skillHudGuis, skillHudSlots
+    if (!skillHudDragMode)
+        return
+    loop 3 {
+        idx := A_Index
+        g := skillHudGuis[idx]
+        if (IsObject(g) && hwnd = g.Hwnd) {
+            try {
+                g.GetPos(&nx, &ny)
+                if (IsObject(skillHudSlots) && idx >= 1 && idx <= skillHudSlots.Length) {
+                    skillHudSlots[idx].hudX := nx
+                    skillHudSlots[idx].hudY := ny
+                    sec := GetProfileIniSection("技能HUD")
+                    IniWrite(nx, "sidtooldata.ini", sec, "HudX" . idx)
+                    IniWrite(ny, "sidtooldata.ini", sec, "HudY" . idx)
+                    SetTimer(DeferredSyncSkillHudUI, -60)
+                }
+            }
+            return
+        }
+    }
+}
+
+HandleSkillHudWmMouseWheel(wParam, lParam, msg, hwnd) {
+    global skillHudDragMode, skillHudGuis, skillHudSlots, skillHudSize
+    if (!skillHudDragMode)
+        return
+    delta := (wParam >> 16) & 0xFFFF
+    if (delta >= 0x8000)
+        delta -= 0x10000
+    stepDir := (delta > 0) ? 1 : -1
+    loop 3 {
+        idx := A_Index
+        g := skillHudGuis[idx]
+        if (IsObject(g) && (hwnd = g.Hwnd || DllCall("IsChild", "Ptr", g.Hwnd, "Ptr", hwnd))) {
+            sl := skillHudSlots[idx]
+            if (sl.style = "png" && ResolveSkillHudImagePath(sl.png) != "") {
+                sl.pngScale := Max(20, Min(400, sl.pngScale + stepDir * 10))
+                entry := GetScaledPngBitmap(sl.png, sl.pngScale, true)
+                if (IsObject(entry)) {
+                    hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
+                    hdcMem := DllCall("CreateCompatibleDC", "Ptr", hdcScreen, "Ptr")
+                    hOld := DllCall("SelectObject", "Ptr", hdcMem, "Ptr", entry.hbm, "Ptr")
+                    ptDst := Buffer(8, 0), NumPut("Int", sl.hudX, "Int", sl.hudY, ptDst, 0)
+                    szBuf := Buffer(8, 0), NumPut("Int", entry.w, "Int", entry.h, szBuf, 0)
+                    ptSrc := Buffer(8, 0)
+                    blend := (235 << 16) | (1 << 24)
+                    DllCall("UpdateLayeredWindow", "Ptr", g.Hwnd, "Ptr", hdcScreen, "Ptr", ptDst, "Ptr", szBuf, "Ptr", hdcMem, "Ptr", ptSrc, "UInt", 0, "UInt*", blend, "UInt", 2)
+                    DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hOld)
+                    DllCall("DeleteDC", "Ptr", hdcMem)
+                    DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcScreen)
+                }
+                ShowTip("🖼️ 槽位 #" . idx . " PNG 縮放：" . sl.pngScale . "%", 1200)
+            }
+            else {
+                skillHudSize := Max(24, Min(512, skillHudSize + stepDir * 4))
+                dpiScale := A_ScreenDPI / 96.0
+                if (dpiScale < 1)
+                    dpiScale := 1.0
+                szPx := Round(skillHudSize * dpiScale)
+                try g.Move(, , szPx, szPx)
+                r := Round(10 * dpiScale)
+                WinSetRegion("0-0 W" . szPx . " H" . szPx . " R" . r . "-" . r, "ahk_id " . g.Hwnd)
+                ShowTip("📐 方格尺寸：" . skillHudSize . " px", 1200)
+            }
+            SetTimer(DeferredSaveSkillHudWheel, -200)
+            return 0
+        }
+    }
+}
+
+DeferredSaveSkillHudWheel(*) {
+    global skillHudSlots, skillHudSize
+    sec := GetProfileIniSection("技能HUD")
+    IniWrite(skillHudSize, "sidtooldata.ini", sec, "方格大小")
+    if (IsObject(skillHudSlots)) {
+        loop skillHudSlots.Length
+            IniWrite(skillHudSlots[A_Index].pngScale, "sidtooldata.ini", sec, "縮放" . A_Index)
     }
     try {
         WebCallJS("syncDataFromAHK")
     }
 }
 
-HandleSkillHudWmLButtonDown(wParam, lParam, msg, hwnd) {
-    global skillHudDragMode, skillHudGuis
-    if (!skillHudDragMode)
-        return
-    loop 3 {
-        g := skillHudGuis[A_Index]
-        if (IsObject(g) && (hwnd = g.Hwnd || DllCall("IsChild", "Ptr", g.Hwnd, "Ptr", hwnd))) {
-            SetTimer(OnSkillHudDragDown.Bind(A_Index, g), -1)
-            return 0
-        }
-    }
-}
-
-OnSkillHudDragDown(slotIdx, guiObj, *) {
-    global skillHudDragMode, skillHudSlots
-    if (!skillHudDragMode)
-        return
-    PostMessage(0x00A1, 2, 0, , "ahk_id " . guiObj.Hwnd)
-    while GetKeyState("LButton", "P")
-        Sleep(15)
-    try {
-        guiObj.GetPos(&nx, &ny)
-        if (IsObject(skillHudSlots) && slotIdx >= 1 && slotIdx <= skillHudSlots.Length) {
-            skillHudSlots[slotIdx].hudX := nx
-            skillHudSlots[slotIdx].hudY := ny
-            sec := GetProfileIniSection("技能HUD")
-            IniWrite(nx, "sidtooldata.ini", sec, "HudX" . slotIdx)
-            IniWrite(ny, "sidtooldata.ini", sec, "HudY" . slotIdx)
-            try {
-                WebCallJS("syncDataFromAHK")
-            }
-        }
-    }
-}
-
 UpdateSkillHudTimer(*) {
-    global skillHudSlots, skillHudEndTick, skillHudGuis, skillHudTxtCtrls, skillHudSize, skillHudDragMode
     global skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown, skillHudGuis, skillHudTxtCtrls,
-        skillHudSize, skillHudDragMode
+        skillHudSize, skillHudDragMode, skillHudDraggingSlot
     if (!IsObject(skillHudSlots) || (!skillHudDragMode && !WinActive("ahk_group PoEGames"))) {
         HideSkillHudOverlays()
         return
@@ -6236,9 +6627,11 @@ UpdateSkillHudTimer(*) {
         dpiScale := 1.0
     sz := Round(skillHudSize * dpiScale)
     nowTick := A_TickCount
-    exStyle := skillHudDragMode ? "+E0x08000000" : "+E0x20 +E0x08000000"
+    exStyle := skillHudDragMode ? "" : "+E0x20 +E0x08000000"
     loop 3 {
         idx := A_Index
+        if (skillHudDraggingSlot = idx)
+            continue
         if (idx > skillHudSlots.Length || !skillHudSlots[idx].enabled) {
             try {
                 if (IsObject(skillHudGuis[idx]))
@@ -6253,7 +6646,6 @@ UpdateSkillHudTimer(*) {
         isReady := true
         if (sl.mode != "timer" && sl.x > 0 && sl.y > 0 && sl.c != "") {
             curC := PixelGetColor(sl.x, sl.y)
-            isReady := IsColorWithinTolerance(curC, sl.c, 26)
             isReady := IsColorWithinTolerance(curC, sl.c, 20)
             if (!isReady)
                 skillHudSawCooldown[idx] := true
@@ -6267,13 +6659,16 @@ UpdateSkillHudTimer(*) {
             }
         }
 
-        ; Auto-hide when countdown finished (unless dragging, or anchor-only, or both+on-cooldown)
-        shouldShow := true
-        if (!skillHudDragMode) {
-            if (sl.mode = "timer" && remSec <= 0)
-                shouldShow := false
-            else if (sl.mode = "both" && remSec <= 0 && isReady)
-                shouldShow := false
+        ; Auto-hide when idle: only show during drag mode, active countdown, or calibrated anchor cooldown
+        shouldShow := false
+        if (skillHudDragMode) {
+            shouldShow := true
+        }
+        else if (sl.mode = "timer" || sl.mode = "both") {
+            shouldShow := (remSec > 0)
+        }
+        else if (sl.mode = "anchor") {
+            shouldShow := (sl.x > 0 && sl.y > 0 && sl.c != "" && !isReady)
         }
         if (!shouldShow) {
             try {
@@ -6283,8 +6678,8 @@ UpdateSkillHudTimer(*) {
             continue
         }
 
-        if (sl.style = "png" && sl.png != "" && FileExist(sl.png)) {
-            entry := GetScaledPngBitmap(sl.png, sz)
+        if (sl.style = "png" && ResolveSkillHudImagePath(sl.png) != "") {
+            entry := GetScaledPngBitmap(sl.png, sl.pngScale, skillHudDragMode)
             if (IsObject(entry)) {
                 if (!IsObject(skillHudGuis[idx]) || skillHudTxtCtrls[idx] != "PNG_LAYERED") {
                     try {
@@ -6292,23 +6687,32 @@ UpdateSkillHudTimer(*) {
                             skillHudGuis[idx].Destroy()
                     }
                     g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale " . exStyle . " +E0x80000")
-                    g.Show("x" . sl.hudX . " y" . sl.hudY . " w" . sz . " h" . sz . " NoActivate")
+                    g.Show("x" . sl.hudX . " y" . sl.hudY . " w" . entry.w . " h" . entry.h . " NoActivate")
                     skillHudGuis[idx] := g
                     skillHudTxtCtrls[idx] := "PNG_LAYERED"
                 }
-                else if (!skillHudDragMode) {
-                    skillHudGuis[idx].Show("x" . sl.hudX . " y" . sl.hudY . " w" . sz . " h" . sz . " NoActivate")
+                else if (skillHudDragMode) {
+                    continue
+                }
+                else {
+                    skillHudGuis[idx].Show("x" . sl.hudX . " y" . sl.hudY . " w" . entry.w . " h" . entry.h . " NoActivate")
                 }
                 alpha := 245
-                if (remSec > 0 && durSec > 0)
-                    alpha := Max(65, Min(245, Round(65 + 180 * (remSec / durSec))))
-                else if (sl.mode != "timer" && !isReady)
-                    alpha := 85
+                useHbm := entry.hbm
+                if (skillHudDragMode) {
+                    alpha := 235
+                }
+                else if (remSec > 0 && durSec > 0) {
+                    useHbm := RenderPngTopDownFade(entry, remSec / durSec)
+                }
+                else if (sl.mode != "timer" && !isReady) {
+                    alpha := 95
+                }
                 hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
                 hdcMem := DllCall("CreateCompatibleDC", "Ptr", hdcScreen, "Ptr")
-                hOld := DllCall("SelectObject", "Ptr", hdcMem, "Ptr", entry.hbm, "Ptr")
+                hOld := DllCall("SelectObject", "Ptr", hdcMem, "Ptr", useHbm, "Ptr")
                 ptDst := Buffer(8, 0), NumPut("Int", sl.hudX, "Int", sl.hudY, ptDst, 0)
-                szBuf := Buffer(8, 0), NumPut("Int", sz, "Int", sz, szBuf, 0)
+                szBuf := Buffer(8, 0), NumPut("Int", entry.w, "Int", entry.h, szBuf, 0)
                 ptSrc := Buffer(8, 0)
                 blend := (alpha << 16) | (1 << 24)
                 DllCall("UpdateLayeredWindow", "Ptr", skillHudGuis[idx].Hwnd, "Ptr", hdcScreen, "Ptr", ptDst, "Ptr",

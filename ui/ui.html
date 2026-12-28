@@ -1652,8 +1652,8 @@
               <div class="d-flex align-items-center gap-2">
                 <button type="button" id="btnToggleSkillHudDrag" class="btn btn-outline-warning btn-sm"
                   onclick="toggleSkillHudDragMode()">🔓 拖曳調整位置</button>
-                <span class="small text-secondary">方格尺寸(px)</span>
-                <input type="number" id="skillHudSize" class="form-control form-control-sm" style="width: 76px;" min="32" max="128" value="54"
+                <span class="small text-secondary">顯示尺寸(px)</span>
+                <input type="number" id="skillHudSize" class="form-control form-control-sm" style="width: 76px;" min="24" max="512" value="54"
                   onchange="saveSkillHudConfig(true)">
               </div>
             </div>
@@ -1672,19 +1672,24 @@
                     <option value="both">雙重並用</option>
                   </select>
                   <input type="number" id="shSec1" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
-                  <select id="shStyle1" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                  <select id="shStyle1" class="form-select form-select-sm" style="width: 175px;" onchange="saveSkillHudConfig(true)">
                     <option value="tile">方格＋倒數時間</option>
-                    <option value="png">自訂 PNG 漸變</option>
+                    <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
                   </select>
                   <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 1)">📍 F7抓技能格</button>
                   <span id="shAnchorStatus1" class="small text-secondary">未定位</span>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <input type="text" id="shPng1" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG 路徑（選用）" onchange="saveSkillHudConfig(true)">
-                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(1)">🖼️ 瀏覽 PNG</button>
-                  <span class="small text-secondary">HUD X/Y</span>
-                  <input type="number" id="shHudX1" class="form-control form-control-sm" style="width: 74px;" placeholder="X" onchange="saveSkillHudConfig(true)">
-                  <input type="number" id="shHudY1" class="form-control form-control-sm" style="width: 74px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+                  <select id="shPreset1" class="form-select form-select-sm skill-hud-preset-select" style="width: 220px;" onchange="onSkillHudPresetSelect(1)">
+                    <option value="">-- 選擇內建圖庫 (WeakAuras) --</option>
+                  </select>
+                  <input type="text" id="shPng1" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(1)">🖼️ 瀏覽</button>
+                  <span class="small text-secondary">縮放%</span>
+                  <input type="number" id="shPngScale1" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
+                  <span class="small text-secondary">X/Y</span>
+                  <input type="number" id="shHudX1" class="form-control form-control-sm" style="width: 72px;" placeholder="X" onchange="saveSkillHudConfig(true)">
+                  <input type="number" id="shHudY1" class="form-control form-control-sm" style="width: 72px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
                 </div>
               </div>
 
@@ -1701,19 +1706,24 @@
                     <option value="both">雙重並用</option>
                   </select>
                   <input type="number" id="shSec2" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
-                  <select id="shStyle2" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                  <select id="shStyle2" class="form-select form-select-sm" style="width: 175px;" onchange="saveSkillHudConfig(true)">
                     <option value="tile">方格＋倒數時間</option>
-                    <option value="png">自訂 PNG 漸變</option>
+                    <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
                   </select>
                   <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 2)">📍 F7抓技能格</button>
                   <span id="shAnchorStatus2" class="small text-secondary">未定位</span>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <input type="text" id="shPng2" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG 路徑（選用）" onchange="saveSkillHudConfig(true)">
-                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(2)">🖼️ 瀏覽 PNG</button>
-                  <span class="small text-secondary">HUD X/Y</span>
-                  <input type="number" id="shHudX2" class="form-control form-control-sm" style="width: 74px;" placeholder="X" onchange="saveSkillHudConfig(true)">
-                  <input type="number" id="shHudY2" class="form-control form-control-sm" style="width: 74px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+                  <select id="shPreset2" class="form-select form-select-sm skill-hud-preset-select" style="width: 220px;" onchange="onSkillHudPresetSelect(2)">
+                    <option value="">-- 選擇內建圖庫 (WeakAuras) --</option>
+                  </select>
+                  <input type="text" id="shPng2" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(2)">🖼️ 瀏覽</button>
+                  <span class="small text-secondary">縮放%</span>
+                  <input type="number" id="shPngScale2" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
+                  <span class="small text-secondary">X/Y</span>
+                  <input type="number" id="shHudX2" class="form-control form-control-sm" style="width: 72px;" placeholder="X" onchange="saveSkillHudConfig(true)">
+                  <input type="number" id="shHudY2" class="form-control form-control-sm" style="width: 72px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
                 </div>
               </div>
 
@@ -1730,19 +1740,24 @@
                     <option value="both">雙重並用</option>
                   </select>
                   <input type="number" id="shSec3" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
-                  <select id="shStyle3" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
+                  <select id="shStyle3" class="form-select form-select-sm" style="width: 175px;" onchange="saveSkillHudConfig(true)">
                     <option value="tile">方格＋倒數時間</option>
-                    <option value="png">自訂 PNG 漸變</option>
+                    <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
                   </select>
                   <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 3)">📍 F7抓技能格</button>
                   <span id="shAnchorStatus3" class="small text-secondary">未定位</span>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <input type="text" id="shPng3" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG 路徑（選用）" onchange="saveSkillHudConfig(true)">
-                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(3)">🖼️ 瀏覽 PNG</button>
-                  <span class="small text-secondary">HUD X/Y</span>
-                  <input type="number" id="shHudX3" class="form-control form-control-sm" style="width: 74px;" placeholder="X" onchange="saveSkillHudConfig(true)">
-                  <input type="number" id="shHudY3" class="form-control form-control-sm" style="width: 74px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+                  <select id="shPreset3" class="form-select form-select-sm skill-hud-preset-select" style="width: 220px;" onchange="onSkillHudPresetSelect(3)">
+                    <option value="">-- 選擇內建圖庫 (WeakAuras) --</option>
+                  </select>
+                  <input type="text" id="shPng3" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(3)">🖼️ 瀏覽</button>
+                  <span class="small text-secondary">縮放%</span>
+                  <input type="number" id="shPngScale3" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
+                  <span class="small text-secondary">X/Y</span>
+                  <input type="number" id="shHudX3" class="form-control form-control-sm" style="width: 72px;" placeholder="X" onchange="saveSkillHudConfig(true)">
+                  <input type="number" id="shHudY3" class="form-control form-control-sm" style="width: 72px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
                 </div>
               </div>
             </div>
