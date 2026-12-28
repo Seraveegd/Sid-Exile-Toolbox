@@ -169,13 +169,6 @@ skillHudPngCache := Map()
 skillHudGdipToken := 0
 skillHudSize := 54
 skillHudDragMode := false
-啟用刷圖計時 := 1
-mapRunActive := false
-mapRunStartTick := 0
-mapRunZoneName := ""
-sessionMapCount := 0
-sessionMapTotalSec := 0
-lastMapSec := 0
 
 LoadActiveProfileSettings()
 讀取討價還價定位()
@@ -3148,7 +3141,6 @@ AhkSaveProfileSettings(mainWv, wasdEnabled, silent := 0) {
         介面縮放比例 := "auto"
     藏身處自動暫停循環 := IniRead("sidtooldata.ini", "介面設定", "藏身處自動暫停循環", "1")
     靜默啟動 := IniRead("sidtooldata.ini", "介面設定", "靜默啟動", "0")
-    啟用刷圖計時 := IniRead("sidtooldata.ini", "介面設定", "啟用刷圖計時", "1")
     return
 
 }
@@ -3203,35 +3195,6 @@ AhkSaveHideoutAutoPauseConfig(mainWv, enabled) {
         safeZonePausedLoop := false
         safeZonePausedFlask := false
     }
-}
-
-AhkSaveMapTimerConfig(mainWv, enabled) {
-    global 啟用刷圖計時, mapRunActive, mapRunStartTick, mapRunZoneName
-    啟用刷圖計時 := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
-    IniWrite(啟用刷圖計時, "sidtooldata.ini", "介面設定", "啟用刷圖計時")
-    if (!啟用刷圖計時) {
-        mapRunActive := false
-        mapRunStartTick := 0
-        mapRunZoneName := ""
-    }
-}
-
-AhkResetMapTimerStats(mainWv) {
-    global mapRunActive, mapRunStartTick, mapRunZoneName, sessionMapCount, sessionMapTotalSec, lastMapSec
-    mapRunActive := false
-    mapRunStartTick := 0
-    mapRunZoneName := ""
-    sessionMapCount := 0
-    sessionMapTotalSec := 0
-    lastMapSec := 0
-    ShowTip("🔄 已重置本次刷圖計時統計", 2500)
-}
-
-FormatDurationMMSS(totalSec) {
-    s := Max(0, Integer(totalSec))
-    m := s // 60
-    rem := Mod(s, 60)
-    return Format("{:02d}:{:02d}", m, rem)
 }
 
 AhkSaveQuickModeConfig(mainWv, f1Mode, f2Mode, autoReplyText, partyConfirm, silent := 0) {
@@ -3333,22 +3296,9 @@ HandleZoneChanged(zoneName) {
     global timedFlaskActiveFlags, safeZoneSavedFlaskFlags
     global 藥劑觸發模式, 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
     global 循環技能時間1, 循環技能時間2, 循環技能時間3
-    global 啟用刷圖計時, mapRunActive, mapRunStartTick, mapRunZoneName, sessionMapCount, sessionMapTotalSec, lastMapSec
 
     isSafe := IsZoneHideoutOrTown(zoneName, &zType)
     if (isSafe) {
-        if ((啟用刷圖計時 = 1 || 啟用刷圖計時 = "1") && mapRunActive && mapRunStartTick > 0) {
-            elapsedSec := (A_TickCount - mapRunStartTick) // 1000
-            if (elapsedSec >= 5) {
-                sessionMapCount++
-                sessionMapTotalSec += elapsedSec
-                lastMapSec := elapsedSec
-                ShowTip("⏱ 本場刷圖完成：" . FormatDurationMMSS(elapsedSec) . "（今日第 " . sessionMapCount . " 場）", 3500)
-            }
-            mapRunActive := false
-            mapRunStartTick := 0
-            mapRunZoneName := ""
-        }
         if (zType = "HIDEOUT" && !(藏身處自動暫停循環 = 1 || 藏身處自動暫停循環 = "1" || 藏身處自動暫停循環 = "true"))
             return
         didPause := false
@@ -3377,11 +3327,6 @@ HandleZoneChanged(zoneName) {
             ShowTip("🏕️ 已進入安全區（" . zoneName . "），自動暫停循環")
     }
     else {
-        if ((啟用刷圖計時 = 1 || 啟用刷圖計時 = "1") && (!mapRunActive || mapRunZoneName != zoneName)) {
-            mapRunActive := true
-            mapRunStartTick := A_TickCount
-            mapRunZoneName := zoneName
-        }
         didResume := false
         if (safeZonePausedLoop) {
             safeZonePausedLoop := false
@@ -3458,7 +3403,6 @@ BuildHudOverviewText() {
     global Toolbutton, autoCraftActive, 技能連段功能, 技1, 技2, 技3
     global StopUser, 地雷模式, 地雷引爆鍵, 清包模式, 藥劑觸發模式, isPoEElevatedWarning
     global activeGameProfile, WASD模式, safeZonePausedLoop, safeZonePausedFlask, 啟用一鍵喝水, 藥劑冷卻防呆
-    global 啟用刷圖計時, mapRunActive, mapRunStartTick, mapRunZoneName, sessionMapCount, sessionMapTotalSec, lastMapSec
     profLabel := (activeGameProfile = "PoE2") ? "PoE 2" : "PoE 1"
     if (WASD模式 = 1 || WASD模式 = "1" || WASD模式 = "true")
         profLabel .= " (WASD保護)"
@@ -3479,17 +3423,6 @@ BuildHudOverviewText() {
     txt .= "`n喝水模式：" . 藥劑觸發模式 . " (防呆:" . guardTxt . "｜一鍵:" . oneKeyTxt . ")"
     txt .= "`n清包模式：" . 清包模式
     txt .= "`n執行權限：" . permLabel
-    if (啟用刷圖計時 = 1 || 啟用刷圖計時 = "1") {
-        avgStr := (sessionMapCount > 0) ? FormatDurationMMSS(sessionMapTotalSec // sessionMapCount) : "--:--"
-        if (mapRunActive && mapRunStartTick > 0) {
-            curStr := FormatDurationMMSS((A_TickCount - mapRunStartTick) // 1000)
-            txt .= "`n刷圖節奏：⏱ 本場 " . curStr . "｜今日 " . sessionMapCount . " 場｜均速 " . avgStr
-        }
-        else {
-            lastStr := (lastMapSec > 0) ? FormatDurationMMSS(lastMapSec) : "--:--"
-            txt .= "`n刷圖節奏：⏱ 上場 " . lastStr . "｜今日 " . sessionMapCount . " 場｜均速 " . avgStr
-        }
-    }
     return txt
 }
 
@@ -3950,7 +3883,6 @@ AhkGetSettings(mainWv) {
     json .= "`"screenResLabel`":`"" . EscapeJsonStr(resText) . "`","
     json .= "`"silentStartup`":`"" . 靜默啟動 . "`","
     json .= "`"hideoutAutoPause`":`"" . 藏身處自動暫停循環 . "`","
-    json .= "`"enableMapTimer`":`"" . 啟用刷圖計時 . "`","
     json .= "`"activeProfile`":`"" . activeGameProfile . "`","
     json .= "`"wasdMode`":`"" . WASD模式 . "`","
     json .= "`"portalScroll_X`":`"" . 傳送卷軸_X . "`","

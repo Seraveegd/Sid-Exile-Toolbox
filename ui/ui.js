@@ -308,7 +308,6 @@ function syncDataFromAHK() {
             detonateKey: 'detonateKey',
             wasdMode: 'wasdMode',
             hideoutAutoPause: 'hideoutAutoPause',
-            enableMapTimer: 'enableMapTimer',
             poe2Mode: 'poe2Mode',
             poe2MinTier: 'poe2MinTier',
             poe2UseAlch: 'poe2UseAlch',
@@ -616,15 +615,6 @@ function saveHideoutAutoPauseConfig() {
     if (!el || typeof ahk === 'undefined') return;
     try {
         ahk.AhkSaveHideoutAutoPauseConfig(el.checked ? 1 : 0);
-        showSaveToast();
-    } catch (e) {}
-}
-
-function saveMapTimerConfig() {
-    var el = document.getElementById('enableMapTimer');
-    if (!el || typeof ahk === 'undefined') return;
-    try {
-        ahk.AhkSaveMapTimerConfig(el.checked ? 1 : 0);
         showSaveToast();
     } catch (e) {}
 }

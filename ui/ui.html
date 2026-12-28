@@ -141,23 +141,6 @@
                 onchange="saveHideoutAutoPauseConfig()">
               <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
             </label>
-            <div class="switch-card-row mb-2">
-              <label class="d-flex align-items-center flex-grow-1 mb-0" for="enableMapTimer" style="cursor:pointer;">
-                <span class="switch-card-label">
-                  ⏱️ 無感自動「刷圖計時與節奏統計」
-                  <span class="switch-card-sub">進出地圖與藏身處自動計時結算，滑鼠移至左上角狀態 HUD 即可檢視本場／今日／均速</span>
-                </span>
-              </label>
-              <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
-                  onclick="ahk.AhkResetMapTimerStats()">🔄 重置今日</button>
-                <label class="mb-0" for="enableMapTimer" style="cursor:pointer;">
-                  <input class="ui-hidden-check" type="checkbox" id="enableMapTimer" data-custom-autosave="1"
-                    onchange="saveMapTimerConfig()">
-                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
-                </label>
-              </div>
-            </div>
             <label class="switch-card-row mb-2" for="quickPartyConfirmSelect">
               <span class="switch-card-label">
                 🤝 快速組隊送出前二次確認（<span data-hk-mirror="hk_End">End</span>）
