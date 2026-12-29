@@ -65,12 +65,44 @@ class WinBridge {
             case "Close":
                 mainWv.Hide()
             case "DragTitleBar":
-                PostMessage(0xA1, 2, 0, , "ahk_id " . mainWv.Hwnd)
+                StartMainWindowDrag()
         }
     }
     __Get(Name, Params) {
         return ((n, args*) => WinBridge.InvokeAction(n, args*)).Bind(Name)
     }
+}
+
+StartMainWindowDrag() {
+    global mainWv, mainDragActive, mainDragStartMx, mainDragStartMy, mainDragStartWx, mainDragStartWy
+    if (!IsObject(mainWv) || !mainWv.Hwnd)
+        return
+    if ((DllCall("GetAsyncKeyState", "Int", 0x01, "Short") & 0x8000) = 0)
+        return
+    DllCall("ReleaseCapture")
+    if (DllCall("IsZoomed", "Ptr", mainWv.Hwnd))
+        return
+    GetRawCursorPos(&mainDragStartMx, &mainDragStartMy)
+    rc := Buffer(16, 0)
+    if (!DllCall("GetWindowRect", "Ptr", mainWv.Hwnd, "Ptr", rc))
+        return
+    mainDragStartWx := NumGet(rc, 0, "Int")
+    mainDragStartWy := NumGet(rc, 4, "Int")
+    mainDragActive := true
+    SetTimer(PollMainWindowDragTimer, 12)
+}
+
+PollMainWindowDragTimer(*) {
+    global mainWv, mainDragActive, mainDragStartMx, mainDragStartMy, mainDragStartWx, mainDragStartWy
+    if (!mainDragActive || !IsObject(mainWv) || !mainWv.Hwnd || (DllCall("GetAsyncKeyState", "Int", 0x01, "Short") & 0x8000) = 0) {
+        mainDragActive := false
+        SetTimer(PollMainWindowDragTimer, 0)
+        return
+    }
+    GetRawCursorPos(&curMx, &curMy)
+    nx := mainDragStartWx + (curMx - mainDragStartMx)
+    ny := mainDragStartWy + (curMy - mainDragStartMy)
+    DllCall("SetWindowPos", "Ptr", mainWv.Hwnd, "Ptr", 0, "Int", nx, "Int", ny, "Int", 0, "Int", 0, "UInt", 0x0015)
 }
 
 wvDllPath := FileExist(A_ScriptDir . "\Lib\64bit\WebView2Loader.dll") ? (A_ScriptDir . "\Lib\64bit\WebView2Loader.dll") :
@@ -6362,13 +6394,13 @@ ShutdownSkillHudGdip() {
 
 EnsureSkillHudAlphaAttrs() {
     global skillHudAlphaAttrs
-    if (IsObject(skillHudAlphaAttrs) && skillHudAlphaAttrs.Length = 8)
+    if (IsObject(skillHudAlphaAttrs) && skillHudAlphaAttrs.Length = 25)
         return true
     if (!EnsureSkillHudGdip())
         return false
     skillHudAlphaAttrs := []
-    ratios := [0.12, 0.25, 0.37, 0.50, 0.62, 0.75, 0.87, 1.0]
-    for _, a in ratios {
+    loop 25 {
+        a := A_Index / 25.0
         pAttr := 0
         DllCall("gdiplus\GdipCreateImageAttributes", "Ptr*", &pAttr, "Int")
         if (pAttr) {
@@ -6382,7 +6414,7 @@ EnsureSkillHudAlphaAttrs() {
         }
         skillHudAlphaAttrs.Push(pAttr)
     }
-    return (skillHudAlphaAttrs.Length = 8)
+    return (skillHudAlphaAttrs.Length = 25)
 }
 
 GetScaledPngBitmap(pngPath, pngScalePct := 100, forDrag := false, tintHex := "") {
@@ -6446,67 +6478,137 @@ GetScaledPngBitmap(pngPath, pngScalePct := 100, forDrag := false, tintHex := "")
     pGfx := 0
     if (DllCall("gdiplus\GdipCreateFromHDC", "Ptr", hdcMem, "Ptr*", &pGfx, "Int") = 0 && pGfx) {
         DllCall("gdiplus\GdipSetInterpolationMode", "Ptr", pGfx, "Int", 7)
-        if (forDrag) {
-            pBgBrush := 0
-            DllCall("gdiplus\GdipCreateSolidFill", "UInt", 0x330F172A, "Ptr*", &pBgBrush)
-            if (pBgBrush) {
-                DllCall("gdiplus\GdipFillRectangleI", "Ptr", pGfx, "Ptr", pBgBrush, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH)
-                DllCall("gdiplus\GdipDeleteBrush", "Ptr", pBgBrush)
-            }
-        }
         if (pTintAttr)
             DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH, "Int", 0, "Int", 0, "Int", origW, "Int", origH, "Int", 2, "Ptr", pTintAttr, "Ptr", 0, "Ptr", 0)
         else
             DllCall("gdiplus\GdipDrawImageRectI", "Ptr", pGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH)
-        if (forDrag) {
+        DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGfx)
+    }
+
+    contentTop := 0
+    contentBot := drawH - 1
+    contentLeft := 0
+    contentRight := drawW - 1
+    if (pBits) {
+        foundTop := false
+        stride := drawW * 4
+        loop drawH {
+            sy := A_Index - 1
+            rowPtr := pBits + (drawH - 1 - sy) * stride
+            loop drawW {
+                if (NumGet(rowPtr + (A_Index - 1) * 4 + 3, "UChar") > 24) {
+                    contentTop := sy
+                    foundTop := true
+                    break
+                }
+            }
+            if (foundTop)
+                break
+        }
+        if (foundTop) {
+            foundBot := false
+            loop drawH {
+                sy := drawH - A_Index
+                if (sy < contentTop)
+                    break
+                rowPtr := pBits + (drawH - 1 - sy) * stride
+                loop drawW {
+                    if (NumGet(rowPtr + (A_Index - 1) * 4 + 3, "UChar") > 24) {
+                        contentBot := sy
+                        foundBot := true
+                        break
+                    }
+                }
+                if (foundBot)
+                    break
+            }
+            cLeft := drawW - 1
+            cRight := 0
+            sy := contentTop
+            while (sy <= contentBot) {
+                rowPtr := pBits + (drawH - 1 - sy) * stride
+                loop drawW {
+                    sx := A_Index - 1
+                    if (NumGet(rowPtr + sx * 4 + 3, "UChar") > 24) {
+                        if (sx < cLeft)
+                            cLeft := sx
+                        if (sx > cRight)
+                            cRight := sx
+                    }
+                }
+                sy++
+            }
+            if (cLeft <= cRight) {
+                contentLeft := cLeft
+                contentRight := cRight
+            }
+        }
+    }
+
+    pScaledBmp := 0
+    workHbm := 0
+    if (DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", drawW, "Int", drawH, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &pScaledBmp, "Int") = 0 && pScaledBmp) {
+        pSGfx := 0
+        if (DllCall("gdiplus\GdipGetImageGraphicsContext", "Ptr", pScaledBmp, "Ptr*", &pSGfx, "Int") = 0 && pSGfx) {
+            DllCall("gdiplus\GdipSetInterpolationMode", "Ptr", pSGfx, "Int", 7)
+            if (pTintAttr)
+                DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pSGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH, "Int", 0, "Int", 0, "Int", origW, "Int", origH, "Int", 2, "Ptr", pTintAttr, "Ptr", 0, "Ptr", 0)
+            else
+                DllCall("gdiplus\GdipDrawImageRectI", "Ptr", pSGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH)
+            DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pSGfx)
+        }
+    }
+    hdcS2 := DllCall("GetDC", "Ptr", 0, "Ptr")
+    workHbm := DllCall("CreateDIBSection", "Ptr", hdcS2, "Ptr", bi, "UInt", 0, "Ptr*", &pWBits := 0, "Ptr", 0, "UInt", 0, "Ptr")
+    DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcS2)
+
+    if (forDrag) {
+        pDGfx := 0
+        if (DllCall("gdiplus\GdipCreateFromHDC", "Ptr", hdcMem, "Ptr*", &pDGfx, "Int") = 0 && pDGfx) {
+            boxW := Max(1, contentRight - contentLeft + 1)
+            boxH := Max(1, contentBot - contentTop + 1)
+            pBgBrush := 0
+            DllCall("gdiplus\GdipCreateSolidFill", "UInt", 0x260F172A, "Ptr*", &pBgBrush)
+            if (pBgBrush) {
+                DllCall("gdiplus\GdipFillRectangleI", "Ptr", pDGfx, "Ptr", pBgBrush, "Int", contentLeft, "Int", contentTop, "Int", boxW, "Int", boxH)
+                DllCall("gdiplus\GdipDeleteBrush", "Ptr", pBgBrush)
+            }
             pPen := 0
             DllCall("gdiplus\GdipCreatePen1", "UInt", 0xFF38BDF8, "Float", 2.0, "Int", 2, "Ptr*", &pPen)
             if (pPen) {
-                DllCall("gdiplus\GdipDrawRectangleI", "Ptr", pGfx, "Ptr", pPen, "Int", 1, "Int", 1, "Int", Max(1, drawW - 2), "Int", Max(1, drawH - 2))
+                DllCall("gdiplus\GdipDrawRectangleI", "Ptr", pDGfx, "Ptr", pPen, "Int", contentLeft, "Int", contentTop, "Int", Max(1, boxW - 1), "Int", Max(1, boxH - 1))
                 DllCall("gdiplus\GdipDeletePen", "Ptr", pPen)
             }
+            DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pDGfx)
         }
-        DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGfx)
     }
     DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hOld)
     DllCall("DeleteDC", "Ptr", hdcMem)
     DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcScreen)
 
-    pScaledBmp := 0
-    workHbm := 0
-    if (!forDrag) {
-        if (DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", drawW, "Int", drawH, "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &pScaledBmp, "Int") = 0 && pScaledBmp) {
-            pSGfx := 0
-            if (DllCall("gdiplus\GdipGetImageGraphicsContext", "Ptr", pScaledBmp, "Ptr*", &pSGfx, "Int") = 0 && pSGfx) {
-                DllCall("gdiplus\GdipSetInterpolationMode", "Ptr", pSGfx, "Int", 7)
-                if (pTintAttr)
-                    DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pSGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH, "Int", 0, "Int", 0, "Int", origW, "Int", origH, "Int", 2, "Ptr", pTintAttr, "Ptr", 0, "Ptr", 0)
-                else
-                    DllCall("gdiplus\GdipDrawImageRectI", "Ptr", pSGfx, "Ptr", pImg, "Int", 0, "Int", 0, "Int", drawW, "Int", drawH)
-                DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pSGfx)
-            }
-        }
-        hdcS2 := DllCall("GetDC", "Ptr", 0, "Ptr")
-        workHbm := DllCall("CreateDIBSection", "Ptr", hdcS2, "Ptr", bi, "UInt", 0, "Ptr*", &pWBits := 0, "Ptr", 0, "UInt", 0, "Ptr")
-        DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcS2)
-    }
-
     if (pTintAttr)
         DllCall("gdiplus\GdipDisposeImageAttributes", "Ptr", pTintAttr)
     DllCall("gdiplus\GdipDisposeImage", "Ptr", pImg)
-    entry := { hbm: hbm, workHbm: workHbm, pScaledBmp: pScaledBmp, w: drawW, h: drawH, origW: origW, origH: origH }
+    entry := { hbm: hbm, workHbm: workHbm, pScaledBmp: pScaledBmp, w: drawW, h: drawH, origW: origW, origH: origH,
+        contentTop: contentTop, contentBot: contentBot, contentLeft: contentLeft, contentRight: contentRight }
     skillHudPngCache[cacheKey] := entry
     return entry
 }
 
-RenderPngTopDownFade(entry, remRatio) {
+RenderPngTopDownFade(entry, remRatio, showDragGuide := false) {
     global skillHudAlphaAttrs
-    if (remRatio >= 0.995 || !entry.pScaledBmp || !entry.workHbm || !EnsureSkillHudAlphaAttrs())
+    if ((remRatio >= 0.995 && !showDragGuide) || !entry.pScaledBmp || !entry.workHbm || !EnsureSkillHudAlphaAttrs())
         return entry.hbm
     r := Max(0.0, Min(1.0, remRatio))
     cleared := 1.0 - r
-    feather := Max(10, Round(entry.h * 0.22))
-    wipeTop := Round(cleared * (entry.h + feather)) - feather
+    cTop := entry.contentTop
+    cBot := entry.contentBot
+    cLeft := entry.contentLeft
+    cRight := entry.contentRight
+    cH := Max(1, cBot - cTop + 1)
+    feather := Max(12, Min(36, Round(cH * 0.08)))
+    wipeLine := cTop + Round(cleared * cH)
+    wipeTop := wipeLine - (feather // 2)
     wipeBot := wipeTop + feather
 
     hdcS := DllCall("GetDC", "Ptr", 0, "Ptr")
@@ -6515,23 +6617,47 @@ RenderPngTopDownFade(entry, remRatio) {
     pGfx := 0
     if (DllCall("gdiplus\GdipCreateFromHDC", "Ptr", hdcM, "Ptr*", &pGfx, "Int") = 0 && pGfx) {
         DllCall("gdiplus\GdipGraphicsClear", "Ptr", pGfx, "UInt", 0x00000000)
-        bands := 7
+        if (showDragGuide) {
+            pBgBrush := 0
+            DllCall("gdiplus\GdipCreateSolidFill", "UInt", 0x220F172A, "Ptr*", &pBgBrush)
+            if (pBgBrush) {
+                DllCall("gdiplus\GdipFillRectangleI", "Ptr", pGfx, "Ptr", pBgBrush, "Int", cLeft, "Int", cTop, "Int", Max(1, cRight - cLeft + 1), "Int", cH)
+                DllCall("gdiplus\GdipDeleteBrush", "Ptr", pBgBrush)
+            }
+        }
+        bands := 24
         loop bands {
             bIdx := A_Index
             y0 := wipeTop + Round(((bIdx - 1) / bands) * feather)
             y1 := wipeTop + Round((bIdx / bands) * feather)
-            cy0 := Max(0, y0)
-            cy1 := Min(entry.h, y1)
+            cy0 := Max(cTop, y0)
+            cy1 := Min(cBot + 1, y1)
             if (cy1 > cy0) {
                 bh := cy1 - cy0
                 pAttr := skillHudAlphaAttrs[bIdx]
                 DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pGfx, "Ptr", entry.pScaledBmp, "Int", 0, "Int", cy0, "Int", entry.w, "Int", bh, "Int", 0, "Int", cy0, "Int", entry.w, "Int", bh, "Int", 2, "Ptr", pAttr, "Ptr", 0, "Ptr", 0)
             }
         }
-        solidY := Max(0, wipeBot)
-        if (solidY < entry.h) {
-            sh := entry.h - solidY
-            DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pGfx, "Ptr", entry.pScaledBmp, "Int", 0, "Int", solidY, "Int", entry.w, "Int", sh, "Int", 0, "Int", solidY, "Int", entry.w, "Int", sh, "Int", 2, "Ptr", skillHudAlphaAttrs[8], "Ptr", 0, "Ptr", 0)
+        solidY := Max(cTop, wipeBot)
+        if (solidY <= cBot) {
+            sh := (cBot + 1) - solidY
+            DllCall("gdiplus\GdipDrawImageRectRectI", "Ptr", pGfx, "Ptr", entry.pScaledBmp, "Int", 0, "Int", solidY, "Int", entry.w, "Int", sh, "Int", 0, "Int", solidY, "Int", entry.w, "Int", sh, "Int", 2, "Ptr", skillHudAlphaAttrs[25], "Ptr", 0, "Ptr", 0)
+        }
+        if (showDragGuide) {
+            boxW := Max(1, cRight - cLeft + 1)
+            pPen := 0
+            DllCall("gdiplus\GdipCreatePen1", "UInt", 0xFF38BDF8, "Float", 2.0, "Int", 2, "Ptr*", &pPen)
+            if (pPen) {
+                DllCall("gdiplus\GdipDrawRectangleI", "Ptr", pGfx, "Ptr", pPen, "Int", cLeft, "Int", cTop, "Int", Max(1, boxW - 1), "Int", Max(1, cH - 1))
+                DllCall("gdiplus\GdipDeletePen", "Ptr", pPen)
+            }
+            pEndPen := 0
+            DllCall("gdiplus\GdipCreatePen1", "UInt", 0xFFFCD34D, "Float", 2.0, "Int", 2, "Ptr*", &pEndPen)
+            if (pEndPen) {
+                DllCall("gdiplus\GdipDrawLineI", "Ptr", pGfx, "Ptr", pEndPen, "Int", cLeft, "Int", cTop, "Int", cRight, "Int", cTop)
+                DllCall("gdiplus\GdipDrawLineI", "Ptr", pGfx, "Ptr", pEndPen, "Int", cLeft, "Int", cBot, "Int", cRight, "Int", cBot)
+                DllCall("gdiplus\GdipDeletePen", "Ptr", pEndPen)
+            }
         }
         DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGfx)
     }
@@ -6782,12 +6908,17 @@ DeferredSaveSkillHudWheel(*) {
 UpdateSkillHudTimer(*) {
     global skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown, skillHudGuis, skillHudTxtCtrls,
         skillHudSize, skillHudDragMode, skillHudDraggingSlot, mainWv
+    static curInterval := 80
     if (skillHudDragMode && GetKeyState("Esc", "P")) {
         AhkToggleSkillHudDrag(mainWv)
         return
     }
     if (!IsObject(skillHudSlots) || (!skillHudDragMode && !WinActive("ahk_group PoEGames"))) {
         HideSkillHudOverlays()
+        if (curInterval != 100) {
+            curInterval := 100
+            SetTimer(UpdateSkillHudTimer, 100)
+        }
         return
     }
     CoordMode("Pixel", "Screen")
@@ -6796,6 +6927,7 @@ UpdateSkillHudTimer(*) {
         dpiScale := 1.0
     sz := Round(skillHudSize * dpiScale)
     nowTick := A_TickCount
+    anyAnimating := false
     exStyle := skillHudDragMode ? "" : "+E0x20 +E0x08000000"
     loop 3 {
         idx := A_Index
@@ -6860,18 +6992,19 @@ UpdateSkillHudTimer(*) {
                     skillHudGuis[idx] := g
                     skillHudTxtCtrls[idx] := "PNG_LAYERED"
                 }
-                else if (skillHudDragMode) {
-                    continue
-                }
-                else {
+                else if (!skillHudDragMode) {
                     skillHudGuis[idx].Show("x" . sl.hudX . " y" . sl.hudY . " w" . entry.w . " h" . entry.h . " NoActivate")
                 }
                 alpha := 245
                 useHbm := entry.hbm
                 if (skillHudDragMode) {
+                    anyAnimating := true
                     alpha := 235
+                    demoRatio := 1.0 - (Mod(nowTick, 2500) / 2500.0)
+                    useHbm := RenderPngTopDownFade(entry, demoRatio, true)
                 }
                 else if (remSec > 0 && durSec > 0) {
+                    anyAnimating := true
                     useHbm := RenderPngTopDownFade(entry, remSec / durSec)
                 }
                 else if (sl.mode != "timer" && !isReady) {
@@ -6938,6 +7071,11 @@ UpdateSkillHudTimer(*) {
             WinSetRegion("0-0 W" . sz . " H" . sz . " R" . r . "-" . r, "ahk_id " . skillHudGuis[idx].Hwnd)
             WinSetTransparent(232, "ahk_id " . skillHudGuis[idx].Hwnd)
         }
+    }
+    wantInterval := anyAnimating ? 33 : 100
+    if (wantInterval != curInterval) {
+        curInterval := wantInterval
+        SetTimer(UpdateSkillHudTimer, wantInterval)
     }
 }
 
