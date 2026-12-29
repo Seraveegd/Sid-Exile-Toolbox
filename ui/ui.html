@@ -271,13 +271,22 @@
                   <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
-              <div class="master-switch-cell full-span" id="masterGemSwapWrap">
+              <div class="master-switch-cell" id="masterGemSwapWrap">
                 <label class="switch-card-row mb-0" for="masterGemSwap">
                   <span class="switch-card-label">💎 換寶石切換副手 <span class="badge bg-danger text-white ms-1"
                       style="font-size: 11px;">PoE 1</span><span class="switch-card-sub">CapsLock+4 換寶石時自動按 X
                       切手</span></span>
                   <input class="ui-hidden-check" type="checkbox" id="masterGemSwap"
                     onchange="onMasterSwitchToggle('gemSwap')">
+                  <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="master-switch-cell even-col" id="masterSkillHudWrap">
+                <label class="switch-card-row mb-0" for="masterSkillHud">
+                  <span class="switch-card-label">⏳ 技能／Buff 倒數提醒 HUD<span
+                      class="switch-card-sub">一鍵開啟／暫停所有技能倒數與狀態提醒</span></span>
+                  <input class="ui-hidden-check" type="checkbox" id="masterSkillHud"
+                    onchange="onMasterSwitchToggle('skillHud')">
                   <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
                 </label>
               </div>
@@ -338,11 +347,9 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <div>
-                <h6 class="card-title text-light mb-0">自訂快捷鍵設定</h6>
+                <h6 class="card-title text-light mb-0">⌨️ 自訂快捷鍵設定</h6>
                 <small class="text-secondary">點擊輸入框後按下新按鍵（支援鍵盤／滑鼠中側鍵），不能重複衝突</small>
               </div>
-              <button type="button" id="btnToggleHotkeysGrid" class="btn btn-outline-secondary btn-sm text-nowrap"
-                onclick="toggleCoordCard('hotkeysGridBody', 'btnToggleHotkeysGrid')">🔽 收合</button>
             </div>
             <div id="hotkeysGridBody">
               <!-- Shortcut entries -->
@@ -468,7 +475,7 @@
         <div id="tujenInfoCard" class="card mb-3 shadow-sm border-warning-subtle">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-warning mb-0">🪙 探險討價還價 (圖貞 Haggle) 快捷鍵</h6>
+              <h6 class="card-title text-light mb-0">🪙 探險討價還價 (圖貞 Haggle) 快捷鍵</h6>
               <div class="d-flex align-items-center gap-1">
                 <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
                 <span class="badge bg-warning text-dark px-2 py-1">需啟用 Caps Lock</span>
@@ -515,7 +522,7 @@
         <div id="gemSwapInfoCard" class="card mb-3 shadow-sm border-primary-subtle">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-info mb-0">💎 一鍵快速交換寶石 (Gem Swap) 快捷鍵</h6>
+              <h6 class="card-title text-light mb-0">💎 一鍵快速交換寶石 (Gem Swap) 快捷鍵</h6>
               <div class="d-flex align-items-center gap-1">
                 <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
                 <span class="badge bg-warning text-dark px-2 py-1">需啟用 Caps Lock</span>
@@ -559,7 +566,7 @@
         <div id="poe2BenchInfoCard" class="card mb-3 shadow-sm border-info-subtle">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-info mb-0">🔧 智慧回收台 ＆ 3合1重鑄台快捷鍵</h6>
+              <h6 class="card-title text-light mb-0">🔧 智慧回收台 ＆ 3合1重鑄台快捷鍵</h6>
               <span class="badge bg-info text-dark px-2 py-1">PoE 2</span>
             </div>
             <div class="alert alert-info py-2 px-3 small mb-3" role="alert">
@@ -619,7 +626,7 @@
         <div id="anchorDialogCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">畫面與人物偵測點</h6>
+              <h6 class="card-title text-light mb-0">💬 對話框定位</h6>
               <div class="d-flex align-items-center gap-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" data-preview-group="color:0"
                   onclick="previewAnchorPoint('color', 0)">👁️ 預覽全部</button>
@@ -686,7 +693,7 @@
         <div id="anchorBagCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">背包介面座標與顏色定位</h6>
+              <h6 class="card-title text-light mb-0">🎒 背包介面座標與顏色定位</h6>
               <div class="d-flex align-items-center gap-2">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-preview-group="bag:0"
                   onclick="previewAnchorPoint('bag', 0)">👁️ 預覽全部 (含 5×12 格點)</button>
@@ -754,7 +761,7 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <div class="d-flex align-items-center gap-2">
-                <h6 class="card-title text-light mb-0">探險討價還價座標定位</h6>
+                <h6 class="card-title text-light mb-0">🪙 探險討價還價座標定位</h6>
                 <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
               </div>
               <button type="button" class="btn btn-outline-secondary btn-sm" data-preview-group="haggle:0"
@@ -892,8 +899,7 @@
                 <tbody>
                   <tr>
                     <td><span class="badge bg-secondary">1</span></td>
-                    <td>回收台【回收按鈕】中心點 <span class="text-body-secondary">(<span data-hk-mirror="hk_Poe2Salvage">F5</span>
-                        智慧回收台用)</span></td>
+                    <td>回收台【回收按鈕】中心點</td>
                     <td><code id="poe2b1_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b1_y" class="text-info">未設定</code></td>
                     <td><span class="text-body-secondary">-</span></td>
@@ -906,8 +912,7 @@
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">5</span></td>
-                    <td>重鑄台【獻祭按鈕】中心點 <span class="text-body-secondary">(<span data-hk-mirror="hk_Poe2Reforge">F8</span>
-                        3合1重鑄台用)</span></td>
+                    <td>重鑄台【獻祭按鈕】中心點</td>
                     <td><code id="poe2b5_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b5_y" class="text-info">未設定</code></td>
                     <td><span class="text-body-secondary">-</span></td>
@@ -920,8 +925,7 @@
                   </tr>
                   <tr>
                     <td><span class="badge bg-secondary">6</span></td>
-                    <td>重鑄台【結果格】中心點 <span class="text-body-secondary">(<span data-hk-mirror="hk_Poe2Reforge">F8</span>
-                        3合1重鑄台用)</span></td>
+                    <td>重鑄台【結果格】中心點</td>
                     <td><code id="poe2b6_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b6_y" class="text-info">未設定</code></td>
                     <td><span class="text-body-secondary">-</span></td>
@@ -951,7 +955,7 @@
         </div>
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">清包模式選擇</h6>
+            <h6 class="card-title text-light mb-0">🧹 清包模式選擇</h6>
             <div class="row g-3 align-items-end">
               <div class="col-md-4">
                 <label for="clearBagMode" class="form-label mb-1 small text-secondary">清包模式 (選擇即可自動切換並儲存)</label>
@@ -986,7 +990,7 @@
         <div id="clearBagPortalCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">補充傳送卷軸設定</h6>
+              <h6 class="card-title text-light mb-0">📜 補充傳送卷軸設定</h6>
               <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
             </div>
             <label class="custom-check-row mb-2" for="clearBagRefillPortal">
@@ -1022,7 +1026,7 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-              <h6 class="card-title text-light mb-0">背包保留格子設定 (12 × 5 共 60 格)</h6>
+              <h6 class="card-title text-light mb-0">🗂️ 背包保留格子設定 (12 × 5 共 60 格)</h6>
               <span class="badge bg-secondary-subtle text-light border border-secondary-subtle px-2 py-1">60 格矩陣</span>
             </div>
 
@@ -1439,7 +1443,7 @@
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">觸發模式與主要按鍵</h6>
+            <h6 class="card-title text-light mb-0">🧪 觸發模式與主要按鍵</h6>
             <div class="row g-3 mb-2">
               <div class="col-md-6">
                 <label for="flaskMode" class="form-label">藥劑觸發模式</label>
@@ -1489,7 +1493,7 @@
 
         <div id="flaskDurationCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-1">藥劑 (1~5) 持續時間 (毫秒)</h6>
+            <h6 class="card-title text-light mb-0">⏱️ 藥劑 (1~5) 持續時間 (毫秒)</h6>
             <p id="flaskDurationHint" class="text-secondary small mb-2">1秒 = 1000毫秒，若不使用請輸入 off</p>
 
             <div class="row g-2 mb-2">
@@ -1533,7 +1537,7 @@
 
         <div id="comboCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">1. 技能連段設定（從選單選擇鍵盤／滑鼠按鍵，Off 停用）</h6>
+            <h6 class="card-title text-light mb-0">⚔️ 技能連段設定（從選單選擇鍵盤／滑鼠按鍵，Off 停用）</h6>
             <label class="switch-card-row mb-2" for="comboStatus">
               <span class="switch-card-label">
                 ⚔️ 啟用技能連段功能
@@ -1578,7 +1582,7 @@
         <div id="loopCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">2. 定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span> 開關)
+              <h6 class="card-title text-light mb-0">🔄 定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span> 開關)
                 <small class="text-body-secondary fw-normal">(時間填 off 或留空即停用)</small>
               </h6>
               <span id="loopCardStateBadge" class="badge bg-secondary-subtle text-secondary ms-2">⏸ 待機中</span>
@@ -1618,7 +1622,7 @@
         <div id="mine" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">3. 自動引爆地雷設定 <span class="badge bg-danger text-white ms-1"
+              <h6 class="card-title text-light mb-0">💣 自動引爆地雷設定 <span class="badge bg-danger text-white ms-1"
                   style="font-size: 12px;">PoE 1</span></h6>
             </div>
             <label class="switch-card-row mb-2" for="mineMode">
@@ -1663,7 +1667,7 @@
           <div class="card-body py-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <div>
-                <h6 class="card-title text-light mb-0">⏳ 3. 技能／Buff 視覺狀態與倒數提醒 HUD</h6>
+                <h6 class="card-title text-light mb-0">⏳ 技能／Buff 視覺狀態與倒數提醒 HUD</h6>
                 <div class="text-secondary small mt-1">所有變更即時自動儲存；開啟槽位後將展開詳細設定。</div>
               </div>
               <div class="d-flex align-items-center gap-2">
@@ -1676,6 +1680,16 @@
                   onclick="toggleSkillHudDragMode()">🔓 拖曳調整位置</button>
               </div>
             </div>
+
+            <label class="switch-card-row mb-2" for="skillHudEnabled">
+              <span class="switch-card-label">
+                ⏳ 啟用技能／Buff 視覺狀態與倒數提醒 HUD
+                <span class="switch-card-sub">一鍵開啟／暫停所有槽位的技能倒數與狀態偵測（與總覽看板同步）</span>
+              </span>
+              <input class="ui-hidden-check" type="checkbox" id="skillHudEnabled" data-custom-autosave="1"
+                onchange="onSkillHudMasterToggle()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+            </label>
 
             <div class="d-flex flex-column gap-2">
               <!-- Slot 1 -->
@@ -2002,7 +2016,7 @@
 
         <div id="clickerCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">滑鼠連點參數</h6>
+            <h6 class="card-title text-light mb-0">🖱️ 滑鼠連點參數</h6>
             <div class="mb-2">
               <label for="clickMode" class="form-label">連點觸發模式</label>
               <select id="clickMode" class="form-select">
@@ -2035,7 +2049,7 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">1. 通貨座標定位 (按 <span data-hk-mirror="hk_F7">F7</span>) <span
+              <h6 class="card-title text-light mb-0">📍 通貨座標定位 (按 <span data-hk-mirror="hk_F7">F7</span>) <span
                   id="craftCoordSummaryBadge" class="badge bg-secondary-subtle text-secondary ms-1"
                   style="font-size: 12px;">0/11</span></h6>
               <div class="d-flex align-items-center flex-nowrap">
@@ -2043,8 +2057,6 @@
                   onclick="previewAnchorPoint('craft', 0)">👁️ 預覽全部</button>
                 <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
                   onclick="startBatchCapture('craft')">⚡ 連續抓取</button>
-                <button type="button" id="btnToggleCraftCoords" class="btn btn-outline-secondary btn-sm text-nowrap"
-                  onclick="toggleCoordCard('craftCoordsBody', 'btnToggleCraftCoords')">🔽 收合</button>
               </div>
             </div>
             <div id="craftCoordsBody">
@@ -2192,7 +2204,7 @@
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-3">2. 洗詞模式與基本參數</h6>
+            <h6 class="card-title text-light mb-0">⚙️ 洗詞模式與基本參數</h6>
 
             <div class="craft-grid-2">
               <div class="craft-col">
@@ -2281,7 +2293,7 @@
         <div id="craftRulesCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-              <h6 class="card-title text-light mb-0">3. 詞綴群組與過濾規則</h6>
+              <h6 class="card-title text-light mb-0">📋 詞綴群組與過濾規則</h6>
               <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
                 onclick="dryRunCraftRules('poe1')">🧪 試掃目前規則 (不消耗通貨)</button>
             </div>
@@ -2359,7 +2371,7 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">1. 做裝通貨定位 (按 <span data-hk-mirror="hk_F7">F7</span>) <span
+              <h6 class="card-title text-light mb-0">📍 做裝通貨定位 (按 <span data-hk-mirror="hk_F7">F7</span>) <span
                   id="poe2CoordSummaryBadge" class="badge bg-secondary-subtle text-secondary ms-1"
                   style="font-size: 12px;">0/6</span></h6>
               <div class="d-flex align-items-center flex-nowrap">
@@ -2367,8 +2379,6 @@
                   data-preview-group="poe2Bench:0" onclick="previewAnchorPoint('poe2Bench', 0)">👁️ 預覽全部</button>
                 <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
                   onclick="startBatchCapture('poe2Bench')">⚡ 連續抓取</button>
-                <button type="button" id="btnTogglePoe2Coords" class="btn btn-outline-secondary btn-sm text-nowrap"
-                  onclick="toggleCoordCard('poe2CoordsBody', 'btnTogglePoe2Coords')">🔽 收合</button>
               </div>
             </div>
             <div id="poe2CoordsBody">
@@ -2458,7 +2468,7 @@
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-3">2. 執行模式與參數（依「背包設定」未保留格依序處理）</h6>
+            <h6 class="card-title text-light mb-0">⚙️ 執行模式與參數（依「背包設定」未保留格依序處理）</h6>
             <div class="craft-grid-3">
               <div class="craft-col">
                 <label for="poe2Mode" class="form-label">執行模式</label>
@@ -2528,7 +2538,7 @@
         <div id="poe2RulesCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-              <h6 class="card-title text-light mb-0">3. 換界石 / 底材詞綴過濾規則</h6>
+              <h6 class="card-title text-light mb-0">📋 換界石 / 底材詞綴過濾規則</h6>
               <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
                 onclick="dryRunCraftRules('poe2')">🧪 試掃目前規則 (不消耗通貨)</button>
             </div>

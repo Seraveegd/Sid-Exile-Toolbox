@@ -220,10 +220,75 @@ header {
     background-color: #1a1d25;
     border: 1px solid #2b303c;
     border-radius: 10px;
+    overflow: hidden;
+}
+
+.card-titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background-color: #202531;
+    border-bottom: 1px solid #2b303c;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+
+.card-titlebar:hover {
+    background-color: #262c3b;
+}
+
+.card-titlebar-main {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.card-titlebar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.card-collapse-btn {
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.55);
+    color: #cbd5e1;
+    border-radius: 6px;
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.card-collapse-btn:hover {
+    background: rgba(56, 189, 248, 0.18);
+    color: #38bdf8;
+    border-color: rgba(56, 189, 248, 0.45);
+}
+
+.card.card-collapsed > .card-titlebar {
+    border-bottom-color: transparent;
+}
+
+.card.card-collapsed > .card-body {
+    display: none !important;
 }
 
 .card-title {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 600;
 }
 

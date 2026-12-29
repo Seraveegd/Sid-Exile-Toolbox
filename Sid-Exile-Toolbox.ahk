@@ -201,6 +201,7 @@ skillHudPngCache := Map()
 skillHudAlphaAttrs := []
 skillHudGdipToken := 0
 skillHudSize := 54
+skillHudEnabled := 1
 skillHudDragMode := false
 skillHudDraggingSlot := 0
 
@@ -3966,6 +3967,7 @@ AhkGetSettings(mainWv) {
         json .= "`"regexPattern" . A_Index . "`":`"" . EscapeJsonStr(pItem.pattern) . "`","
     }
     json .= "`"skillHudSize`":`"" . skillHudSize . "`","
+    json .= "`"skillHudEnabled`":`"" . skillHudEnabled . "`","
     json .= "`"skillHudDragMode`":`"" . (skillHudDragMode ? 1 : 0) . "`","
     loop 3 {
         sl := (IsObject(skillHudSlots) && A_Index <= skillHudSlots.Length) ? skillHudSlots[A_Index] : { enabled: 0, key: "Off",
@@ -5985,8 +5987,10 @@ OnRegexPresetClick(slotIdx, *) {
 }
 
 讀取技能HUD設定(*) {
-    global skillHudSlots, skillHudSize, skillHudEndTick, skillHudPngCache
+    global skillHudSlots, skillHudSize, skillHudEnabled, skillHudEndTick, skillHudPngCache
     sec := GetProfileIniSection("技能HUD")
+    enMaster := Trim(IniRead("sidtooldata.ini", sec, "總開關", "1"))
+    skillHudEnabled := (enMaster = "0" || enMaster = "false") ? 0 : 1
     szStr := Trim(IniRead("sidtooldata.ini", sec, "方格大小", "54"))
     skillHudSize := (IsInteger(szStr) && Integer(szStr) >= 24 && Integer(szStr) <= 512) ? Integer(szStr) : 54
     skillHudSlots := []
@@ -6040,9 +6044,31 @@ OnRegexPresetClick(slotIdx, *) {
     }
     if (IsObject(skillHudPngCache))
         skillHudPngCache.Clear()
-    if (anyEnabled)
+    if (skillHudEnabled && anyEnabled)
         SetTimer(UpdateSkillHudTimer, 80)
     else {
+        SetTimer(UpdateSkillHudTimer, 0)
+        HideSkillHudOverlays()
+    }
+}
+
+AhkToggleSkillHudMaster(mainWv, enabled) {
+    global skillHudEnabled, skillHudSlots, skillHudDragMode
+    skillHudEnabled := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
+    sec := GetProfileIniSection("技能HUD")
+    IniWrite(skillHudEnabled, "sidtooldata.ini", sec, "總開關")
+    anyEnabled := false
+    if (IsObject(skillHudSlots)) {
+        for _, sl in skillHudSlots {
+            if (sl.enabled) {
+                anyEnabled := true
+                break
+            }
+        }
+    }
+    if ((skillHudEnabled && anyEnabled) || skillHudDragMode) {
+        SetTimer(UpdateSkillHudTimer, 80)
+    } else {
         SetTimer(UpdateSkillHudTimer, 0)
         HideSkillHudOverlays()
     }
@@ -6327,8 +6353,8 @@ LoadTgaAsGdipBitmap(tgaPath) {
 }
 
 TriggerSkillHudOnKey(keyName) {
-    global skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown
-    if (!IsObject(skillHudSlots) || !IsGameInputAllowed())
+    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown
+    if (!skillHudEnabled || !IsObject(skillHudSlots) || !IsGameInputAllowed())
         return
     uKey := Format("{:U}", NormalizeSkillKeyName(keyName))
     loop 3 {
@@ -6906,14 +6932,14 @@ DeferredSaveSkillHudWheel(*) {
 }
 
 UpdateSkillHudTimer(*) {
-    global skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown, skillHudGuis, skillHudTxtCtrls,
+    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown, skillHudGuis, skillHudTxtCtrls,
         skillHudSize, skillHudDragMode, skillHudDraggingSlot, mainWv
     static curInterval := 80
     if (skillHudDragMode && GetKeyState("Esc", "P")) {
         AhkToggleSkillHudDrag(mainWv)
         return
     }
-    if (!IsObject(skillHudSlots) || (!skillHudDragMode && !WinActive("ahk_group PoEGames"))) {
+    if ((!skillHudEnabled && !skillHudDragMode) || !IsObject(skillHudSlots) || (!skillHudDragMode && !WinActive("ahk_group PoEGames"))) {
         HideSkillHudOverlays()
         if (curInterval != 100) {
             curInterval := 100

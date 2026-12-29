@@ -344,6 +344,7 @@ function syncDataFromAHK() {
             regexName5: 'regexName5', regexPattern5: 'regexPattern5',
             regexName6: 'regexName6', regexPattern6: 'regexPattern6',
             skillHudSize: 'skillHudSize',
+            skillHudEnabled: 'skillHudEnabled',
             shEnabled1: 'shEnabled1', shKey1: 'shKey1', shMode1: 'shMode1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
             shEnabled2: 'shEnabled2', shKey2: 'shKey2', shMode2: 'shMode2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
             shEnabled3: 'shEnabled3', shKey3: 'shKey3', shMode3: 'shMode3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shHudX3: 'shHudX3', shHudY3: 'shHudY3'
@@ -1006,7 +1007,8 @@ function syncMasterSwitches() {
         ['comboStatus', 'masterComboStatus'],
         ['mineMode', 'masterMineMode'],
         ['mineStaffMode', 'masterMineStaff'],
-        ['gemWeaponSwap', 'masterGemSwap']
+        ['gemWeaponSwap', 'masterGemSwap'],
+        ['skillHudEnabled', 'masterSkillHud']
     ];
     for (var i = 0; i < pairs.length; i++) {
         var src = document.getElementById(pairs[i][0]);
@@ -1085,7 +1087,27 @@ function onMasterSwitchToggle(which) {
                 ahk.AhkToggleLoopSkill(m.checked ? 1 : 0);
             } catch (e) {}
         }
+    } else if (which === 'skillHud') {
+        m = document.getElementById('masterSkillHud');
+        var shEl = document.getElementById('skillHudEnabled');
+        if (m && shEl) {
+            shEl.checked = !!m.checked;
+            onSkillHudMasterToggle();
+        }
     }
+}
+
+function onSkillHudMasterToggle() {
+    var el = document.getElementById('skillHudEnabled');
+    if (!el) return;
+    var m = document.getElementById('masterSkillHud');
+    if (m) m.checked = !!el.checked;
+    if (typeof ahk !== 'undefined') {
+        try {
+            ahk.AhkToggleSkillHudMaster(el.checked ? 1 : 0);
+        } catch (e) {}
+    }
+    showSaveToast();
 }
 
 var quickModeSaveTimer = null;
@@ -1884,6 +1906,7 @@ function closeWindowSafely() {
 
 if (window.addEventListener) {
     window.addEventListener('DOMContentLoaded', function () {
+        initCollapsibleCards();
         populateSkillKeySelects();
         bindAutoSavePanel('flask', saveFlaskConfig);
         bindAutoSavePanel('comboCard', saveComboConfig);
@@ -2011,6 +2034,143 @@ function toggleCoordCard(bodyId, btnId) {
     var isHidden = (body.style.display === 'none');
     body.style.display = isHidden ? 'block' : 'none';
     btn.textContent = isHidden ? '🔽 收合' : '▶️ 展開';
+}
+
+var CARD_COLLAPSE_STORAGE_KEY = 'sidExileCardCollapseState';
+
+function loadCardCollapseState() {
+    try {
+        var raw = localStorage.getItem(CARD_COLLAPSE_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function saveCardCollapseState(stateMap) {
+    try {
+        localStorage.setItem(CARD_COLLAPSE_STORAGE_KEY, JSON.stringify(stateMap || {}));
+    } catch (e) {}
+}
+
+function setCardCollapsed(card, collapsed, stateMap) {
+    if (!card) return;
+    if (collapsed) {
+        card.classList.add('card-collapsed');
+    } else {
+        card.classList.remove('card-collapsed');
+    }
+    var btn = card.querySelector('.card-collapse-btn');
+    if (btn) {
+        btn.textContent = collapsed ? '▶️' : '🔽';
+        btn.title = collapsed ? '展開此設定區塊' : '收合此設定區塊';
+    }
+    var key = card.getAttribute('data-collapse-key');
+    if (key && stateMap) {
+        stateMap[key] = collapsed ? 1 : 0;
+        saveCardCollapseState(stateMap);
+    }
+}
+
+function initCollapsibleCards() {
+    var stateMap = loadCardCollapseState();
+    var skipIds = { systemStatusCard: 1, craftLastRunCard: 1, poe2LastRunCard: 1 };
+    var panels = document.querySelectorAll('.panel');
+    Array.prototype.forEach.call(panels, function (panel) {
+        if (panel.id === 'links') return;
+        var cards = panel.querySelectorAll('.card');
+        Array.prototype.forEach.call(cards, function (card, idx) {
+            if (card.id && skipIds[card.id]) return;
+            if (card.querySelector('.card-titlebar')) return;
+            var body = null;
+            for (var c = 0; c < card.children.length; c++) {
+                if (card.children[c].classList && card.children[c].classList.contains('card-body')) {
+                    body = card.children[c];
+                    break;
+                }
+            }
+            if (!body) return;
+
+            var titleEl = body.querySelector('h6.card-title');
+            if (!titleEl) return;
+
+            var collapseKey = card.id ? ('card_' + card.id) : ('panel_' + (panel.id || 'p') + '_' + idx);
+            card.setAttribute('data-collapse-key', collapseKey);
+
+            var titleBar = document.createElement('div');
+            titleBar.className = 'card-titlebar';
+
+            var mainWrap = document.createElement('div');
+            mainWrap.className = 'card-titlebar-main';
+
+            var actionsWrap = document.createElement('div');
+            actionsWrap.className = 'card-titlebar-actions';
+
+            // Find the top header container inside card-body if titleEl is wrapped in a d-flex row
+            var firstChild = body.firstElementChild;
+            if (firstChild && firstChild !== titleEl && firstChild.contains(titleEl) && firstChild.classList.contains('d-flex')) {
+                var subKids = [];
+                for (var sk = 0; sk < firstChild.children.length; sk++) {
+                    subKids.push(firstChild.children[sk]);
+                }
+                if (subKids.length >= 2) {
+                    mainWrap.appendChild(subKids[0]);
+                    for (var ak = 1; ak < subKids.length; ak++) {
+                        // Remove redundant legacy toggleCoordCard buttons since titlebar provides unified collapse
+                        if (subKids[ak].id === 'btnToggleHotkeysGrid' || subKids[ak].id === 'btnToggleCraftCoords' || subKids[ak].id === 'btnTogglePoe2Coords') {
+                            if (subKids[ak].parentNode) subKids[ak].parentNode.removeChild(subKids[ak]);
+                            continue;
+                        }
+                        var legacyBtn = subKids[ak].querySelector ? subKids[ak].querySelector('#btnToggleHotkeysGrid, #btnToggleCraftCoords, #btnTogglePoe2Coords') : null;
+                        if (legacyBtn && legacyBtn.parentNode) {
+                            legacyBtn.parentNode.removeChild(legacyBtn);
+                        }
+                        actionsWrap.appendChild(subKids[ak]);
+                    }
+                } else {
+                    mainWrap.appendChild(firstChild);
+                }
+                if (firstChild.parentNode === body && firstChild.children.length === 0) {
+                    body.removeChild(firstChild);
+                }
+            } else {
+                titleEl.classList.remove('mb-2', 'mb-3');
+                titleEl.classList.add('mb-0');
+                mainWrap.appendChild(titleEl);
+            }
+
+            // Ensure legacy inner collapse wrappers stay open so .card-body controls collapse cleanly
+            ['hotkeysGridBody', 'craftCoordsBody', 'poe2CoordsBody'].forEach(function (legacyId) {
+                var leg = card.querySelector('#' + legacyId);
+                if (leg) leg.style.display = 'block';
+            });
+
+            var collapseBtn = document.createElement('button');
+            collapseBtn.type = 'button';
+            collapseBtn.className = 'card-collapse-btn';
+            collapseBtn.textContent = '🔽';
+            collapseBtn.title = '收合此設定區塊';
+            actionsWrap.appendChild(collapseBtn);
+
+            titleBar.appendChild(mainWrap);
+            titleBar.appendChild(actionsWrap);
+            card.insertBefore(titleBar, body);
+
+            titleBar.addEventListener('click', function (ev) {
+                var t = ev.target;
+                if (t && t.closest) {
+                    var interactive = t.closest('button, a, input, select, textarea, label');
+                    if (interactive && interactive !== collapseBtn) return;
+                }
+                var isNowCollapsed = !card.classList.contains('card-collapsed');
+                setCardCollapsed(card, isNowCollapsed, stateMap);
+            });
+
+            if (stateMap[collapseKey] === 1) {
+                setCardCollapsed(card, true, null);
+            }
+        });
+    });
 }
 
 function validateRuleTextarea(textareaId, errId) {
