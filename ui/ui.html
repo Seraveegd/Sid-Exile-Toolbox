@@ -61,6 +61,9 @@
         <div class="menu-item" id="navCombo" onclick="showSection('combo')">
           <span class="icon">⚔️</span> 技能 <span class="sidebar-badge-exclusive" id="navTagMine">PoE 1</span>
         </div>
+        <div class="menu-item" id="navAlerts" onclick="showSection('alerts')">
+          <span class="icon">🔔</span> 警戒與提醒
+        </div>
         <div class="menu-item" id="navClicker" onclick="showSection('clicker')">
           <span class="icon">🖱️</span> <span id="navClickerLabel">滑鼠連點</span>
         </div>
@@ -91,7 +94,12 @@
             <div class="panel-title mb-1">⚙️ 總覽與功能快速開關</div>
             <div class="panel-subtitle">集中管理全域偏好與各輔助模組啟停開關（高風險／座標相關選項保留於對應頁面，所有變更即時同步）。</div>
           </div>
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 small">v1.0.0</span>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-warning btn-sm text-nowrap" onclick="toggleSkillHudDragMode()"
+              title="同時解鎖狀態膠囊與技能 HUD，自由拖曳與滾輪縮放">📐 調整所有浮層位置</button>
+            <span
+              class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 small">v1.0.0</span>
+          </div>
         </div>
 
         <!-- 系統與功能狀態總覽列 -->
@@ -164,15 +172,11 @@
               </label>
               <div class="hud-sub-row sub-option-indent" id="statusHudModeWrap">
                 <label for="statusHudMode" class="text-secondary small mb-0 fw-bold">🎨 狀態 HUD 顯示樣式</label>
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                  <select id="statusHudMode" class="form-select form-select-sm" style="width: 220px;"
-                    onchange="saveHudConfig()">
-                    <option value="icon_text">圖示 + 文字（膠囊標籤）</option>
-                    <option value="icon">僅顯示圖示（精簡圓點）</option>
-                  </select>
-                  <button type="button" class="btn btn-outline-warning btn-sm text-nowrap"
-                    onclick="toggleSkillHudDragMode()" title="同時解鎖狀態膠囊與技能 HUD，自由拖曳位置">📐 統一調整浮層位置</button>
-                </div>
+                <select id="statusHudMode" class="form-select form-select-sm" style="width: 220px;"
+                  onchange="saveHudConfig()">
+                  <option value="icon_text">圖示 + 文字（膠囊標籤）</option>
+                  <option value="icon">僅顯示圖示（精簡圓點）</option>
+                </select>
               </div>
               <div class="setting-card-row mb-2" id="uiScaleRow">
                 <div>
@@ -2124,6 +2128,14 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Panel: 警戒與提醒 -->
+      <div id="alerts" class="panel">
+        <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
+          <div class="panel-title mb-1">🔔 警戒與提醒</div>
+          <div class="panel-subtitle">設定戰鬥生存警戒（血量／能量護盾跌破像素基準時提供畫面邊緣紅暈閃爍與音效提醒）。</div>
+        </div>
 
         <div id="lowHpAlertCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
@@ -2131,7 +2143,7 @@
             <label class="switch-card-row mb-2" for="lowHpAlertEnabled">
               <span class="switch-card-label">
                 🚨 啟用低血／護盾像素警戒提醒
-                <span class="switch-card-sub">使用 F7 在左下角血球或 ES 條約 30%~40% 高度抓取基準點；跌破時以四邊紅框微閃與音效提醒（純警示、不自動喝水）</span>
+                <span class="switch-card-sub">使用 F7 在左下角血球或 ES 條約 30%~40% 高度抓取基準點；跌破時以四邊紅暈微閃與音效提醒（純警示、不自動喝水）</span>
               </span>
               <input class="ui-hidden-check" type="checkbox" id="lowHpAlertEnabled" data-custom-autosave="1"
                 onchange="onLowHpAlertFieldChange()">
@@ -2150,9 +2162,8 @@
                 </div>
                 <div class="col-6 col-md-4">
                   <label for="lowHpAlertVisual" class="form-label mb-1 small text-secondary">視覺警示樣式</label>
-                  <select id="lowHpAlertVisual" class="form-select form-select-sm"
-                    onchange="onLowHpAlertFieldChange()">
-                    <option value="1">螢幕四邊柔和紅框閃爍</option>
+                  <select id="lowHpAlertVisual" class="form-select form-select-sm" onchange="onLowHpAlertFieldChange()">
+                    <option value="1">螢幕四邊紅暈閃爍</option>
                     <option value="0">關閉視覺（僅播放音效）</option>
                   </select>
                 </div>
@@ -2169,8 +2180,8 @@
                 <button type="button" class="btn btn-outline-info btn-sm py-0 px-2"
                   onclick="previewSelectedSfx('lowHpAlertSfx', 'lowHpAlertVol')">▶ 試聽</button>
                 <span class="small text-secondary ms-1">音量%</span>
-                <input type="number" id="lowHpAlertVol" class="form-control form-control-sm" style="width: 68px;" min="0"
-                  max="100" value="75" onchange="onLowHpAlertFieldChange()">
+                <input type="number" id="lowHpAlertVol" class="form-control form-control-sm" style="width: 68px;"
+                  min="0" max="100" value="75" onchange="onLowHpAlertFieldChange()">
               </div>
             </div>
           </div>

@@ -1781,7 +1781,7 @@ function updateGlobalReadinessBar() {
     var lowEn = document.getElementById('lowHpAlertEnabled');
     var lowSt = document.getElementById('lowHpAnchorStatus');
     if (lowEn && lowEn.checked && lowSt && lowSt.textContent.indexOf('未定位') !== -1) {
-        items.push({ label: '🩸 低血／護盾警戒未定位', section: 'combo' });
+        items.push({ label: '🩸 低血／護盾警戒未定位', section: 'alerts' });
     }
 
     if (items.length === 0) {

@@ -192,6 +192,8 @@ Toolbutton := 0, autoCraftActive := false, heldDetonateKey := ""
 timedFlaskActiveFlags := [0, 0, 0, 0, 0], safeZoneSavedFlaskFlags := []
 RegexBarGui := ""
 regexBarVisible := false
+regexBarX := -1
+regexBarY := -1
 regexPresets := []
 skillHudSlots := []
 skillHudEndTick := [0, 0, 0]
@@ -5979,6 +5981,10 @@ GetDefaultRegexPresets() {
     defs := GetDefaultRegexPresets()
     regexPresets := []
     hasAny := IniRead("sidtooldata.ini", sec, "已初始化", "0")
+    bxStr := Trim(IniRead("sidtooldata.ini", sec, "BarX", "-1"))
+    byStr := Trim(IniRead("sidtooldata.ini", sec, "BarY", "-1"))
+    global regexBarX := IsInteger(bxStr) ? Integer(bxStr) : -1
+    global regexBarY := IsInteger(byStr) ? Integer(byStr) : -1
     loop 6 {
         defN := defs[A_Index].name
         defP := defs[A_Index].pattern
@@ -6023,8 +6029,8 @@ HK_RegexBar_Label(*) {
         ShowRegexBarOverlay()
 }
 
-ShowRegexBarOverlay() {
-    global RegexBarGui, regexBarVisible, regexPresets
+ShowRegexBarOverlay(previewMode := false) {
+    global RegexBarGui, regexBarVisible, regexPresets, regexBarX, regexBarY
     if (!IsObject(regexPresets) || regexPresets.Length = 0)
         讀取Regex快捷設定()
     activeItems := []
@@ -6035,8 +6041,12 @@ ShowRegexBarOverlay() {
                 pattern: item.pattern })
     }
     if (activeItems.Length = 0) {
-        ShowTip("⚠️ 尚未設定任何 Regex 快捷詞綴，請至「🎒 清包設置」下方填寫！", 3500)
-        return
+        if (previewMode)
+            activeItems.Push({ idx: 0, name: "Regex 快捷膠囊條", pattern: "" })
+        else {
+            ShowTip("⚠️ 尚未設定任何 Regex 快捷詞綴，請至「🎒 清包設置」下方填寫！", 3500)
+            return
+        }
     }
     try {
         if (IsObject(RegexBarGui))
@@ -6059,17 +6069,19 @@ ShowRegexBarOverlay() {
         btnW := Max(Round(92 * dpiScale), Round((StrLen(txt) * 14 + 22) * dpiScale))
         btn := RegexBarGui.Add("Text", "x" . curX . " y" . btnY . " w" . btnW . " h" . btnH .
             " Center +0x200 Background1E293B cE2E8F0", txt)
-        btn.OnEvent("Click", OnRegexPresetClick.Bind(it.idx))
+        if (!previewMode && it.idx > 0)
+            btn.OnEvent("Click", OnRegexPresetClick.Bind(it.idx))
         curX += btnW + gap
     }
     closeW := Round(36 * dpiScale)
     closeBtn := RegexBarGui.Add("Text", "x" . curX . " y" . btnY . " w" . closeW . " h" . btnH .
         " Center +0x200 Background2A1215 cFCA5A5", "✕")
-    closeBtn.OnEvent("Click", (*) => HideRegexBarOverlay())
+    if (!previewMode)
+        closeBtn.OnEvent("Click", (*) => HideRegexBarOverlay())
     totalW := curX + closeW + Round(12 * dpiScale)
     totalH := btnH + btnY * 2
-    posX := Max(8, (A_ScreenWidth - totalW) // 2)
-    posY := Round(54 * dpiScale)
+    posX := (regexBarX >= 0) ? regexBarX : Max(8, (A_ScreenWidth - totalW) // 2)
+    posY := (regexBarY >= 0) ? regexBarY : Round(54 * dpiScale)
     RegexBarGui.Show("x" . posX . " y" . posY . " w" . totalW . " h" . totalH . " NoActivate")
     r := Round(12 * dpiScale)
     WinSetRegion("0-0 W" . totalW . " H" . totalH . " R" . r . "-" . r, "ahk_id " . RegexBarGui.Hwnd)
@@ -7081,6 +7093,7 @@ AhkToggleSkillHudDrag(mainWv) {
         UpdateStatusHud()
         if (StatusHudHwnd)
             try WinSetExStyle("-0x20", "ahk_id " . StatusHudHwnd)
+        ShowRegexBarOverlay(true)
         UpdateSkillHudTimer()
         SetTimer(PollSkillHudDragTimer, 15)
         HotIf(IsMouseOverSkillHudSlot)
@@ -7089,10 +7102,11 @@ AhkToggleSkillHudDrag(mainWv) {
             Hotkey("WheelDown", SkillHudDrag_WheelDown, "On")
         }
         HotIf()
-        ShowCaptureBanner("📐 統一調整浮層位置：左鍵拖曳「狀態膠囊」或「技能圖示」｜滾輪縮放圖示｜按 [Esc] 鎖定返回")
+        ShowCaptureBanner("📐 統一調整浮層位置：左鍵拖曳「狀態膠囊 / Regex 膠囊條 / 技能圖示」｜滾輪縮放圖示｜按 [Esc] 鎖定返回")
     }
     else {
         HideSkillHudOverlays()
+        HideRegexBarOverlay()
         UpdateStatusHud()
         ShowTip("🔒 已鎖定所有浮層位置並恢復點擊穿透", 2500)
         OpenUISection(lastUISection != "" ? lastUISection : "combo")
@@ -7114,7 +7128,7 @@ GetRawCursorPos(&mx, &my) {
 }
 
 GetSkillHudSlotAtCursor() {
-    global skillHudDragMode, skillHudGuis, skillHudSlots, StatusHudHwnd, 啟用狀態HUD
+    global skillHudDragMode, skillHudGuis, skillHudSlots, StatusHudHwnd, 啟用狀態HUD, RegexBarGui, regexBarVisible
     if (!skillHudDragMode || !IsObject(skillHudSlots))
         return 0
     GetRawCursorPos(&mx, &my)
@@ -7132,6 +7146,18 @@ GetSkillHudSlotAtCursor() {
                     if (mx >= gx && mx <= gr && my >= gy && my <= gb)
                         return idx
                 }
+            }
+        }
+    }
+    if (regexBarVisible && IsObject(RegexBarGui)) {
+        try {
+            if (DllCall("GetWindowRect", "Ptr", RegexBarGui.Hwnd, "Ptr", rc)) {
+                gx := NumGet(rc, 0, "Int")
+                gy := NumGet(rc, 4, "Int")
+                gr := NumGet(rc, 8, "Int")
+                gb := NumGet(rc, 12, "Int")
+                if (mx >= gx && mx <= gr && my >= gy && my <= gb)
+                    return 98
             }
         }
     }
@@ -7161,7 +7187,7 @@ SkillHudDrag_WheelDown(*) {
 }
 
 PollSkillHudDragTimer(*) {
-    global skillHudDragMode, skillHudDraggingSlot, skillHudGuis, skillHudSlots, StatusHudHwnd, 狀態HUD_X, 狀態HUD_Y
+    global skillHudDragMode, skillHudDraggingSlot, skillHudGuis, skillHudSlots, StatusHudHwnd, 狀態HUD_X, 狀態HUD_Y, RegexBarGui, regexBarX, regexBarY
     static startMx := 0, startMy := 0, startGx := 0, startGy := 0
     if (!skillHudDragMode) {
         SetTimer(PollSkillHudDragTimer, 0)
@@ -7173,7 +7199,7 @@ PollSkillHudDragTimer(*) {
     if (lDown) {
         if (skillHudDraggingSlot = 0) {
             idx := GetSkillHudSlotAtCursor()
-            targetHwnd := (idx = 99) ? StatusHudHwnd : ((idx > 0 && IsObject(skillHudGuis[idx])) ? skillHudGuis[idx].Hwnd : 0)
+            targetHwnd := (idx = 99) ? StatusHudHwnd : ((idx = 98 && IsObject(RegexBarGui)) ? RegexBarGui.Hwnd : ((idx > 0 && IsObject(skillHudGuis[idx])) ? skillHudGuis[idx].Hwnd : 0))
             if (targetHwnd) {
                 skillHudDraggingSlot := idx
                 startMx := curMx
@@ -7193,6 +7219,11 @@ PollSkillHudDragTimer(*) {
                 狀態HUD_X := nx
                 狀態HUD_Y := ny
                 DllCall("SetWindowPos", "Ptr", StatusHudHwnd, "Ptr", 0, "Int", nx, "Int", ny, "Int", 0, "Int", 0, "UInt", 0x0015)
+            }
+            else if (idx = 98 && IsObject(RegexBarGui)) {
+                regexBarX := nx
+                regexBarY := ny
+                DllCall("SetWindowPos", "Ptr", RegexBarGui.Hwnd, "Ptr", 0, "Int", nx, "Int", ny, "Int", 0, "Int", 0, "UInt", 0x0015)
             }
             else if (IsObject(skillHudGuis[idx])) {
                 if (IsObject(skillHudSlots) && idx <= skillHudSlots.Length) {
@@ -7223,6 +7254,16 @@ PollSkillHudDragTimer(*) {
                 狀態HUD_Y := NumGet(rc, 4, "Int")
                 IniWrite(狀態HUD_X, "sidtooldata.ini", "介面設定", "狀態HUD_X")
                 IniWrite(狀態HUD_Y, "sidtooldata.ini", "介面設定", "狀態HUD_Y")
+            }
+        }
+        else if (idx = 98 && IsObject(RegexBarGui)) {
+            rc := Buffer(16, 0)
+            if (DllCall("GetWindowRect", "Ptr", RegexBarGui.Hwnd, "Ptr", rc)) {
+                regexBarX := NumGet(rc, 0, "Int")
+                regexBarY := NumGet(rc, 4, "Int")
+                secRx := GetProfileIniSection("Regex快捷")
+                IniWrite(regexBarX, "sidtooldata.ini", secRx, "BarX")
+                IniWrite(regexBarY, "sidtooldata.ini", secRx, "BarY")
             }
         }
         else if (IsObject(skillHudGuis[idx]) && IsObject(skillHudSlots) && idx <= skillHudSlots.Length) {
