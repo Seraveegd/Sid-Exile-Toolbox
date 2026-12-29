@@ -1015,6 +1015,18 @@ RemoveAlertToolTip(*) {
     return
 
 }
+開啟PoeRe網址(*) {
+    global
+    Run("https://poe.re/")
+    return
+
+}
+開啟Poe2Re網址(*) {
+    global
+    Run("https://poe2.re/")
+    return
+
+}
 暫停讀秒循環喝水_Label(*) {
     global
     SetTimer(藥劑1, 0)

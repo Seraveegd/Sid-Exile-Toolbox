@@ -421,21 +421,26 @@
                   <input type="text" class="form-control form-control-sm hotkey-input" id="hk_RegexBar"
                     placeholder="點擊按下新按鍵">
                 </div>
-                <!-- 系統固定按鍵 (保持不能自訂) -->
-                <div class="col-md-4">
-                  <label class="form-label mb-1 small text-body-secondary">暫停工具 / 回復鍵盤 (系統固定)</label>
-                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
-                    value="F9" disabled readonly>
-                </div>
-                <div class="col-md-4">
-                  <label class="form-label mb-1 small text-body-secondary">重新啟動工具 (系統固定)</label>
-                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
-                    value="F11" disabled readonly>
-                </div>
-                <div class="col-md-4">
-                  <label class="form-label mb-1 small text-body-secondary">結束工具 (系統固定)</label>
-                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
-                    value="F12" disabled readonly>
+              </div>
+              <!-- 系統固定按鍵 (保持不能自訂) -->
+              <div class="mt-3 pt-2 border-top border-secondary-subtle">
+                <div class="small text-body-secondary mb-2">🔒 系統保留按鍵（固定不可修改）</div>
+                <div class="row g-2 align-items-end">
+                  <div class="col-md-4">
+                    <label class="form-label mb-1 small text-body-secondary">暫停 / 回復鍵盤</label>
+                    <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
+                      value="F9" disabled readonly>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label mb-1 small text-body-secondary">重新啟動工具</label>
+                    <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
+                      value="F11" disabled readonly>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label mb-1 small text-body-secondary">結束工具</label>
+                    <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
+                      value="F12" disabled readonly>
+                  </div>
                 </div>
               </div>
               <div class="panel-actions mt-3 pt-3">
@@ -629,14 +634,14 @@
                 <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" data-preview-group="color:0"
                   onclick="previewAnchorPoint('color', 0)">👁️ 預覽全部</button>
                 <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
-                  onclick="ahk.StartBatchAnchorCapture('color', '5,6')">⚡ 連續抓取(5→6)</button>
+                  onclick="ahk.StartBatchAnchorCapture('color', '5,6')">⚡ 連續抓取全部</button>
               </div>
             </div>
             <div class="table-responsive">
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
                   <tr class="text-secondary">
-                    <th style="width: 50px;">代號</th>
+                    <th style="width: 50px;">順序</th>
                     <th>說明</th>
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
@@ -646,7 +651,7 @@
                 </thead>
                 <tbody>
                   <tr>
-                    <td><span class="badge bg-secondary">5</span></td>
+                    <td><span class="badge bg-secondary">1</span></td>
                     <td>Enter 對話框(1) 黑色域 <span class="text-body-secondary">(一般聊天列底色)</span></td>
                     <td><code id="c5_x" class="text-info">-</code></td>
                     <td><code id="c5_y" class="text-info">-</code></td>
@@ -664,7 +669,7 @@
                         onclick="clearAnchorPoint('color', 5)">🗑️</button></td>
                   </tr>
                   <tr>
-                    <td><span class="badge bg-secondary">6</span></td>
+                    <td><span class="badge bg-secondary">2</span></td>
                     <td>Enter 對話框(2) 黑色域 <span class="text-body-secondary">(開啟背包/面板時位移的對話框)</span></td>
                     <td><code id="c6_x" class="text-info">-</code></td>
                     <td><code id="c6_y" class="text-info">-</code></td>
@@ -703,7 +708,7 @@
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
                   <tr class="text-secondary">
-                    <th style="width: 50px;">代號</th>
+                    <th style="width: 50px;">順序</th>
                     <th>說明</th>
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
@@ -769,7 +774,7 @@
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
                   <tr class="text-secondary">
-                    <th style="width: 50px;">代號</th>
+                    <th style="width: 50px;">順序</th>
                     <th>說明</th>
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
@@ -825,7 +830,7 @@
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
                   <tr class="text-secondary">
-                    <th style="width: 50px;">代號</th>
+                    <th style="width: 50px;">順序</th>
                     <th>說明</th>
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
@@ -886,7 +891,7 @@
               <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
                   <tr class="text-secondary">
-                    <th style="width: 50px;">代號</th>
+                    <th style="width: 50px;">順序</th>
                     <th>說明</th>
                     <th style="width: 80px;">X 座標</th>
                     <th style="width: 80px;">Y 座標</th>
@@ -909,7 +914,7 @@
                         onclick="clearAnchorPoint('poe2Bench', 1)">🗑️</button></td>
                   </tr>
                   <tr>
-                    <td><span class="badge bg-secondary">5</span></td>
+                    <td><span class="badge bg-secondary">2</span></td>
                     <td>重鑄台【獻祭按鈕】中心點</td>
                     <td><code id="poe2b5_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b5_y" class="text-info">未設定</code></td>
@@ -922,7 +927,7 @@
                         onclick="clearAnchorPoint('poe2Bench', 5)">🗑️</button></td>
                   </tr>
                   <tr>
-                    <td><span class="badge bg-secondary">6</span></td>
+                    <td><span class="badge bg-secondary">3</span></td>
                     <td>重鑄台【結果格】中心點</td>
                     <td><code id="poe2b6_x" class="text-info">未設定</code></td>
                     <td><code id="poe2b6_y" class="text-info">未設定</code></td>
@@ -1434,7 +1439,14 @@
                 </div>
               </div>
             </div>
-            <div class="text-end mt-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+              <div class="d-flex flex-wrap align-items-center gap-2 small">
+                <span class="text-secondary">🔗 Regex 產生器參考：</span>
+                <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2"
+                  onclick="ahk.AhkRunLabel('開啟PoeRe網址')">PoE 1 (poe.re)</button>
+                <button type="button" class="btn btn-outline-info btn-sm py-0 px-2"
+                  onclick="ahk.AhkRunLabel('開啟Poe2Re網址')">PoE 2 (poe2.re)</button>
+              </div>
               <button type="button" class="btn btn-outline-info btn-sm" onclick="saveRegexPresetsConfig(false)">💾 儲存
                 Regex 快捷設定</button>
             </div>
