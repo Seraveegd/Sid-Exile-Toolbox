@@ -194,7 +194,7 @@ regexPresets := []
 skillHudSlots := []
 skillHudEndTick := [0, 0, 0]
 skillHudStartTick := [0, 0, 0]
-skillHudSawCooldown := [false, false, false]
+skillHudWasReady := [true, true, true]
 skillHudGuis := ["", "", ""]
 skillHudTxtCtrls := ["", "", ""]
 skillHudPngCache := Map()
@@ -1227,7 +1227,6 @@ RunTimedFlaskSlot(slotIdx) {
     global
     SetTimer(防呆藥水1計時器, 0)
     防呆藥水鎖1 := "無"
-    TriggerSkillHudOnKey("1")
     return
 
 }
@@ -1235,7 +1234,6 @@ RunTimedFlaskSlot(slotIdx) {
     global
     SetTimer(防呆藥水2計時器, 0)
     防呆藥水鎖2 := "無"
-    TriggerSkillHudOnKey("2")
     return
 
 }
@@ -1243,7 +1241,6 @@ RunTimedFlaskSlot(slotIdx) {
     global
     SetTimer(防呆藥水3計時器, 0)
     防呆藥水鎖3 := "無"
-    TriggerSkillHudOnKey("3")
     return
 
 }
@@ -1251,7 +1248,6 @@ RunTimedFlaskSlot(slotIdx) {
     global
     SetTimer(防呆藥水4計時器, 0)
     防呆藥水鎖4 := "無"
-    TriggerSkillHudOnKey("4")
     return
 
 }
@@ -1259,7 +1255,6 @@ RunTimedFlaskSlot(slotIdx) {
     global
     SetTimer(防呆藥水5計時器, 0)
     防呆藥水鎖5 := "無"
-    TriggerSkillHudOnKey("5")
     return
 }
 
@@ -1300,7 +1295,6 @@ HandleSkillKey(keyName) {
                 UseFlaskSlot(A_Index)
         }
     }
-    TriggerSkillHudOnKey(keyName)
     if (技能連段功能 = "開啟") {
         cfgKey1 := NormalizeSkillKeyName(技1)
         if (cfgKey1 != "" && Format("{:U}", cfgKey1) = Format("{:U}", keyName))
@@ -4061,10 +4055,11 @@ AhkGetSettings(mainWv) {
     json .= "`"skillHudDragMode`":`"" . (skillHudDragMode ? 1 : 0) . "`","
     loop 3 {
         sl := (IsObject(skillHudSlots) && A_Index <= skillHudSlots.Length) ? skillHudSlots[A_Index] : { enabled: 0, key: "Off",
-            mode: "timer", sec: "8", style: "tile", png: "", pngScale: 100, tint: "", x: 0, y: 0, c: "", hudX: 24 + (A_Index - 1) * 64, hudY: 120 }
+            mode: "timer", anchorTrigger: "cooldown", sec: "8", style: "tile", png: "", pngScale: 100, tint: "", x: 0, y: 0, c: "", hudX: 24 + (A_Index - 1) * 64, hudY: 120 }
         json .= "`"shEnabled" . A_Index . "`":`"" . sl.enabled . "`","
         json .= "`"shKey" . A_Index . "`":`"" . EscapeJsonStr(sl.key) . "`","
         json .= "`"shMode" . A_Index . "`":`"" . EscapeJsonStr(sl.mode) . "`","
+        json .= "`"shAnchorTrigger" . A_Index . "`":`"" . EscapeJsonStr(sl.HasOwnProp("anchorTrigger") ? sl.anchorTrigger : "cooldown") . "`","
         json .= "`"shSec" . A_Index . "`":`"" . EscapeJsonStr(sl.sec) . "`","
         json .= "`"shStyle" . A_Index . "`":`"" . EscapeJsonStr(sl.style) . "`","
         json .= "`"shPng" . A_Index . "`":`"" . EscapeJsonStr(sl.png) . "`","
@@ -6095,6 +6090,9 @@ OnRegexPresetClick(slotIdx, *) {
         m := IniRead("sidtooldata.ini", sec, "模式" . idx, "timer")
         if (m != "timer" && m != "anchor" && m != "both")
             m := "timer"
+        at := IniRead("sidtooldata.ini", sec, "顯示條件" . idx, "cooldown")
+        if (at != "ready" && at != "cooldown")
+            at := "cooldown"
         s := IniRead("sidtooldata.ini", sec, "秒數" . idx, "8")
         st := IniRead("sidtooldata.ini", sec, "樣式" . idx, "tile")
         if (st != "tile" && st != "png")
@@ -6120,6 +6118,7 @@ OnRegexPresetClick(slotIdx, *) {
             enabled: enVal,
             key: (k = "ERROR" || k = "") ? "Off" : k,
             mode: m,
+            anchorTrigger: at,
             sec: (s = "ERROR" || s = "") ? "8" : s,
             style: st,
             png: png,
@@ -6165,14 +6164,14 @@ AhkToggleSkillHudMaster(mainWv, enabled) {
 }
 
 AhkSaveSkillHudConfig(mainWv, hudSize, e1, k1, m1, s1, st1, p1, hx1, hy1, e2, k2, m2, s2, st2, p2, hx2, hy2, e3, k3, m3,
-    s3, st3, p3, hx3, hy3, silent := 0, ps1 := 100, ps2 := 100, ps3 := 100, t1 := "", t2 := "", t3 := "") {
+    s3, st3, p3, hx3, hy3, silent := 0, ps1 := 100, ps2 := 100, ps3 := 100, t1 := "", t2 := "", t3 := "", at1 := "cooldown", at2 := "cooldown", at3 := "cooldown") {
     global
     sec := GetProfileIniSection("技能HUD")
     sz := IsInteger(Trim(hudSize)) ? Integer(Trim(hudSize)) : 54
     sz := Max(24, Min(512, sz))
     IniWrite(sz, "sidtooldata.ini", sec, "方格大小")
-    arr := [{ e: e1, k: k1, m: m1, s: s1, st: st1, p: p1, ps: ps1, t: t1, hx: hx1, hy: hy1 }, { e: e2, k: k2, m: m2, s: s2, st: st2, p: p2, ps: ps2, t: t2,
-        hx: hx2, hy: hy2 }, { e: e3, k: k3, m: m3, s: s3, st: st3, p: p3, ps: ps3, t: t3, hx: hx3, hy: hy3 }
+    arr := [{ e: e1, k: k1, m: m1, at: at1, s: s1, st: st1, p: p1, ps: ps1, t: t1, hx: hx1, hy: hy1 }, { e: e2, k: k2, m: m2, at: at2, s: s2, st: st2, p: p2, ps: ps2, t: t2,
+        hx: hx2, hy: hy2 }, { e: e3, k: k3, m: m3, at: at3, s: s3, st: st3, p: p3, ps: ps3, t: t3, hx: hx3, hy: hy3 }
     ]
     loop 3 {
         idx := A_Index
@@ -6181,6 +6180,8 @@ AhkSaveSkillHudConfig(mainWv, hudSize, e1, k1, m1, s1, st1, p1, hx1, hy1, e2, k2
         IniWrite(enV, "sidtooldata.ini", sec, "啟用" . idx)
         IniWrite(Trim(it.k) != "" ? Trim(it.k) : "Off", "sidtooldata.ini", sec, "按鍵" . idx)
         IniWrite(it.m, "sidtooldata.ini", sec, "模式" . idx)
+        atV := (it.at = "ready") ? "ready" : "cooldown"
+        IniWrite(atV, "sidtooldata.ini", sec, "顯示條件" . idx)
         IniWrite(Trim(it.s) != "" ? Trim(it.s) : "8", "sidtooldata.ini", sec, "秒數" . idx)
         IniWrite(it.st, "sidtooldata.ini", sec, "樣式" . idx)
         IniWrite(Trim(it.p), "sidtooldata.ini", sec, "圖片" . idx)
@@ -6440,28 +6441,6 @@ LoadTgaAsGdipBitmap(tgaPath) {
         DllCall("gdiplus\GdipDisposeImage", "Ptr", pBmp)
     }
     return pClone
-}
-
-TriggerSkillHudOnKey(keyName) {
-    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown
-    if (!skillHudEnabled || !IsObject(skillHudSlots) || !IsGameInputAllowed())
-        return
-    uKey := Format("{:U}", NormalizeSkillKeyName(keyName))
-    loop 3 {
-        if (A_Index > skillHudSlots.Length)
-            break
-        sl := skillHudSlots[A_Index]
-        if (!sl.enabled || sl.mode = "anchor")
-            continue
-        if (Format("{:U}", NormalizeSkillKeyName(sl.key)) = uKey) {
-            durSec := IsNumber(sl.sec) ? (sl.sec + 0.0) : 0.0
-            if (durSec > 0) {
-                skillHudStartTick[A_Index] := A_TickCount
-                skillHudEndTick[A_Index] := A_TickCount + Round(durSec * 1000)
-                skillHudSawCooldown[A_Index] := false
-            }
-        }
-    }
 }
 
 EnsureSkillHudGdip() {
@@ -7035,7 +7014,7 @@ AhkTestSkillHudSlot(mainWv, slotIdx) {
 }
 
 UpdateSkillHudTimer(*) {
-    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown, skillHudGuis, skillHudTxtCtrls,
+    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudWasReady, skillHudGuis, skillHudTxtCtrls,
         skillHudSize, skillHudDragMode, skillHudDraggingSlot, skillHudTestSlot, skillHudTestEndTick, mainWv
     static curInterval := 80
     if (skillHudDragMode && GetKeyState("Esc", "P")) {
@@ -7077,36 +7056,34 @@ UpdateSkillHudTimer(*) {
         }
         sl := skillHudSlots[idx]
         isSlotTesting := (isTestActive && skillHudTestSlot = idx)
-        durSec := isSlotTesting ? 3.5 : (IsNumber(sl.sec) ? (sl.sec + 0.0) : 0.0)
-        remMs := isSlotTesting ? Max(0, skillHudTestEndTick - nowTick) : ((sl.mode != "anchor" && skillHudEndTick[idx] > nowTick) ? (skillHudEndTick[idx] - nowTick) : 0)
-        remSec := remMs / 1000.0
+        slotSec := IsNumber(sl.sec) ? (sl.sec + 0.0) : 0.0
+        durSec := isSlotTesting ? (slotSec > 0 ? 3.5 : 0.0) : slotSec
+        hasAnchor := (sl.x > 0 && sl.y > 0 && sl.c != "")
+        trigMode := sl.HasOwnProp("anchorTrigger") ? sl.anchorTrigger : "cooldown"
         isReady := true
-        if (!isSlotTesting && sl.mode != "timer" && sl.x > 0 && sl.y > 0 && sl.c != "") {
-            curC := PixelGetColor(sl.x, sl.y)
-            isReady := IsColorWithinTolerance(curC, sl.c, 20)
-            if (!isReady)
-                skillHudSawCooldown[idx] := true
-            if (sl.mode = "both" && remMs > 0) {
-                if ((skillHudSawCooldown[idx] && isReady) || (nowTick - skillHudStartTick[idx] >= 350 && isReady)) {
-                    skillHudEndTick[idx] := 0
-                    skillHudSawCooldown[idx] := false
-                    remMs := 0
-                    remSec := 0.0
+        if (isSlotTesting) {
+            isReady := (trigMode = "ready")
+            remMs := (!isReady && durSec > 0) ? Max(0, skillHudTestEndTick - nowTick) : 0
+        }
+        else {
+            if (hasAnchor) {
+                curC := PixelGetColor(sl.x, sl.y)
+                isReady := IsColorWithinTolerance(curC, sl.c, 20)
+                if (skillHudWasReady[idx] && !isReady && durSec > 0) {
+                    skillHudStartTick[idx] := nowTick
+                    skillHudEndTick[idx] := nowTick + Round(durSec * 1000)
                 }
+                else if (isReady) {
+                    skillHudEndTick[idx] := 0
+                }
+                skillHudWasReady[idx] := isReady
             }
+            remMs := (!isReady && skillHudEndTick[idx] > nowTick) ? (skillHudEndTick[idx] - nowTick) : 0
         }
+        remSec := remMs / 1000.0
 
-        ; Auto-hide when idle: only show during drag mode, active countdown, or calibrated anchor cooldown
-        shouldShow := false
-        if (skillHudDragMode || isSlotTesting) {
-            shouldShow := true
-        }
-        else if (sl.mode = "timer" || sl.mode = "both") {
-            shouldShow := (remSec > 0)
-        }
-        else if (sl.mode = "anchor") {
-            shouldShow := (sl.x > 0 && sl.y > 0 && sl.c != "" && !isReady)
-        }
+        ; Auto-hide when idle: only show during drag mode, test preview, or matching active-detected anchor state
+        shouldShow := skillHudDragMode || isSlotTesting || (hasAnchor && ((trigMode = "ready") ? isReady : !isReady))
         if (!shouldShow) {
             try {
                 if (IsObject(skillHudGuis[idx]))
@@ -7143,7 +7120,7 @@ UpdateSkillHudTimer(*) {
                     anyAnimating := true
                     useHbm := RenderPngTopDownFade(entry, remSec / durSec)
                 }
-                else if (sl.mode != "timer" && !isReady) {
+                else if (!isReady) {
                     alpha := 95
                 }
                 hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
@@ -7163,7 +7140,7 @@ UpdateSkillHudTimer(*) {
         }
 
         bgCol := "0F291E", fgCol := "6EE7B7"
-        dispTxt := (sl.key != "" && Format("{:U}", sl.key) != "OFF") ? sl.key : ("#" . idx)
+        dispTxt := "#" . idx
         if (skillHudDragMode) {
             bgCol := "1E293B", fgCol := "FCD34D"
             dispTxt := "拖曳 #" . idx
@@ -7172,7 +7149,7 @@ UpdateSkillHudTimer(*) {
             bgCol := "0F172A", fgCol := "38BDF8"
             dispTxt := Format("{:.1f}s", remSec)
         }
-        else if (sl.mode != "timer" && !isReady) {
+        else if (!isReady) {
             bgCol := "2A1215", fgCol := "FCA5A5"
             dispTxt := dispTxt . " ⏳"
         }

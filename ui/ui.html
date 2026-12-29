@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sid 流亡工具箱 - 菜單設定</title>
+  <title>Sid 流亡工具箱 - 選單設定</title>
   <!-- Bootstrap 5.3 CSS & JS -->
   <link rel="stylesheet" href="./bootstrap.min.css">
   <link rel="stylesheet" href="./ui.css">
@@ -19,7 +19,7 @@
   <header>
     <div class="title-bar" onmousedown="winCtrl.DragTitleBar()" ondblclick="winCtrl.Maximize()">
       <span class="title-bar-icon"></span>
-      <span>Sid 流亡工具箱 - 菜單設定</span>
+      <span>Sid 流亡工具箱 - 選單設定</span>
     </div>
     <div class="title-btn" onclick="winCtrl.Minimize()">0</div>
     <div class="title-btn" onclick="winCtrl.Maximize()">1</div>
@@ -29,9 +29,9 @@
   <!-- App Container: Left Sidebar & Right Content -->
   <div class="app-container">
 
-    <!-- 左邊選單列表 [菜單設定區] -->
+    <!-- 左邊選單列表 [選單設定區] -->
     <div class="sidebar">
-      <div class="sidebar-header">菜單設定區</div>
+      <div class="sidebar-header">選單設定區</div>
       <div class="px-2 py-2 border-bottom border-secondary-subtle">
         <div class="btn-group btn-group-sm w-100" role="group" aria-label="遊戲設定檔切換">
           <button type="button" id="btnProfPoE1" class="btn btn-primary" onclick="switchGameProfile('PoE1')">PoE 1
@@ -296,9 +296,7 @@
         <div id="quickModeCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">💬 快速指令與自動回復 <span
-                  class="badge bg-success-subtle text-success border border-success-subtle ms-1"
-                  style="font-size: 12px;">● 即時同步</span></h6>
+              <h6 class="card-title text-light mb-0">💬 快速指令與自動回復</h6>
               <small class="text-secondary">亦可於遊戲內使用 Win + <span data-hk-mirror="hk_F1">F1</span> / <span
                   data-hk-mirror="hk_F2">F2</span> / <span data-hk-mirror="hk_End">End</span> 快速切換</small>
             </div>
@@ -1703,11 +1701,11 @@
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-              <div>
-                <h6 class="card-title text-light mb-0">⏳ 技能／Buff 視覺狀態與倒數提醒 HUD</h6>
-                <div class="text-secondary small mt-1">所有變更即時自動儲存；開啟槽位後將展開詳細設定。</div>
-              </div>
+            <h6 class="card-title text-light mb-2">⏳ 技能／Buff 視覺狀態與倒數提醒 HUD</h6>
+
+            <div
+              class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom border-secondary-subtle">
+              <span class="small text-secondary">開啟槽位後可展開詳細設定，並支援螢幕直接拖曳與滾輪縮放。</span>
               <div class="d-flex align-items-center gap-2">
                 <div id="skillHudSizeWrap" class="d-flex align-items-center gap-1">
                   <span class="small text-secondary text-nowrap">方格尺寸(px)</span>
@@ -1747,37 +1745,47 @@
                   <div class="d-flex align-items-center gap-1">
                     <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size: 12px;"
                       onclick="testSkillHudSlot(1)">▶ 測試</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
-                      onclick="copySkillHudStyle(1)" title="將此槽位的圖案與外觀樣式複製到其他槽位">📋 複製樣式</button>
+                    <div class="position-relative d-inline-block">
+                      <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
+                        onclick="toggleSkillHudCopyMenu(1, event)">📋 套用樣式至 ▾</button>
+                      <div id="shCopyMenu1" class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow"
+                        style="display: none; min-width: 210px; right: 0; top: 100%; margin-top: 2px; font-size: 13px;">
+                        <button type="button" class="dropdown-item py-1" onclick="copySkillHudStyleTo(1, 'unused')">🛡️
+                          僅套用至未啟用槽位</button>
+                        <div class="dropdown-divider my-1"></div>
+                        <button type="button" id="shCopyTarget1_2" class="dropdown-item py-1"
+                          onclick="copySkillHudStyleTo(1, 2)">套用至 槽位 2</button>
+                        <button type="button" id="shCopyTarget1_3" class="dropdown-item py-1"
+                          onclick="copySkillHudStyleTo(1, 3)">套用至 槽位 3</button>
+                        <div class="dropdown-divider my-1"></div>
+                        <button type="button" class="dropdown-item py-1 text-warning"
+                          onclick="copySkillHudStyleTo(1, 'all')">⚠️ 全部套用（覆蓋其餘槽位）</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div id="shBody1" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
-                  <div class="row g-2 mb-2">
-                    <div class="col-6 col-md-3">
-                      <label for="shKey1" class="form-label mb-1 small text-secondary">觸發按鍵</label>
-                      <select id="shKey1" class="form-select form-select-sm skill-key-select" data-allow-off="1"
-                        onchange="onSkillHudFieldChange()"></select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                      <label for="shMode1" class="form-label mb-1 small text-secondary">偵測模式</label>
-                      <select id="shMode1" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
-                        <option value="timer">倒數計時</option>
-                        <option value="anchor">F7 技能格偵測</option>
-                        <option value="both">雙重並用</option>
-                      </select>
-                    </div>
-                    <div class="col-6 col-md-2" id="shSecWrap1">
-                      <label for="shSec1" class="form-label mb-1 small text-secondary">倒數秒數 (s)</label>
-                      <input type="number" id="shSec1" class="form-control form-control-sm" step="0.5" min="0.5"
-                        placeholder="8" onchange="onSkillHudFieldChange()">
-                    </div>
-                    <div class="col-6 col-md-4" id="shAnchorWrap1">
-                      <label class="form-label mb-1 small text-secondary">F7 技能格定位</label>
+                  <div class="row g-2 mb-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                      <label class="form-label mb-1 small text-secondary">F7 技能格定位（主動偵測）</label>
                       <div class="d-flex align-items-center gap-2">
                         <button type="button" class="btn btn-capture btn-sm text-nowrap"
                           onclick="ahk.StartAnchorCapture('skillHud', 1)">📍 F7抓技能格</button>
                         <span id="shAnchorStatus1" class="small text-secondary text-truncate">未定位</span>
                       </div>
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label for="shAnchorTrigger1" class="form-label mb-1 small text-secondary">偵測顯示條件</label>
+                      <select id="shAnchorTrigger1" class="form-select form-select-sm"
+                        onchange="onSkillHudFieldChange()">
+                        <option value="cooldown">不可使用／冷卻中顯示</option>
+                        <option value="ready">可使用時顯示（就緒提醒）</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-4" id="shSecWrap1">
+                      <label for="shSec1" class="form-label mb-1 small text-secondary">倒數秒數 (s，0=不倒數)</label>
+                      <input type="number" id="shSec1" class="form-control form-control-sm" step="0.5" min="0"
+                        placeholder="8" onchange="onSkillHudFieldChange()">
                     </div>
                   </div>
 
@@ -1856,37 +1864,47 @@
                   <div class="d-flex align-items-center gap-1">
                     <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size: 12px;"
                       onclick="testSkillHudSlot(2)">▶ 測試</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
-                      onclick="copySkillHudStyle(2)" title="將此槽位的圖案與外觀樣式複製到其他槽位">📋 複製樣式</button>
+                    <div class="position-relative d-inline-block">
+                      <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
+                        onclick="toggleSkillHudCopyMenu(2, event)">📋 套用樣式至 ▾</button>
+                      <div id="shCopyMenu2" class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow"
+                        style="display: none; min-width: 210px; right: 0; top: 100%; margin-top: 2px; font-size: 13px;">
+                        <button type="button" class="dropdown-item py-1" onclick="copySkillHudStyleTo(2, 'unused')">🛡️
+                          僅套用至未啟用槽位</button>
+                        <div class="dropdown-divider my-1"></div>
+                        <button type="button" id="shCopyTarget2_1" class="dropdown-item py-1"
+                          onclick="copySkillHudStyleTo(2, 1)">套用至 槽位 1</button>
+                        <button type="button" id="shCopyTarget2_3" class="dropdown-item py-1"
+                          onclick="copySkillHudStyleTo(2, 3)">套用至 槽位 3</button>
+                        <div class="dropdown-divider my-1"></div>
+                        <button type="button" class="dropdown-item py-1 text-warning"
+                          onclick="copySkillHudStyleTo(2, 'all')">⚠️ 全部套用（覆蓋其餘槽位）</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div id="shBody2" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
-                  <div class="row g-2 mb-2">
-                    <div class="col-6 col-md-3">
-                      <label for="shKey2" class="form-label mb-1 small text-secondary">觸發按鍵</label>
-                      <select id="shKey2" class="form-select form-select-sm skill-key-select" data-allow-off="1"
-                        onchange="onSkillHudFieldChange()"></select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                      <label for="shMode2" class="form-label mb-1 small text-secondary">偵測模式</label>
-                      <select id="shMode2" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
-                        <option value="timer">倒數計時</option>
-                        <option value="anchor">F7 技能格偵測</option>
-                        <option value="both">雙重並用</option>
-                      </select>
-                    </div>
-                    <div class="col-6 col-md-2" id="shSecWrap2">
-                      <label for="shSec2" class="form-label mb-1 small text-secondary">倒數秒數 (s)</label>
-                      <input type="number" id="shSec2" class="form-control form-control-sm" step="0.5" min="0.5"
-                        placeholder="8" onchange="onSkillHudFieldChange()">
-                    </div>
-                    <div class="col-6 col-md-4" id="shAnchorWrap2">
-                      <label class="form-label mb-1 small text-secondary">F7 技能格定位</label>
+                  <div class="row g-2 mb-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                      <label class="form-label mb-1 small text-secondary">F7 技能格定位（主動偵測）</label>
                       <div class="d-flex align-items-center gap-2">
                         <button type="button" class="btn btn-capture btn-sm text-nowrap"
                           onclick="ahk.StartAnchorCapture('skillHud', 2)">📍 F7抓技能格</button>
                         <span id="shAnchorStatus2" class="small text-secondary text-truncate">未定位</span>
                       </div>
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label for="shAnchorTrigger2" class="form-label mb-1 small text-secondary">偵測顯示條件</label>
+                      <select id="shAnchorTrigger2" class="form-select form-select-sm"
+                        onchange="onSkillHudFieldChange()">
+                        <option value="cooldown">不可使用／冷卻中顯示</option>
+                        <option value="ready">可使用時顯示（就緒提醒）</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-4" id="shSecWrap2">
+                      <label for="shSec2" class="form-label mb-1 small text-secondary">倒數秒數 (s，0=不倒數)</label>
+                      <input type="number" id="shSec2" class="form-control form-control-sm" step="0.5" min="0"
+                        placeholder="8" onchange="onSkillHudFieldChange()">
                     </div>
                   </div>
 
@@ -1965,37 +1983,47 @@
                   <div class="d-flex align-items-center gap-1">
                     <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size: 12px;"
                       onclick="testSkillHudSlot(3)">▶ 測試</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
-                      onclick="copySkillHudStyle(3)" title="將此槽位的圖案與外觀樣式複製到其他槽位">📋 複製樣式</button>
+                    <div class="position-relative d-inline-block">
+                      <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
+                        onclick="toggleSkillHudCopyMenu(3, event)">📋 套用樣式至 ▾</button>
+                      <div id="shCopyMenu3" class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow"
+                        style="display: none; min-width: 210px; right: 0; top: 100%; margin-top: 2px; font-size: 13px;">
+                        <button type="button" class="dropdown-item py-1" onclick="copySkillHudStyleTo(3, 'unused')">🛡️
+                          僅套用至未啟用槽位</button>
+                        <div class="dropdown-divider my-1"></div>
+                        <button type="button" id="shCopyTarget3_1" class="dropdown-item py-1"
+                          onclick="copySkillHudStyleTo(3, 1)">套用至 槽位 1</button>
+                        <button type="button" id="shCopyTarget3_2" class="dropdown-item py-1"
+                          onclick="copySkillHudStyleTo(3, 2)">套用至 槽位 2</button>
+                        <div class="dropdown-divider my-1"></div>
+                        <button type="button" class="dropdown-item py-1 text-warning"
+                          onclick="copySkillHudStyleTo(3, 'all')">⚠️ 全部套用（覆蓋其餘槽位）</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div id="shBody3" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
-                  <div class="row g-2 mb-2">
-                    <div class="col-6 col-md-3">
-                      <label for="shKey3" class="form-label mb-1 small text-secondary">觸發按鍵</label>
-                      <select id="shKey3" class="form-select form-select-sm skill-key-select" data-allow-off="1"
-                        onchange="onSkillHudFieldChange()"></select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                      <label for="shMode3" class="form-label mb-1 small text-secondary">偵測模式</label>
-                      <select id="shMode3" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
-                        <option value="timer">倒數計時</option>
-                        <option value="anchor">F7 技能格偵測</option>
-                        <option value="both">雙重並用</option>
-                      </select>
-                    </div>
-                    <div class="col-6 col-md-2" id="shSecWrap3">
-                      <label for="shSec3" class="form-label mb-1 small text-secondary">倒數秒數 (s)</label>
-                      <input type="number" id="shSec3" class="form-control form-control-sm" step="0.5" min="0.5"
-                        placeholder="8" onchange="onSkillHudFieldChange()">
-                    </div>
-                    <div class="col-6 col-md-4" id="shAnchorWrap3">
-                      <label class="form-label mb-1 small text-secondary">F7 技能格定位</label>
+                  <div class="row g-2 mb-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                      <label class="form-label mb-1 small text-secondary">F7 技能格定位（主動偵測）</label>
                       <div class="d-flex align-items-center gap-2">
                         <button type="button" class="btn btn-capture btn-sm text-nowrap"
                           onclick="ahk.StartAnchorCapture('skillHud', 3)">📍 F7抓技能格</button>
                         <span id="shAnchorStatus3" class="small text-secondary text-truncate">未定位</span>
                       </div>
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label for="shAnchorTrigger3" class="form-label mb-1 small text-secondary">偵測顯示條件</label>
+                      <select id="shAnchorTrigger3" class="form-select form-select-sm"
+                        onchange="onSkillHudFieldChange()">
+                        <option value="cooldown">不可使用／冷卻中顯示</option>
+                        <option value="ready">可使用時顯示（就緒提醒）</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-4" id="shSecWrap3">
+                      <label for="shSec3" class="form-label mb-1 small text-secondary">倒數秒數 (s，0=不倒數)</label>
+                      <input type="number" id="shSec3" class="form-control form-control-sm" step="0.5" min="0"
+                        placeholder="8" onchange="onSkillHudFieldChange()">
                     </div>
                   </div>
 
@@ -2696,7 +2724,7 @@
           <h4 class="fw-bold mb-3 text-light">工具已成功啟動！</h4>
           <p class="mb-2">使用自訂快捷鍵（目前為 <span class="kbd-badge" style="min-width: unset; padding: 2px 10px;"
               data-hk-mirror="hk_OpenUI">`</span>）可隨時開啟
-            / 關閉本菜單。</p>
+            / 關閉本選單。</p>
           <p class="text-secondary small mb-1">點擊任意處或下方按鈕即可保留視窗；若無操作將於 <strong>3 秒後自動縮小至右下角系統匣</strong>。</p>
           <p class="text-secondary small mb-2">本版本已完全開源，所有功能均可免費使用。</p>
           <label class="ui-inline-check small text-light" for="silentStartupModalCheck">

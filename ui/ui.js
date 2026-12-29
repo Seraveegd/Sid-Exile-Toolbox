@@ -345,9 +345,9 @@ function syncDataFromAHK() {
             regexName6: 'regexName6', regexPattern6: 'regexPattern6',
             skillHudSize: 'skillHudSize',
             skillHudEnabled: 'skillHudEnabled',
-            shEnabled1: 'shEnabled1', shKey1: 'shKey1', shMode1: 'shMode1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
-            shEnabled2: 'shEnabled2', shKey2: 'shKey2', shMode2: 'shMode2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
-            shEnabled3: 'shEnabled3', shKey3: 'shKey3', shMode3: 'shMode3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shHudX3: 'shHudX3', shHudY3: 'shHudY3'
+            shEnabled1: 'shEnabled1', shAnchorTrigger1: 'shAnchorTrigger1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
+            shEnabled2: 'shEnabled2', shAnchorTrigger2: 'shAnchorTrigger2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
+            shEnabled3: 'shEnabled3', shAnchorTrigger3: 'shAnchorTrigger3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shHudX3: 'shHudX3', shHudY3: 'shHudY3'
         };
 
         Object.keys(fieldMap).forEach(function (key) {
@@ -1517,11 +1517,9 @@ function updateSkillHudUIState() {
         var badgeEl = document.getElementById('shSummaryBadge' + i);
         var hdrThumbEl = document.getElementById('shHeaderThumb' + i);
         var cardEl = document.getElementById('shCard' + i);
-        var keyEl = document.getElementById('shKey' + i);
-        var modeEl = document.getElementById('shMode' + i);
+        var trigEl = document.getElementById('shAnchorTrigger' + i);
         var secEl = document.getElementById('shSec' + i);
         var secWrap = document.getElementById('shSecWrap' + i);
-        var anchorWrap = document.getElementById('shAnchorWrap' + i);
         var styleEl = document.getElementById('shStyle' + i);
         var tileHint = document.getElementById('shTileHint' + i);
         var pngWrap = document.getElementById('shPngWrap' + i);
@@ -1530,18 +1528,17 @@ function updateSkillHudUIState() {
         var thumbEl = document.getElementById('shThumbPreview' + i);
 
         var enabled = !!(enEl && enEl.checked);
-        var mode = modeEl ? (modeEl.value || 'timer') : 'timer';
+        var trig = trigEl ? (trigEl.value || 'cooldown') : 'cooldown';
         var style = styleEl ? (styleEl.value || 'tile') : 'tile';
-        var keyTxt = keyEl ? (keyEl.value || 'Off') : 'Off';
-        var secTxt = secEl ? (secEl.value || '8') : '8';
+        var secNum = secEl ? parseFloat(secEl.value || '0') : 0;
+        var secTxt = (secNum > 0) ? (secNum + 's') : '不倒數';
         var pngPath = pngEl ? (pngEl.value || '') : '';
         var tintVal = tintEl ? (tintEl.value || '') : '';
 
         if (enabled && style === 'tile') anyTile = true;
         if (bodyEl) bodyEl.style.display = enabled ? 'block' : 'none';
         if (cardEl) cardEl.style.opacity = enabled ? '1' : '0.68';
-        if (secWrap) secWrap.style.display = (mode !== 'anchor') ? 'block' : 'none';
-        if (anchorWrap) anchorWrap.style.display = (mode !== 'timer') ? 'block' : 'none';
+        if (secWrap) secWrap.style.opacity = (trig === 'ready') ? '0.55' : '1';
         if (tileHint) tileHint.style.display = (style === 'tile') ? 'block' : 'none';
         if (pngWrap) pngWrap.style.display = (style === 'png') ? 'block' : 'none';
 
@@ -1570,15 +1567,30 @@ function updateSkillHudUIState() {
                 badgeEl.className = 'badge bg-secondary-subtle text-secondary';
                 badgeEl.textContent = '未啟用';
             } else {
-                var modeName = (mode === 'anchor') ? 'F7技能格' : ((mode === 'both') ? ('雙重 ' + secTxt + 's') : ('倒數 ' + secTxt + 's'));
-                var styleName = (style === 'png') ? '圖片漸變' : '方格倒數';
+                var trigName = (trig === 'ready') ? '可用提醒' : ('冷卻顯示 (' + secTxt + ')');
+                var styleName = (style === 'png') ? '圖片漸變' : '方格';
                 badgeEl.className = 'badge bg-info-subtle text-info border border-info-subtle';
-                badgeEl.textContent = keyTxt + ' ｜ ' + modeName + ' ｜ ' + styleName;
+                badgeEl.textContent = trigName + ' ｜ ' + styleName;
             }
         }
     }
     var sizeWrap = document.getElementById('skillHudSizeWrap');
     if (sizeWrap) sizeWrap.style.opacity = anyTile ? '1' : '0.5';
+
+    // 同步更新「套用樣式至」選單中的已啟用標記
+    [1, 2, 3].forEach(function (src) {
+        [1, 2, 3].forEach(function (dst) {
+            if (src === dst) return;
+            var item = document.getElementById('shCopyTarget' + src + '_' + dst);
+            if (!item) return;
+            var dstEn = document.getElementById('shEnabled' + dst);
+            if (dstEn && dstEn.checked) {
+                item.innerHTML = '套用至 槽位 ' + dst + ' <span class="text-warning small">(已啟用)</span>';
+            } else {
+                item.textContent = '套用至 槽位 ' + dst;
+            }
+        });
+    });
 }
 
 function onSkillHudTintChange(slotIdx) {
@@ -1605,19 +1617,68 @@ function clearSkillHudTint(slotIdx) {
 
 function toggleSkillHudDragMode() {
     if (typeof ahk === 'undefined') return;
-    saveSkillHudConfig(true);
+    saveSkillHudConfig(true, true);
     ahk.AhkToggleSkillHudDrag();
 }
 
 function testSkillHudSlot(slotIdx) {
-    saveSkillHudConfig(true);
+    saveSkillHudConfig(true, true);
     if (typeof ahk === 'undefined') return;
     try {
         ahk.AhkTestSkillHudSlot(slotIdx);
     } catch (e) {}
 }
 
-function copySkillHudStyle(srcIdx) {
+function closeAllSkillHudCopyMenus() {
+    [1, 2, 3].forEach(function (i) {
+        var m = document.getElementById('shCopyMenu' + i);
+        if (m) m.style.display = 'none';
+    });
+}
+
+function toggleSkillHudCopyMenu(slotIdx, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    var target = document.getElementById('shCopyMenu' + slotIdx);
+    if (!target) return;
+    var wasOpen = (target.style.display === 'block');
+    closeAllSkillHudCopyMenus();
+    target.style.display = wasOpen ? 'none' : 'block';
+}
+
+document.addEventListener('click', function () {
+    closeAllSkillHudCopyMenus();
+});
+
+function copySkillHudStyleTo(srcIdx, targetMode) {
+    closeAllSkillHudCopyMenus();
+    var targets = [];
+    if (targetMode === 'unused') {
+        [1, 2, 3].forEach(function (i) {
+            if (i === srcIdx) return;
+            var en = document.getElementById('shEnabled' + i);
+            if (!en || !en.checked) targets.push(i);
+        });
+        if (targets.length === 0) {
+            showSaveToast('ℹ️ 其餘槽位皆已啟用，未覆蓋任何設定');
+            return;
+        }
+    } else if (targetMode === 'all') {
+        var anyEnabled = false;
+        [1, 2, 3].forEach(function (i) {
+            if (i === srcIdx) return;
+            targets.push(i);
+            var en = document.getElementById('shEnabled' + i);
+            if (en && en.checked) anyEnabled = true;
+        });
+        if (anyEnabled && !confirm('其餘槽位中有已啟用的設定，確定要將槽位 ' + srcIdx + ' 的外觀樣式覆蓋過去嗎？')) return;
+    } else {
+        var dstIdx = parseInt(targetMode, 10);
+        if (!dstIdx || dstIdx === srcIdx) return;
+        var dstEn = document.getElementById('shEnabled' + dstIdx);
+        if (dstEn && dstEn.checked && !confirm('槽位 ' + dstIdx + ' 目前已啟用，確定要用槽位 ' + srcIdx + ' 的外觀樣式覆蓋嗎？')) return;
+        targets.push(dstIdx);
+    }
+
     var styleEl = document.getElementById('shStyle' + srcIdx);
     var pngEl = document.getElementById('shPng' + srcIdx);
     var scaleEl = document.getElementById('shPngScale' + srcIdx);
@@ -1628,8 +1689,7 @@ function copySkillHudStyle(srcIdx) {
     var srcScale = scaleEl ? scaleEl.value : '100';
     var srcTint = tintEl ? tintEl.value : '';
     var srcTintColor = tintColorEl ? tintColorEl.value : '#ffffff';
-    [1, 2, 3].forEach(function (i) {
-        if (i === srcIdx) return;
+    targets.forEach(function (i) {
         var st = document.getElementById('shStyle' + i);
         var pg = document.getElementById('shPng' + i);
         var sc = document.getElementById('shPngScale' + i);
@@ -1642,7 +1702,7 @@ function copySkillHudStyle(srcIdx) {
         if (tc) tc.value = srcTintColor;
     });
     onSkillHudFieldChange();
-    showSaveToast('📋 已將槽位 ' + srcIdx + ' 外觀樣式複製到其他槽位');
+    showSaveToast('📋 已將槽位 ' + srcIdx + ' 樣式套用至槽位 ' + targets.join('、'));
 }
 
 function updateRegexCharCounters() {
@@ -1692,14 +1752,13 @@ function updateGlobalReadinessBar() {
         items.push({ label: '💬 對話框定位未設', section: 'anchor' });
     }
 
-    // 4. 技能 HUD 技能格定位（僅總開關開啟且槽位啟用 F7 偵測／雙重並用時檢查）
+    // 4. 技能 HUD 技能格定位（總開關開啟且槽位啟用時檢查）
     var shMaster = document.getElementById('skillHudEnabled');
     if (shMaster && shMaster.checked) {
         for (var i = 1; i <= 3; i++) {
             var en = document.getElementById('shEnabled' + i);
-            var md = document.getElementById('shMode' + i);
             var st = document.getElementById('shAnchorStatus' + i);
-            if (en && en.checked && md && (md.value === 'anchor' || md.value === 'both')) {
+            if (en && en.checked) {
                 if (st && st.textContent.indexOf('未定位') !== -1) {
                     items.push({ label: '⏳ 技能 HUD 槽位 ' + i + ' 未定位', section: 'combo' });
                 }
@@ -1725,20 +1784,21 @@ function updateGlobalReadinessBar() {
     bar.style.display = 'flex';
 }
 
-function saveSkillHudConfig(silent) {
+function saveSkillHudConfig(silent, suppressToast) {
     if (typeof ahk === 'undefined') return;
     var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
     var c = function (id) { var e = document.getElementById(id); return (e && e.checked) ? 1 : 0; };
     ahk.AhkSaveSkillHudConfig(
         g('skillHudSize') || '54',
-        c('shEnabled1'), g('shKey1') || 'Off', g('shMode1') || 'timer', g('shSec1') || '8', g('shStyle1') || 'tile', g('shPng1'), g('shHudX1') || '24', g('shHudY1') || '120',
-        c('shEnabled2'), g('shKey2') || 'Off', g('shMode2') || 'timer', g('shSec2') || '8', g('shStyle2') || 'tile', g('shPng2'), g('shHudX2') || '90', g('shHudY2') || '120',
-        c('shEnabled3'), g('shKey3') || 'Off', g('shMode3') || 'timer', g('shSec3') || '8', g('shStyle3') || 'tile', g('shPng3'), g('shHudX3') || '156', g('shHudY3') || '120',
+        c('shEnabled1'), 'Off', 'anchor', g('shSec1') || '0', g('shStyle1') || 'tile', g('shPng1'), g('shHudX1') || '24', g('shHudY1') || '120',
+        c('shEnabled2'), 'Off', 'anchor', g('shSec2') || '0', g('shStyle2') || 'tile', g('shPng2'), g('shHudX2') || '90', g('shHudY2') || '120',
+        c('shEnabled3'), 'Off', 'anchor', g('shSec3') || '0', g('shStyle3') || 'tile', g('shPng3'), g('shHudX3') || '156', g('shHudY3') || '120',
         silent ? 1 : 0,
         g('shPngScale1') || '100', g('shPngScale2') || '100', g('shPngScale3') || '100',
-        g('shTint1'), g('shTint2'), g('shTint3')
+        g('shTint1'), g('shTint2'), g('shTint3'),
+        g('shAnchorTrigger1') || 'cooldown', g('shAnchorTrigger2') || 'cooldown', g('shAnchorTrigger3') || 'cooldown'
     );
-    showSaveToast();
+    if (!suppressToast) showSaveToast();
 }
 
 function saveClearBagConfig(silent) {
