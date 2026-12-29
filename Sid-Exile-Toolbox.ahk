@@ -204,6 +204,8 @@ skillHudSize := 54
 skillHudEnabled := 1
 skillHudDragMode := false
 skillHudDraggingSlot := 0
+skillHudTestSlot := 0
+skillHudTestEndTick := 0
 
 LoadActiveProfileSettings()
 讀取討價還價定位()
@@ -2580,6 +2582,51 @@ AhkCalibrateBagColors(mainWv) {
     OpenUISection(lastUISection != "" ? lastUISection : "clearbag")
 }
 
+AhkPreviewClearBagScan(mainWv) {
+    global 背包左上_X, 背包右下_X, 背包步長_X, 背包步長_Y, 掃描開始左上_X, 掃描開始左上_Y
+    global 掃描水平數量, 掃描垂直數量, 清包保留Array, 背包初始顏色, 清包掃描容許值
+    if (背包左上_X = "error" || 背包左上_X = "" || 背包右下_X = "error" || 背包右下_X = "" || 背包步長_X <= 0 || 背包步長_Y <= 0) {
+        ShowTip("⚠️ 請先至「📍 座標與顏色定位」抓取背包首末格座標！", 4000)
+        return
+    }
+    if (!IsObject(背包初始顏色) || 背包初始顏色.Count < 60) {
+        ShowTip("⚠️ 請先點擊「📸 擷取空背包背景色」完成校準！", 4000)
+        return
+    }
+    mainWv.Hide()
+    FocusGameForOverlay()
+    Sleep(250)
+    CoordMode("Pixel", "Screen")
+    MoveCursorOutsideBagForSnapshot()
+    snapColors := CaptureBagGridColors(true)
+    markers := []
+    hitCnt := 0
+    emptyCnt := 0
+    keptCnt := 0
+    slotIdx := 0
+    tol := IsInteger(清包掃描容許值) ? Integer(清包掃描容許值) : 14
+    loop 掃描水平數量 {
+        PosX := Round(掃描開始左上_X + (A_Index - 1) * 背包步長_X)
+        loop 掃描垂直數量 {
+            slotIdx++
+            PosY := Round(掃描開始左上_Y + (A_Index - 1) * 背包步長_Y)
+            if (清包保留Array[slotIdx]) {
+                keptCnt++
+                markers.Push({ x: PosX, y: PosY, label: "", color: "FACC15", isGridDot: true })
+            }
+            else if (IsBagSlotOccupied(snapColors[slotIdx], 背包初始顏色.Get(slotIdx, "error"), tol)) {
+                hitCnt++
+                markers.Push({ x: PosX, y: PosY, label: "", color: "22C55E", isGridDot: true })
+            }
+            else {
+                emptyCnt++
+                markers.Push({ x: PosX, y: PosY, label: "", color: "64748B", isGridDot: true })
+            }
+        }
+    }
+    ShowPointPreviewMarkers(markers, 6500, true, "👁️ 試掃預覽：綠=物品(" . hitCnt . ")  灰=空位(" . emptyCnt . ")  黃=保留(" . keptCnt . ") — 按 Esc 返回")
+}
+
 一鍵清包(*) {
     global
     cleanF3Key := CleanKeyName(快捷鍵_F3)
@@ -2905,19 +2952,7 @@ HK_F7_Label(*) {
             HideCaptureOverlay()
         }
         if (IsObject(batchCaptureQueue) && batchCaptureQueue.Length > 0) {
-            savedLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
-            nextItem := batchCaptureQueue.RemoveAt(1)
-            捕捉類型 := nextItem.type
-            捕捉代號 := nextItem.id
-            捕捉模式 := 1
-            stepNum := batchCaptureTotal - batchCaptureQueue.Length
-            nextLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
-            hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
-            if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
-                SetTimer(UpdateCaptureOverlay, 30)
-            ShowCaptureBanner("⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 [" . hkF7Disp .
-                "] (Esc 取消)")
-            ShowTip("✅ 已儲存【" . savedLabel . "】", 2200)
+            AdvanceBatchAnchorCapture(false)
             return
         }
         HideCaptureBanner()
@@ -3709,6 +3744,7 @@ ArmOverlayCancelEsc() {
     HotIf()
     try {
         Hotkey("~*Esc", CancelOverlayOrCapture_Label, "On")
+        Hotkey("*Tab", SkipBatchAnchorStep_Label, "On")
     }
 }
 
@@ -3716,6 +3752,42 @@ DisarmOverlayCancelEsc() {
     HotIf()
     try {
         Hotkey("~*Esc", "Off")
+        Hotkey("*Tab", "Off")
+    }
+}
+
+AdvanceBatchAnchorCapture(skipped := false) {
+    global batchCaptureQueue, batchCaptureTotal, 捕捉類型, 捕捉代號, 捕捉模式, 快捷鍵_F7
+    if (!IsObject(batchCaptureQueue) || batchCaptureQueue.Length = 0)
+        return false
+    prevLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
+    SetTimer(UpdateCaptureOverlay, 0)
+    HideCaptureOverlay()
+    nextItem := batchCaptureQueue.RemoveAt(1)
+    捕捉類型 := nextItem.type
+    捕捉代號 := nextItem.id
+    捕捉模式 := 1
+    stepNum := batchCaptureTotal - batchCaptureQueue.Length
+    nextLabel := GetAnchorDisplayName(捕捉類型, 捕捉代號)
+    hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
+    if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
+        SetTimer(UpdateCaptureOverlay, 30)
+    hintTail := (batchCaptureQueue.Length > 0) ? "Tab 略過 / Esc 取消" : "Esc 取消"
+    ShowCaptureBanner("⚡ 連續抓取 [" . stepNum . "/" . batchCaptureTotal . "]：請移至【" . nextLabel . "】按 [" . hkF7Disp .
+        "] (" . hintTail . ")")
+    ShowTip((skipped ? "⏭️ 已略過【" : "✅ 已儲存【") . prevLabel . "】", 2000)
+    return true
+}
+
+SkipBatchAnchorStep_Label(*) {
+    global 捕捉模式, batchCaptureQueue
+    if (捕捉模式 != 1)
+        return
+    if (IsObject(batchCaptureQueue) && batchCaptureQueue.Length > 0) {
+        AdvanceBatchAnchorCapture(true)
+    }
+    else {
+        ShowTip("ℹ️ 已是最後一格，請按 F7 抓取或 Esc 取消", 1500)
     }
 }
 
@@ -3738,6 +3810,11 @@ CancelOverlayOrCapture_Label(*) {
     }
     else if (skillHudDragMode) {
         AhkToggleSkillHudDrag(mainWv)
+    }
+    else if (skillHudTestSlot > 0) {
+        skillHudTestSlot := 0
+        skillHudTestEndTick := 0
+        DisarmOverlayCancelEsc()
     }
     return
 
@@ -3796,8 +3873,9 @@ StartBatchAnchorCapture(mainWv, type, idsStr) {
     hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
     if (捕捉類型 = "color" && (捕捉代號 = 5 || 捕捉代號 = 6))
         SetTimer(UpdateCaptureOverlay, 30)
+    hintTail := (batchCaptureQueue.Length > 0) ? "Tab 略過 / Esc 取消" : "Esc 取消"
     ShowCaptureBanner("⚡ 連續抓取 [1/" . batchCaptureTotal . "]：請將滑鼠移至【" . firstLabel . "】位置，按 [" . hkF7Disp .
-        "] 完成抓取 (Esc 取消)")
+        "] 完成抓取 (" . hintTail . ")")
 }
 
 AhkClearAnchorPoint(mainWv, type, id) {
@@ -4652,7 +4730,7 @@ AhkPreviewAnchors(mainWv, type, id := 0) {
     ShowPointPreviewMarkers(markers, 4500, true)
 }
 
-ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
+ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true, bannerText := "") {
     global mainWv, previewOverlayActive, previewRestoreUI
     static previewHwnd := 0
     if (!IsObject(markers) || markers.Length = 0)
@@ -4696,7 +4774,7 @@ ShowPointPreviewMarkers(markers, durationMs := 4500, restoreUI := true) {
     measureCtrl := AnchorPreviewGui.Add("Text", "x-2000 y-2000 w10 h10", "M")
     hMeasureCtrl := measureCtrl.Hwnd
 
-    bannerTxt := "👁️ 定位點視覺預覽中（按 Esc 或 4.5 秒後自動返回）"
+    bannerTxt := (bannerText != "") ? bannerText : "👁️ 定位點視覺預覽中（按 Esc 或 4.5 秒後自動返回）"
     MeasureTextRect(hMeasureCtrl, bannerTxt, &bw, &bh)
     padBannerW := Round(32 * prevScale)
     padBannerH := Round(14 * prevScale)
@@ -6931,15 +7009,34 @@ DeferredSaveSkillHudWheel(*) {
     }
 }
 
+AhkTestSkillHudSlot(mainWv, slotIdx) {
+    global skillHudTestSlot, skillHudTestEndTick, skillHudStartTick, skillHudEndTick
+    idx := IsInteger(slotIdx) ? Integer(slotIdx) : 0
+    if (idx < 1 || idx > 3)
+        return
+    skillHudTestSlot := idx
+    skillHudTestEndTick := A_TickCount + 3500
+    skillHudStartTick[idx] := A_TickCount
+    skillHudEndTick[idx] := skillHudTestEndTick
+    ArmOverlayCancelEsc()
+    SetTimer(UpdateSkillHudTimer, 33)
+}
+
 UpdateSkillHudTimer(*) {
     global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudSawCooldown, skillHudGuis, skillHudTxtCtrls,
-        skillHudSize, skillHudDragMode, skillHudDraggingSlot, mainWv
+        skillHudSize, skillHudDragMode, skillHudDraggingSlot, skillHudTestSlot, skillHudTestEndTick, mainWv
     static curInterval := 80
     if (skillHudDragMode && GetKeyState("Esc", "P")) {
         AhkToggleSkillHudDrag(mainWv)
         return
     }
-    if ((!skillHudEnabled && !skillHudDragMode) || !IsObject(skillHudSlots) || (!skillHudDragMode && !WinActive("ahk_group PoEGames"))) {
+    isTestActive := (skillHudTestSlot > 0 && A_TickCount < skillHudTestEndTick)
+    if (skillHudTestSlot > 0 && !isTestActive) {
+        skillHudTestSlot := 0
+        skillHudTestEndTick := 0
+        DisarmOverlayCancelEsc()
+    }
+    if ((!skillHudEnabled && !skillHudDragMode && !isTestActive) || !IsObject(skillHudSlots) || (!skillHudDragMode && !isTestActive && !WinActive("ahk_group PoEGames"))) {
         HideSkillHudOverlays()
         if (curInterval != 100) {
             curInterval := 100
@@ -6959,7 +7056,7 @@ UpdateSkillHudTimer(*) {
         idx := A_Index
         if (skillHudDraggingSlot = idx)
             continue
-        if (idx > skillHudSlots.Length || !skillHudSlots[idx].enabled) {
+        if (idx > skillHudSlots.Length || (!skillHudSlots[idx].enabled && !(isTestActive && skillHudTestSlot = idx))) {
             try {
                 if (IsObject(skillHudGuis[idx]))
                     skillHudGuis[idx].Hide()
@@ -6967,11 +7064,12 @@ UpdateSkillHudTimer(*) {
             continue
         }
         sl := skillHudSlots[idx]
-        durSec := IsNumber(sl.sec) ? (sl.sec + 0.0) : 0.0
-        remMs := (sl.mode != "anchor" && skillHudEndTick[idx] > nowTick) ? (skillHudEndTick[idx] - nowTick) : 0
+        isSlotTesting := (isTestActive && skillHudTestSlot = idx)
+        durSec := isSlotTesting ? 3.5 : (IsNumber(sl.sec) ? (sl.sec + 0.0) : 0.0)
+        remMs := isSlotTesting ? Max(0, skillHudTestEndTick - nowTick) : ((sl.mode != "anchor" && skillHudEndTick[idx] > nowTick) ? (skillHudEndTick[idx] - nowTick) : 0)
         remSec := remMs / 1000.0
         isReady := true
-        if (sl.mode != "timer" && sl.x > 0 && sl.y > 0 && sl.c != "") {
+        if (!isSlotTesting && sl.mode != "timer" && sl.x > 0 && sl.y > 0 && sl.c != "") {
             curC := PixelGetColor(sl.x, sl.y)
             isReady := IsColorWithinTolerance(curC, sl.c, 20)
             if (!isReady)
@@ -6988,7 +7086,7 @@ UpdateSkillHudTimer(*) {
 
         ; Auto-hide when idle: only show during drag mode, active countdown, or calibrated anchor cooldown
         shouldShow := false
-        if (skillHudDragMode) {
+        if (skillHudDragMode || isSlotTesting) {
             shouldShow := true
         }
         else if (sl.mode = "timer" || sl.mode = "both") {

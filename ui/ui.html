@@ -120,8 +120,6 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">🌐 全域偏好與安全保護</h6>
-              <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 12px;">●
-                即時自動儲存</span>
             </div>
             <label class="switch-card-row mb-2" for="wasdMode">
               <span class="switch-card-label">
@@ -947,9 +945,7 @@
       <!-- Panel: 背包設定 -->
       <div id="clearbag" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">背包設定 <span
-              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
-              即時自動儲存</span></div>
+          <div class="panel-title mb-1">背包設定</div>
           <div class="panel-subtitle">設定按下清包熱鍵 (目前為 <span data-hk-mirror="hk_F3">F3</span>) 時的動作模式與保留格子，所有變更均即時自動儲存。
           </div>
         </div>
@@ -978,8 +974,12 @@
                 <div id="clearBagScanCalibrateBox"
                   class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded border border-secondary-subtle bg-dark bg-opacity-25">
                   <span id="bagScanStatusBadge" class="badge bg-secondary">背景色：尚未校準</span>
-                  <button type="button" class="btn btn-outline-info btn-sm" onclick="calibrateClearBagColors()">📸
-                    擷取空背包背景色（60格清空）</button>
+                  <div class="d-flex align-items-center gap-1 flex-wrap">
+                    <button type="button" class="btn btn-outline-info btn-sm" onclick="calibrateClearBagColors()">📸
+                      擷取空背包背景色（60格清空）</button>
+                    <button type="button" class="btn btn-outline-light btn-sm" onclick="previewClearBagScan()">👁️
+                      試掃預覽</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1381,28 +1381,58 @@
             <div class="row g-2">
               <div class="col-md-4"><input type="text" id="regexName1" class="form-control form-control-sm"
                   placeholder="名稱 1 (例: 安全地圖)"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern1"
-                  class="form-control form-control-sm font-monospace" placeholder="Regex 1"></div>
+              <div class="col-md-8">
+                <div class="input-group input-group-sm">
+                  <input type="text" id="regexPattern1" class="form-control font-monospace" placeholder="Regex 1"
+                    oninput="updateRegexCharCounters()">
+                  <span id="regexLen1" class="input-group-text font-monospace text-secondary">0/50</span>
+                </div>
+              </div>
               <div class="col-md-4"><input type="text" id="regexName2" class="form-control form-control-sm"
                   placeholder="名稱 2"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern2"
-                  class="form-control form-control-sm font-monospace" placeholder="Regex 2"></div>
+              <div class="col-md-8">
+                <div class="input-group input-group-sm">
+                  <input type="text" id="regexPattern2" class="form-control font-monospace" placeholder="Regex 2"
+                    oninput="updateRegexCharCounters()">
+                  <span id="regexLen2" class="input-group-text font-monospace text-secondary">0/50</span>
+                </div>
+              </div>
               <div class="col-md-4"><input type="text" id="regexName3" class="form-control form-control-sm"
                   placeholder="名稱 3"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern3"
-                  class="form-control form-control-sm font-monospace" placeholder="Regex 3"></div>
+              <div class="col-md-8">
+                <div class="input-group input-group-sm">
+                  <input type="text" id="regexPattern3" class="form-control font-monospace" placeholder="Regex 3"
+                    oninput="updateRegexCharCounters()">
+                  <span id="regexLen3" class="input-group-text font-monospace text-secondary">0/50</span>
+                </div>
+              </div>
               <div class="col-md-4"><input type="text" id="regexName4" class="form-control form-control-sm"
                   placeholder="名稱 4"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern4"
-                  class="form-control form-control-sm font-monospace" placeholder="Regex 4"></div>
+              <div class="col-md-8">
+                <div class="input-group input-group-sm">
+                  <input type="text" id="regexPattern4" class="form-control font-monospace" placeholder="Regex 4"
+                    oninput="updateRegexCharCounters()">
+                  <span id="regexLen4" class="input-group-text font-monospace text-secondary">0/50</span>
+                </div>
+              </div>
               <div class="col-md-4"><input type="text" id="regexName5" class="form-control form-control-sm"
                   placeholder="名稱 5"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern5"
-                  class="form-control form-control-sm font-monospace" placeholder="Regex 5"></div>
+              <div class="col-md-8">
+                <div class="input-group input-group-sm">
+                  <input type="text" id="regexPattern5" class="form-control font-monospace" placeholder="Regex 5"
+                    oninput="updateRegexCharCounters()">
+                  <span id="regexLen5" class="input-group-text font-monospace text-secondary">0/50</span>
+                </div>
+              </div>
               <div class="col-md-4"><input type="text" id="regexName6" class="form-control form-control-sm"
                   placeholder="名稱 6"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern6"
-                  class="form-control form-control-sm font-monospace" placeholder="Regex 6"></div>
+              <div class="col-md-8">
+                <div class="input-group input-group-sm">
+                  <input type="text" id="regexPattern6" class="form-control font-monospace" placeholder="Regex 6"
+                    oninput="updateRegexCharCounters()">
+                  <span id="regexLen6" class="input-group-text font-monospace text-secondary">0/50</span>
+                </div>
+              </div>
             </div>
             <div class="text-end mt-2">
               <button type="button" class="btn btn-outline-info btn-sm" onclick="saveRegexPresetsConfig(false)">💾 儲存
@@ -1415,9 +1445,7 @@
       <!-- Panel 3: 藥劑設定 -->
       <div id="flask" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">藥劑設定 <span
-              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
-              即時自動儲存</span></div>
+          <div class="panel-title mb-1">藥劑設定</div>
           <div class="panel-subtitle">設定藥劑觸發模式、防呆鎖定及使用技能時自動喝水（所有變更均即時自動儲存）。</div>
         </div>
 
@@ -1527,9 +1555,7 @@
       <!-- Panel 5: 技能設定 -->
       <div id="combo" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">⚔️ 技能設定 <span
-              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
-              即時自動儲存</span></div>
+          <div class="panel-title mb-1">⚔️ 技能設定</div>
           <div class="panel-subtitle">集中調整按壓連段招式、<span data-hk-mirror="hk_Insert">Insert</span> 定時循環輔助技能與自動引爆地雷（WASD
             保護與藏身處自動暫停請至「<a href="javascript:void(0)" onclick="showSection('intro')"
               class="text-info text-decoration-none">⚙️ 總覽與快速開關</a>」切換）。</div>
@@ -1706,6 +1732,12 @@
                       style="width:26px;height:26px;display:none!important;"></span>
                     <span id="shSummaryBadge1" class="badge bg-secondary-subtle text-secondary">未啟用</span>
                   </div>
+                  <div class="d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size: 12px;"
+                      onclick="testSkillHudSlot(1)">▶ 測試</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
+                      onclick="copySkillHudStyle(1)" title="將此槽位的圖案與外觀樣式複製到其他槽位">📋 複製樣式</button>
+                  </div>
                 </div>
                 <div id="shBody1" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
                   <div class="row g-2 mb-2">
@@ -1808,6 +1840,12 @@
                       class="d-inline-flex align-items-center justify-content-center rounded bg-black bg-opacity-50 border border-secondary-subtle"
                       style="width:26px;height:26px;display:none!important;"></span>
                     <span id="shSummaryBadge2" class="badge bg-secondary-subtle text-secondary">未啟用</span>
+                  </div>
+                  <div class="d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size: 12px;"
+                      onclick="testSkillHudSlot(2)">▶ 測試</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
+                      onclick="copySkillHudStyle(2)" title="將此槽位的圖案與外觀樣式複製到其他槽位">📋 複製樣式</button>
                   </div>
                 </div>
                 <div id="shBody2" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
@@ -1912,6 +1950,12 @@
                       style="width:26px;height:26px;display:none!important;"></span>
                     <span id="shSummaryBadge3" class="badge bg-secondary-subtle text-secondary">未啟用</span>
                   </div>
+                  <div class="d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size: 12px;"
+                      onclick="testSkillHudSlot(3)">▶ 測試</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 12px;"
+                      onclick="copySkillHudStyle(3)" title="將此槽位的圖案與外觀樣式複製到其他槽位">📋 複製樣式</button>
+                  </div>
                 </div>
                 <div id="shBody3" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
                   <div class="row g-2 mb-2">
@@ -2008,9 +2052,7 @@
       <!-- Panel 8: 滑鼠連點設定 -->
       <div id="clicker" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">🖱️ 滑鼠連點設定 <span
-              class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
-              即時自動儲存</span></div>
+          <div class="panel-title mb-1">🖱️ 滑鼠連點設定</div>
           <div class="panel-subtitle">設定滑鼠自動連點觸發模式與連點間隔速度（存倉／做裝左鍵需長按超過 0.1 秒啟動）。</div>
         </div>
 
@@ -2042,8 +2084,6 @@
                 style="font-size: 13px;">PoE 1</span></div>
             <div class="panel-subtitle">透過 Ctrl+Alt+C 自動判斷詞綴、過濾黑名單並套用對應通貨；執行中按 Esc 或再按一次熱鍵即可立即停止。</div>
           </div>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
-            style="font-size: 14px;">● 即時自動儲存</span>
         </div>
 
         <div class="card mb-3 shadow-sm">
@@ -2362,8 +2402,6 @@
               隨時停止。（智慧回收台 <span data-hk-mirror="hk_Poe2Salvage">F5</span>／重鑄台 <span
                 data-hk-mirror="hk_Poe2Reforge">F8</span> 熱鍵請至「⌨️ 快捷鍵與說明」、按鈕座標請至「📍 座標與顏色定位」設定）</div>
           </div>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
-            style="font-size: 14px;">● 即時自動儲存</span>
         </div>
 
         <div id="poe2AnchorsQuickStatus" class="d-flex flex-wrap align-items-center gap-2 mb-3 small"></div>
@@ -2630,6 +2668,8 @@
 
     </div>
   </div>
+
+  <div id="globalReadinessBar" class="global-readiness-bar" style="display: none;"></div>
 
   <!-- 起始通知彈跳視窗 (Modal Popup) -->
   <div id="startupModal" class="modal fade" tabindex="-1" role="dialog" style="display: none;">

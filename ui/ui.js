@@ -533,10 +533,13 @@ function updateSystemStatusUI(data) {
     var bagScanBadge = document.getElementById('bagScanStatusBadge');
     if (bagScanBadge && data.bagScanCalibrated !== undefined) {
         var calOk = (data.bagScanCalibrated === true || data.bagScanCalibrated === 'true' || data.bagScanCalibrated === 1 || data.bagScanCalibrated === '1');
+        window.isBagScanCalibrated = calOk;
         bagScanBadge.className = calOk ? 'badge bg-success-subtle text-success border border-success-subtle' : 'badge bg-warning-subtle text-warning border border-warning-subtle';
         bagScanBadge.textContent = calOk ? '✓ 已校準空背包背景色' : '⚠️ 尚未校準（掃描式必填）';
     }
+    updateRegexCharCounters();
     updateAnchorHealthUI(isP2);
+    updateGlobalReadinessBar();
 
     var modeBadge = document.getElementById('statusModeBadge');
     var adminBadge = document.getElementById('statusAdminBadge');
@@ -1107,6 +1110,7 @@ function onSkillHudMasterToggle() {
             ahk.AhkToggleSkillHudMaster(el.checked ? 1 : 0);
         } catch (e) {}
     }
+    updateGlobalReadinessBar();
     showSaveToast();
 }
 
@@ -1149,6 +1153,7 @@ function updateQuickModeUIState() {
 function onQuickModeChange() {
     syncMasterSwitches();
     updateQuickModeUIState();
+    updateGlobalReadinessBar();
     if (quickModeSaveTimer) {
         clearTimeout(quickModeSaveTimer);
         quickModeSaveTimer = null;
@@ -1168,6 +1173,21 @@ function calibrateClearBagColors() {
     if (typeof ahk === 'undefined') return;
     try {
         ahk.AhkCalibrateBagColors();
+    } catch (e) {}
+}
+
+function previewClearBagScan() {
+    if (!isAnchorCoordReady('b1_x') || !isAnchorCoordReady('b2_x')) {
+        showSaveToast('⚠️ 請先至「📍 座標與顏色定位」抓取背包首末格座標！', true);
+        return;
+    }
+    if (!window.isBagScanCalibrated) {
+        showSaveToast('⚠️ 請先點擊「📸 擷取空背包背景色」完成校準！', true);
+        return;
+    }
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.AhkPreviewClearBagScan();
     } catch (e) {}
 }
 
@@ -1275,6 +1295,7 @@ function updateClearBagUIState() {
     if (refillEl) {
         setSubGroupEnabled('clearBagPortalCoordWrap', !!refillEl.checked, true);
     }
+    updateGlobalReadinessBar();
 }
 
 function onOneKeyFlaskToggle() {
@@ -1459,6 +1480,7 @@ function pickSkillHudGalleryItem(relPath) {
 
 function onSkillHudFieldChange() {
     updateSkillHudUIState();
+    updateGlobalReadinessBar();
     saveSkillHudConfig(true);
 }
 
@@ -1585,6 +1607,122 @@ function toggleSkillHudDragMode() {
     if (typeof ahk === 'undefined') return;
     saveSkillHudConfig(true);
     ahk.AhkToggleSkillHudDrag();
+}
+
+function testSkillHudSlot(slotIdx) {
+    saveSkillHudConfig(true);
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.AhkTestSkillHudSlot(slotIdx);
+    } catch (e) {}
+}
+
+function copySkillHudStyle(srcIdx) {
+    var styleEl = document.getElementById('shStyle' + srcIdx);
+    var pngEl = document.getElementById('shPng' + srcIdx);
+    var scaleEl = document.getElementById('shPngScale' + srcIdx);
+    var tintEl = document.getElementById('shTint' + srcIdx);
+    var tintColorEl = document.getElementById('shTintColor' + srcIdx);
+    var srcStyle = styleEl ? styleEl.value : 'tile';
+    var srcPng = pngEl ? pngEl.value : '';
+    var srcScale = scaleEl ? scaleEl.value : '100';
+    var srcTint = tintEl ? tintEl.value : '';
+    var srcTintColor = tintColorEl ? tintColorEl.value : '#ffffff';
+    [1, 2, 3].forEach(function (i) {
+        if (i === srcIdx) return;
+        var st = document.getElementById('shStyle' + i);
+        var pg = document.getElementById('shPng' + i);
+        var sc = document.getElementById('shPngScale' + i);
+        var tn = document.getElementById('shTint' + i);
+        var tc = document.getElementById('shTintColor' + i);
+        if (st) st.value = srcStyle;
+        if (pg) pg.value = srcPng;
+        if (sc) sc.value = srcScale;
+        if (tn) tn.value = srcTint;
+        if (tc) tc.value = srcTintColor;
+    });
+    onSkillHudFieldChange();
+    showSaveToast('📋 已將槽位 ' + srcIdx + ' 外觀樣式複製到其他槽位');
+}
+
+function updateRegexCharCounters() {
+    for (var i = 1; i <= 6; i++) {
+        var inp = document.getElementById('regexPattern' + i);
+        var badge = document.getElementById('regexLen' + i);
+        if (!inp || !badge) continue;
+        var len = (inp.value || '').length;
+        badge.textContent = len + '/50';
+        if (len > 50) {
+            badge.className = 'input-group-text font-monospace bg-danger text-white border-danger';
+            badge.title = '超過 PoE 搜尋框 50 字元上限，貼上時會被截斷';
+        } else {
+            badge.className = 'input-group-text font-monospace text-secondary';
+            badge.title = '';
+        }
+    }
+}
+
+function updateGlobalReadinessBar() {
+    var bar = document.getElementById('globalReadinessBar');
+    if (!bar) return;
+    var items = [];
+    var isP2 = (window.currentActiveProfile === 'PoE2');
+
+    // 1. 掃描式清包背景色（僅在選擇掃描式清包時檢查）
+    var cbModeEl = document.getElementById('clearBagMode');
+    if (cbModeEl && cbModeEl.value === '掃描式') {
+        if (!isAnchorCoordReady('b1_x') || !isAnchorCoordReady('b2_x')) {
+            items.push({ label: '🎒 背包兩角定位未設', section: 'anchor' });
+        } else if (!window.isBagScanCalibrated) {
+            items.push({ label: '🎒 掃描式背景色未校準', section: 'clearbag' });
+        }
+    }
+
+    // 2. 補充傳送卷軸（僅 PoE 1 且勾選補充傳送卷軸時檢查）
+    var refillEl = document.getElementById('clearBagRefillPortal');
+    if (!isP2 && refillEl && refillEl.checked && !isAnchorCoordReady('portalScroll1_x')) {
+        items.push({ label: '📜 傳送卷軸座標未設', section: 'clearbag' });
+    }
+
+    // 3. 對話框定位（僅 F1 或 F2 非原始鍵盤模式時檢查）
+    var f1El = document.getElementById('f1ModeSelect');
+    var f2El = document.getElementById('f2ModeSelect');
+    var needDialog = (f1El && f1El.value !== '原始鍵盤模式') || (f2El && f2El.value !== '原始鍵盤模式');
+    if (needDialog && (!isAnchorCoordReady('c5_x') || !isAnchorCoordReady('c6_x'))) {
+        items.push({ label: '💬 對話框定位未設', section: 'anchor' });
+    }
+
+    // 4. 技能 HUD 技能格定位（僅總開關開啟且槽位啟用 F7 偵測／雙重並用時檢查）
+    var shMaster = document.getElementById('skillHudEnabled');
+    if (shMaster && shMaster.checked) {
+        for (var i = 1; i <= 3; i++) {
+            var en = document.getElementById('shEnabled' + i);
+            var md = document.getElementById('shMode' + i);
+            var st = document.getElementById('shAnchorStatus' + i);
+            if (en && en.checked && md && (md.value === 'anchor' || md.value === 'both')) {
+                if (st && st.textContent.indexOf('未定位') !== -1) {
+                    items.push({ label: '⏳ 技能 HUD 槽位 ' + i + ' 未定位', section: 'combo' });
+                }
+            }
+        }
+    }
+
+    if (items.length === 0) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+    }
+
+    bar.innerHTML = '<span class="fw-bold">⚠️ 已啟用功能尚缺設定：</span>';
+    items.forEach(function (it) {
+        var pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'readiness-pill';
+        pill.textContent = it.label;
+        pill.onclick = function () { showSection(it.section); };
+        bar.appendChild(pill);
+    });
+    bar.style.display = 'flex';
 }
 
 function saveSkillHudConfig(silent) {
@@ -2576,16 +2714,25 @@ function startBatchCapture(type) {
     if (typeof ahk === 'undefined') return;
     var targetIds = (type === 'craft') ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [7, 8, 9, 10, 11, 12];
     var prefix = (type === 'craft') ? 'craftReq' : 'poe2Req';
-    var ids = [];
+    var anchorPrefix = (type === 'craft') ? 'craft' : 'poe2b';
+    var requiredIds = [];
+    var missingIds = [];
     targetIds.forEach(function (id) {
         var badge = document.getElementById(prefix + id);
         if (badge && badge.textContent) {
-            ids.push(id);
+            requiredIds.push(id);
+            if (!isAnchorCoordReady(anchorPrefix + id + '_x')) {
+                missingIds.push(id);
+            }
         }
     });
-    if (ids.length === 0) {
+    if (requiredIds.length === 0) {
         showSaveToast('⚠️ 目前選擇的模式沒有需要連續抓取的必填座標項目！', true);
         return;
+    }
+    var ids = (missingIds.length > 0 && missingIds.length < requiredIds.length) ? missingIds : requiredIds;
+    if (missingIds.length > 0 && missingIds.length < requiredIds.length) {
+        showSaveToast('⚡ 將只補抓尚未設定的 ' + missingIds.length + ' 個必填座標（Tab 可略過）');
     }
     try {
         ahk.StartBatchAnchorCapture(type, ids.join(','));
