@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sid 流亡工具箱 - 菜單設置</title>
+  <title>Sid 流亡工具箱 - 菜單設定</title>
   <!-- Bootstrap 5.3 CSS & JS -->
   <link rel="stylesheet" href="./bootstrap.min.css">
   <link rel="stylesheet" href="./ui.css">
@@ -19,7 +19,7 @@
   <header>
     <div class="title-bar" onmousedown="winCtrl.DragTitleBar()" ondblclick="winCtrl.Maximize()">
       <span class="title-bar-icon"></span>
-      <span>Sid 流亡工具箱 - 菜單設置</span>
+      <span>Sid 流亡工具箱 - 菜單設定</span>
     </div>
     <div class="title-btn" onclick="winCtrl.Minimize()">0</div>
     <div class="title-btn" onclick="winCtrl.Maximize()">1</div>
@@ -29,9 +29,9 @@
   <!-- App Container: Left Sidebar & Right Content -->
   <div class="app-container">
 
-    <!-- 左邊選單列表 [菜單設置區] -->
+    <!-- 左邊選單列表 [菜單設定區] -->
     <div class="sidebar">
-      <div class="sidebar-header">菜單設置區</div>
+      <div class="sidebar-header">菜單設定區</div>
       <div class="px-2 py-2 border-bottom border-secondary-subtle">
         <div class="btn-group btn-group-sm w-100" role="group" aria-label="遊戲設定檔切換">
           <button type="button" id="btnProfPoE1" class="btn btn-primary" onclick="switchGameProfile('PoE1')">PoE 1
@@ -53,16 +53,16 @@
         </div>
         <div class="sidebar-group-label">日常與戰鬥輔助</div>
         <div class="menu-item" onclick="showSection('clearbag')">
-          <span class="icon">🎒</span> 清包設置
+          <span class="icon">🎒</span> 背包
         </div>
         <div class="menu-item" onclick="showSection('flask')">
-          <span class="icon">🧪</span> 藥劑觸發設置
+          <span class="icon">🧪</span> 藥劑
         </div>
         <div class="menu-item" id="navCombo" onclick="showSection('combo')">
-          <span class="icon">⚔️</span> 技能連段與循環 <span class="sidebar-badge-exclusive" id="navTagMine">PoE 1</span>
+          <span class="icon">⚔️</span> 技能 <span class="sidebar-badge-exclusive" id="navTagMine">PoE 1</span>
         </div>
         <div class="menu-item" id="navClicker" onclick="showSection('clicker')">
-          <span class="icon">🖱️</span> <span id="navClickerLabel">滑鼠連點設置</span>
+          <span class="icon">🖱️</span> <span id="navClickerLabel">滑鼠連點</span>
         </div>
         <div class="sidebar-group-label">自動化做裝</div>
         <div class="menu-item" id="navCraft" onclick="showSection('craft')">
@@ -419,8 +419,8 @@
                 <!-- 系統固定按鍵 (保持不能自訂) -->
                 <div class="col-md-4">
                   <label class="form-label mb-1 small text-body-secondary">暫停工具 / 回復鍵盤 (系統固定)</label>
-                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary" value="F9"
-                    disabled readonly>
+                  <input type="text" class="form-control form-control-sm bg-dark text-body-secondary border-secondary"
+                    value="F9" disabled readonly>
                 </div>
                 <div class="col-md-4">
                   <label class="form-label mb-1 small text-body-secondary">重新啟動工具 (系統固定)</label>
@@ -563,7 +563,7 @@
               <span class="badge bg-info text-dark px-2 py-1">PoE 2</span>
             </div>
             <div class="alert alert-info py-2 px-3 small mb-3" role="alert">
-              💡 <strong>操作說明：</strong>執行時會依「清包設置」未保留格自動作業，<strong>再按一次熱鍵或按 Esc 可隨時停止</strong>。
+              💡 <strong>操作說明：</strong>執行時會依「背包設定」未保留格自動作業，<strong>再按一次熱鍵或按 Esc 可隨時停止</strong>。
             </div>
             <div class="row g-2 small">
               <div class="col-md-6">
@@ -599,10 +599,10 @@
         </div>
       </div>
 
-      <!-- Panel 2: 座標與顏色定位設置 -->
+      <!-- Panel 2: 座標與顏色定位設定 -->
       <div id="anchor" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">📍 座標與顏色定位設置</div>
+          <div class="panel-title mb-1">📍 座標與顏色定位設定</div>
           <div class="panel-subtitle">所有畫面座標與顏色定位均透過 <span class="kbd-badge" data-hk-mirror="hk_F7">F7</span>
             熱鍵快速抓取與即時顯示。</div>
         </div>
@@ -878,7 +878,7 @@
               </div>
             </div>
             <div class="table-responsive">
-              <table class="table table-dark table-sm table-bordered align-middle mb-0 text-nowrap small">
+              <table class="table table-dark table-hover table-sm align-middle mb-0 text-nowrap small">
                 <thead>
                   <tr class="text-secondary">
                     <th style="width: 50px;">代號</th>
@@ -940,10 +940,10 @@
 
       </div>
 
-      <!-- Panel: 清包設置 -->
+      <!-- Panel: 背包設定 -->
       <div id="clearbag" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">清包設置 <span
+          <div class="panel-title mb-1">背包設定 <span
               class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
               即時自動儲存</span></div>
           <div class="panel-subtitle">設定按下清包熱鍵 (目前為 <span data-hk-mirror="hk_F3">F3</span>) 時的動作模式與保留格子，所有變更均即時自動儲存。
@@ -964,8 +964,7 @@
               </div>
               <div class="col-md-3">
                 <label for="clearBagTolerance" class="form-label mb-1 small text-secondary">掃描色差容許度</label>
-                <select id="clearBagTolerance" class="form-select form-select-sm"
-                  onchange="saveClearBagConfig(true);">
+                <select id="clearBagTolerance" class="form-select form-select-sm" onchange="saveClearBagConfig(true);">
                   <option value="8">嚴格 (8)</option>
                   <option value="14" selected>標準 (14)</option>
                   <option value="20">寬鬆 (20)</option>
@@ -987,7 +986,7 @@
         <div id="clearBagPortalCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">補充傳送卷軸設置</h6>
+              <h6 class="card-title text-light mb-0">補充傳送卷軸設定</h6>
               <span class="badge bg-danger text-white px-2 py-1">PoE 1</span>
             </div>
             <label class="custom-check-row mb-2" for="clearBagRefillPortal">
@@ -1023,7 +1022,7 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-              <h6 class="card-title text-light mb-0">背包保留格子設置 (12 × 5 共 60 格)</h6>
+              <h6 class="card-title text-light mb-0">背包保留格子設定 (12 × 5 共 60 格)</h6>
               <span class="badge bg-secondary-subtle text-light border border-secondary-subtle px-2 py-1">60 格矩陣</span>
             </div>
 
@@ -1373,32 +1372,46 @@
               <h6 class="card-title text-light mb-0">🗺️ 倉庫／地圖搜尋 Regex 快捷膠囊條</h6>
               <span class="badge bg-primary text-white px-2 py-1" data-hk-mirror="hk_RegexBar">Ctrl + Shift + F</span>
             </div>
-            <p class="text-secondary small mb-2">遊戲內按快捷鍵可於畫面上方彈出可點擊的 Regex 快捷條，點選後自動送出 Ctrl+F 並貼上搜尋詞綴（依 PoE 1 / PoE 2 分開儲存）。</p>
+            <p class="text-secondary small mb-2">遊戲內按快捷鍵可於畫面上方彈出可點擊的 Regex 快捷條，點選後自動送出 Ctrl+F 並貼上搜尋詞綴（依 PoE 1 / PoE 2
+              分開儲存）。</p>
             <div class="row g-2">
-              <div class="col-md-4"><input type="text" id="regexName1" class="form-control form-control-sm" placeholder="名稱 1 (例: 安全地圖)"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern1" class="form-control form-control-sm font-monospace" placeholder="Regex 1"></div>
-              <div class="col-md-4"><input type="text" id="regexName2" class="form-control form-control-sm" placeholder="名稱 2"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern2" class="form-control form-control-sm font-monospace" placeholder="Regex 2"></div>
-              <div class="col-md-4"><input type="text" id="regexName3" class="form-control form-control-sm" placeholder="名稱 3"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern3" class="form-control form-control-sm font-monospace" placeholder="Regex 3"></div>
-              <div class="col-md-4"><input type="text" id="regexName4" class="form-control form-control-sm" placeholder="名稱 4"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern4" class="form-control form-control-sm font-monospace" placeholder="Regex 4"></div>
-              <div class="col-md-4"><input type="text" id="regexName5" class="form-control form-control-sm" placeholder="名稱 5"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern5" class="form-control form-control-sm font-monospace" placeholder="Regex 5"></div>
-              <div class="col-md-4"><input type="text" id="regexName6" class="form-control form-control-sm" placeholder="名稱 6"></div>
-              <div class="col-md-8"><input type="text" id="regexPattern6" class="form-control form-control-sm font-monospace" placeholder="Regex 6"></div>
+              <div class="col-md-4"><input type="text" id="regexName1" class="form-control form-control-sm"
+                  placeholder="名稱 1 (例: 安全地圖)"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern1"
+                  class="form-control form-control-sm font-monospace" placeholder="Regex 1"></div>
+              <div class="col-md-4"><input type="text" id="regexName2" class="form-control form-control-sm"
+                  placeholder="名稱 2"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern2"
+                  class="form-control form-control-sm font-monospace" placeholder="Regex 2"></div>
+              <div class="col-md-4"><input type="text" id="regexName3" class="form-control form-control-sm"
+                  placeholder="名稱 3"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern3"
+                  class="form-control form-control-sm font-monospace" placeholder="Regex 3"></div>
+              <div class="col-md-4"><input type="text" id="regexName4" class="form-control form-control-sm"
+                  placeholder="名稱 4"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern4"
+                  class="form-control form-control-sm font-monospace" placeholder="Regex 4"></div>
+              <div class="col-md-4"><input type="text" id="regexName5" class="form-control form-control-sm"
+                  placeholder="名稱 5"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern5"
+                  class="form-control form-control-sm font-monospace" placeholder="Regex 5"></div>
+              <div class="col-md-4"><input type="text" id="regexName6" class="form-control form-control-sm"
+                  placeholder="名稱 6"></div>
+              <div class="col-md-8"><input type="text" id="regexPattern6"
+                  class="form-control form-control-sm font-monospace" placeholder="Regex 6"></div>
             </div>
             <div class="text-end mt-2">
-              <button type="button" class="btn btn-outline-info btn-sm" onclick="saveRegexPresetsConfig(false)">💾 儲存 Regex 快捷設定</button>
+              <button type="button" class="btn btn-outline-info btn-sm" onclick="saveRegexPresetsConfig(false)">💾 儲存
+                Regex 快捷設定</button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Panel 3: 藥劑觸發設置 -->
+      <!-- Panel 3: 藥劑設定 -->
       <div id="flask" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">藥劑觸發設置 <span
+          <div class="panel-title mb-1">藥劑設定 <span
               class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
               即時自動儲存</span></div>
           <div class="panel-subtitle">設定藥劑觸發模式、防呆鎖定及使用技能時自動喝水（所有變更均即時自動儲存）。</div>
@@ -1507,10 +1520,10 @@
         </div>
       </div>
 
-      <!-- Panel 5: 技能連段與循環設置 -->
+      <!-- Panel 5: 技能設定 -->
       <div id="combo" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">⚔️ 技能連段與循環設置 <span
+          <div class="panel-title mb-1">⚔️ 技能設定 <span
               class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
               即時自動儲存</span></div>
           <div class="panel-subtitle">集中調整按壓連段招式、<span data-hk-mirror="hk_Insert">Insert</span> 定時循環輔助技能與自動引爆地雷（WASD
@@ -1520,7 +1533,7 @@
 
         <div id="comboCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-2">1. 技能連段設置（從選單選擇鍵盤／滑鼠按鍵，Off 停用）</h6>
+            <h6 class="card-title text-light mb-2">1. 技能連段設定（從選單選擇鍵盤／滑鼠按鍵，Off 停用）</h6>
             <label class="switch-card-row mb-2" for="comboStatus">
               <span class="switch-card-label">
                 ⚔️ 啟用技能連段功能
@@ -1566,7 +1579,8 @@
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="card-title text-light mb-0">2. 定時循環技能 (<span data-hk-mirror="hk_Insert">Insert</span> 開關)
-                <small class="text-body-secondary fw-normal">(時間填 off 或留空即停用)</small></h6>
+                <small class="text-body-secondary fw-normal">(時間填 off 或留空即停用)</small>
+              </h6>
               <span id="loopCardStateBadge" class="badge bg-secondary-subtle text-secondary ms-2">⏸ 待機中</span>
             </div>
 
@@ -1604,7 +1618,7 @@
         <div id="mine" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="card-title text-light mb-0">3. 自動引爆地雷設置 <span class="badge bg-danger text-white ms-1"
+              <h6 class="card-title text-light mb-0">3. 自動引爆地雷設定 <span class="badge bg-danger text-white ms-1"
                   style="font-size: 12px;">PoE 1</span></h6>
             </div>
             <label class="switch-card-row mb-2" for="mineMode">
@@ -1648,125 +1662,328 @@
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-              <h6 class="card-title text-light mb-0">⏳ 4. 技能／Buff 視覺狀態與倒數提醒 HUD</h6>
+              <div>
+                <h6 class="card-title text-light mb-0">⏳ 3. 技能／Buff 視覺狀態與倒數提醒 HUD</h6>
+                <div class="text-secondary small mt-1">所有變更即時自動儲存；開啟槽位後將展開詳細設定。</div>
+              </div>
               <div class="d-flex align-items-center gap-2">
-                <button type="button" id="btnToggleSkillHudDrag" class="btn btn-outline-warning btn-sm"
+                <div id="skillHudSizeWrap" class="d-flex align-items-center gap-1">
+                  <span class="small text-secondary text-nowrap">方格尺寸(px)</span>
+                  <input type="number" id="skillHudSize" class="form-control form-control-sm" style="width: 72px;"
+                    min="24" max="512" value="54" onchange="saveSkillHudConfig(true)">
+                </div>
+                <button type="button" id="btnToggleSkillHudDrag" class="btn btn-outline-warning btn-sm text-nowrap"
                   onclick="toggleSkillHudDragMode()">🔓 拖曳調整位置</button>
-                <span class="small text-secondary">顯示尺寸(px)</span>
-                <input type="number" id="skillHudSize" class="form-control form-control-sm" style="width: 76px;" min="24" max="512" value="54"
-                  onchange="saveSkillHudConfig(true)">
               </div>
             </div>
-            <p class="text-secondary small mb-2">所有變更即時自動儲存。倒數計時模式於時間歸零後自動隱藏；點擊「🔓 拖曳調整位置」可直接在螢幕上拖曳方格／PNG 位置（按 Esc 或再點一次鎖定）。</p>
-            <div class="row g-2">
-              <div class="col-12 border border-secondary-subtle rounded p-2">
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                  <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="shEnabled1" onchange="saveSkillHudConfig(true)">
-                    <label class="form-check-label small fw-bold text-light" for="shEnabled1">槽位 1</label>
+
+            <div class="d-flex flex-column gap-2">
+              <!-- Slot 1 -->
+              <div id="shCard1" class="border border-secondary-subtle rounded p-2 bg-dark bg-opacity-25">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input" type="checkbox" id="shEnabled1"
+                        onchange="onSkillHudFieldChange()">
+                      <label class="form-check-label small fw-bold text-light" for="shEnabled1">槽位 1</label>
+                    </div>
+                    <span id="shHeaderThumb1"
+                      class="d-inline-flex align-items-center justify-content-center rounded bg-black bg-opacity-50 border border-secondary-subtle"
+                      style="width:26px;height:26px;display:none!important;"></span>
+                    <span id="shSummaryBadge1" class="badge bg-secondary-subtle text-secondary">未啟用</span>
                   </div>
-                  <select id="shKey1" class="form-select form-select-sm skill-key-select" style="width: 110px;" data-allow-off="1" onchange="saveSkillHudConfig(true)"></select>
-                  <select id="shMode1" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
-                    <option value="timer">倒數計時</option>
-                    <option value="anchor">F7 技能格偵測</option>
-                    <option value="both">雙重並用</option>
-                  </select>
-                  <input type="number" id="shSec1" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
-                  <select id="shStyle1" class="form-select form-select-sm" style="width: 175px;" onchange="saveSkillHudConfig(true)">
-                    <option value="tile">方格＋倒數時間</option>
-                    <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
-                  </select>
-                  <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 1)">📍 F7抓技能格</button>
-                  <span id="shAnchorStatus1" class="small text-secondary">未定位</span>
                 </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                  <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="openSkillHudGallery(1)">🎨 圖庫九宮格</button>
-                  <input type="text" id="shPng1" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
-                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(1)">🖼️ 瀏覽</button>
-                  <div class="d-flex align-items-center gap-1">
-                    <input type="color" id="shTintColor1" class="form-control form-control-color form-control-sm" style="width: 32px; height: 28px; padding: 2px;" value="#ffffff" title="自訂圖案染色" onchange="onSkillHudTintChange(1)">
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" style="font-size: 11px;" title="恢復原色" onclick="clearSkillHudTint(1)">原色</button>
-                    <input type="hidden" id="shTint1" value="">
+                <div id="shBody1" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
+                  <div class="row g-2 mb-2">
+                    <div class="col-6 col-md-3">
+                      <label for="shKey1" class="form-label mb-1 small text-secondary">觸發按鍵</label>
+                      <select id="shKey1" class="form-select form-select-sm skill-key-select" data-allow-off="1"
+                        onchange="onSkillHudFieldChange()"></select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <label for="shMode1" class="form-label mb-1 small text-secondary">偵測模式</label>
+                      <select id="shMode1" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
+                        <option value="timer">倒數計時</option>
+                        <option value="anchor">F7 技能格偵測</option>
+                        <option value="both">雙重並用</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-2" id="shSecWrap1">
+                      <label for="shSec1" class="form-label mb-1 small text-secondary">倒數秒數 (s)</label>
+                      <input type="number" id="shSec1" class="form-control form-control-sm" step="0.5" min="0.5"
+                        placeholder="8" onchange="onSkillHudFieldChange()">
+                    </div>
+                    <div class="col-6 col-md-4" id="shAnchorWrap1">
+                      <label class="form-label mb-1 small text-secondary">F7 技能格定位</label>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-capture btn-sm text-nowrap"
+                          onclick="ahk.StartAnchorCapture('skillHud', 1)">📍 F7抓技能格</button>
+                        <span id="shAnchorStatus1" class="small text-secondary text-truncate">未定位</span>
+                      </div>
+                    </div>
                   </div>
-                  <span class="small text-secondary">縮放%</span>
-                  <input type="number" id="shPngScale1" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
-                  <span class="small text-secondary">X/Y</span>
-                  <input type="number" id="shHudX1" class="form-control form-control-sm" style="width: 72px;" placeholder="X" onchange="saveSkillHudConfig(true)">
-                  <input type="number" id="shHudY1" class="form-control form-control-sm" style="width: 72px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+
+                  <div class="row g-2 mb-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                      <label for="shStyle1" class="form-label mb-1 small text-secondary">顯示外觀樣式</label>
+                      <select id="shStyle1" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
+                        <option value="tile">方格＋倒數時間</option>
+                        <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
+                      </select>
+                    </div>
+                    <div class="col-12 col-md-8" id="shTileHint1">
+                      <div
+                        class="small text-secondary bg-dark bg-opacity-50 rounded px-2 py-1 border border-secondary-subtle">
+                        💡 方格樣式會於倒數期間顯示剩餘秒數，可在右上角調整全局「方格尺寸(px)」。
+                      </div>
+                    </div>
+                    <div class="col-12 col-md-8" id="shPngWrap1" style="display: none;">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div id="shThumbPreview1"
+                          class="d-flex align-items-center justify-content-center rounded bg-black bg-opacity-50 border border-secondary-subtle flex-shrink-0"
+                          style="width:40px;height:40px;">
+                          <span class="text-secondary" style="font-size:10px;">無圖</span>
+                        </div>
+                        <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
+                          onclick="openSkillHudGallery(1)">🎨 圖庫九宮格</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap"
+                          onclick="ahk.AhkBrowseSkillHudPng(1)">🖼️ 瀏覽</button>
+                        <div class="d-flex align-items-center gap-1" title="自訂圖案染色">
+                          <span class="small text-secondary">染色</span>
+                          <input type="color" id="shTintColor1" class="form-control form-control-color form-control-sm"
+                            style="width: 32px; height: 28px; padding: 2px;" value="#ffffff"
+                            onchange="onSkillHudTintChange(1)">
+                          <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1"
+                            style="font-size: 11px;" onclick="clearSkillHudTint(1)">原色</button>
+                          <input type="hidden" id="shTint1" value="">
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                          <span class="small text-secondary">縮放%</span>
+                          <input type="number" id="shPngScale1" class="form-control form-control-sm"
+                            style="width: 68px;" min="20" max="400" value="100" onchange="onSkillHudFieldChange()">
+                        </div>
+                      </div>
+                      <input type="text" id="shPng1" class="form-control form-control-sm mt-1 text-secondary"
+                        placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="onSkillHudFieldChange()">
+                    </div>
+                  </div>
+
+                  <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
+                    <span class="small text-secondary">螢幕位置：</span>
+                    <span class="small text-secondary">X</span>
+                    <input type="number" id="shHudX1" class="form-control form-control-sm" style="width: 74px;"
+                      placeholder="X" onchange="onSkillHudFieldChange()">
+                    <span class="small text-secondary">Y</span>
+                    <input type="number" id="shHudY1" class="form-control form-control-sm" style="width: 74px;"
+                      placeholder="Y" onchange="onSkillHudFieldChange()">
+                    <span class="small text-secondary ms-auto">可點右上角「🔓 拖曳調整位置」直接拖曳與滾輪縮放</span>
+                  </div>
                 </div>
               </div>
 
-              <div class="col-12 border border-secondary-subtle rounded p-2">
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                  <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="shEnabled2" onchange="saveSkillHudConfig(true)">
-                    <label class="form-check-label small fw-bold text-light" for="shEnabled2">槽位 2</label>
+              <!-- Slot 2 -->
+              <div id="shCard2" class="border border-secondary-subtle rounded p-2 bg-dark bg-opacity-25">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input" type="checkbox" id="shEnabled2"
+                        onchange="onSkillHudFieldChange()">
+                      <label class="form-check-label small fw-bold text-light" for="shEnabled2">槽位 2</label>
+                    </div>
+                    <span id="shHeaderThumb2"
+                      class="d-inline-flex align-items-center justify-content-center rounded bg-black bg-opacity-50 border border-secondary-subtle"
+                      style="width:26px;height:26px;display:none!important;"></span>
+                    <span id="shSummaryBadge2" class="badge bg-secondary-subtle text-secondary">未啟用</span>
                   </div>
-                  <select id="shKey2" class="form-select form-select-sm skill-key-select" style="width: 110px;" data-allow-off="1" onchange="saveSkillHudConfig(true)"></select>
-                  <select id="shMode2" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
-                    <option value="timer">倒數計時</option>
-                    <option value="anchor">F7 技能格偵測</option>
-                    <option value="both">雙重並用</option>
-                  </select>
-                  <input type="number" id="shSec2" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
-                  <select id="shStyle2" class="form-select form-select-sm" style="width: 175px;" onchange="saveSkillHudConfig(true)">
-                    <option value="tile">方格＋倒數時間</option>
-                    <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
-                  </select>
-                  <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 2)">📍 F7抓技能格</button>
-                  <span id="shAnchorStatus2" class="small text-secondary">未定位</span>
                 </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                  <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="openSkillHudGallery(2)">🎨 圖庫九宮格</button>
-                  <input type="text" id="shPng2" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
-                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(2)">🖼️ 瀏覽</button>
-                  <div class="d-flex align-items-center gap-1">
-                    <input type="color" id="shTintColor2" class="form-control form-control-color form-control-sm" style="width: 32px; height: 28px; padding: 2px;" value="#ffffff" title="自訂圖案染色" onchange="onSkillHudTintChange(2)">
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" style="font-size: 11px;" title="恢復原色" onclick="clearSkillHudTint(2)">原色</button>
-                    <input type="hidden" id="shTint2" value="">
+                <div id="shBody2" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
+                  <div class="row g-2 mb-2">
+                    <div class="col-6 col-md-3">
+                      <label for="shKey2" class="form-label mb-1 small text-secondary">觸發按鍵</label>
+                      <select id="shKey2" class="form-select form-select-sm skill-key-select" data-allow-off="1"
+                        onchange="onSkillHudFieldChange()"></select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <label for="shMode2" class="form-label mb-1 small text-secondary">偵測模式</label>
+                      <select id="shMode2" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
+                        <option value="timer">倒數計時</option>
+                        <option value="anchor">F7 技能格偵測</option>
+                        <option value="both">雙重並用</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-2" id="shSecWrap2">
+                      <label for="shSec2" class="form-label mb-1 small text-secondary">倒數秒數 (s)</label>
+                      <input type="number" id="shSec2" class="form-control form-control-sm" step="0.5" min="0.5"
+                        placeholder="8" onchange="onSkillHudFieldChange()">
+                    </div>
+                    <div class="col-6 col-md-4" id="shAnchorWrap2">
+                      <label class="form-label mb-1 small text-secondary">F7 技能格定位</label>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-capture btn-sm text-nowrap"
+                          onclick="ahk.StartAnchorCapture('skillHud', 2)">📍 F7抓技能格</button>
+                        <span id="shAnchorStatus2" class="small text-secondary text-truncate">未定位</span>
+                      </div>
+                    </div>
                   </div>
-                  <span class="small text-secondary">縮放%</span>
-                  <input type="number" id="shPngScale2" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
-                  <span class="small text-secondary">X/Y</span>
-                  <input type="number" id="shHudX2" class="form-control form-control-sm" style="width: 72px;" placeholder="X" onchange="saveSkillHudConfig(true)">
-                  <input type="number" id="shHudY2" class="form-control form-control-sm" style="width: 72px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+
+                  <div class="row g-2 mb-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                      <label for="shStyle2" class="form-label mb-1 small text-secondary">顯示外觀樣式</label>
+                      <select id="shStyle2" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
+                        <option value="tile">方格＋倒數時間</option>
+                        <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
+                      </select>
+                    </div>
+                    <div class="col-12 col-md-8" id="shTileHint2">
+                      <div
+                        class="small text-secondary bg-dark bg-opacity-50 rounded px-2 py-1 border border-secondary-subtle">
+                        💡 方格樣式會於倒數期間顯示剩餘秒數，可在右上角調整全局「方格尺寸(px)」。
+                      </div>
+                    </div>
+                    <div class="col-12 col-md-8" id="shPngWrap2" style="display: none;">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div id="shThumbPreview2"
+                          class="d-flex align-items-center justify-content-center rounded bg-black bg-opacity-50 border border-secondary-subtle flex-shrink-0"
+                          style="width:40px;height:40px;">
+                          <span class="text-secondary" style="font-size:10px;">無圖</span>
+                        </div>
+                        <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
+                          onclick="openSkillHudGallery(2)">🎨 圖庫九宮格</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap"
+                          onclick="ahk.AhkBrowseSkillHudPng(2)">🖼️ 瀏覽</button>
+                        <div class="d-flex align-items-center gap-1" title="自訂圖案染色">
+                          <span class="small text-secondary">染色</span>
+                          <input type="color" id="shTintColor2" class="form-control form-control-color form-control-sm"
+                            style="width: 32px; height: 28px; padding: 2px;" value="#ffffff"
+                            onchange="onSkillHudTintChange(2)">
+                          <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1"
+                            style="font-size: 11px;" onclick="clearSkillHudTint(2)">原色</button>
+                          <input type="hidden" id="shTint2" value="">
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                          <span class="small text-secondary">縮放%</span>
+                          <input type="number" id="shPngScale2" class="form-control form-control-sm"
+                            style="width: 68px;" min="20" max="400" value="100" onchange="onSkillHudFieldChange()">
+                        </div>
+                      </div>
+                      <input type="text" id="shPng2" class="form-control form-control-sm mt-1 text-secondary"
+                        placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="onSkillHudFieldChange()">
+                    </div>
+                  </div>
+
+                  <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
+                    <span class="small text-secondary">螢幕位置：</span>
+                    <span class="small text-secondary">X</span>
+                    <input type="number" id="shHudX2" class="form-control form-control-sm" style="width: 74px;"
+                      placeholder="X" onchange="onSkillHudFieldChange()">
+                    <span class="small text-secondary">Y</span>
+                    <input type="number" id="shHudY2" class="form-control form-control-sm" style="width: 74px;"
+                      placeholder="Y" onchange="onSkillHudFieldChange()">
+                    <span class="small text-secondary ms-auto">可點右上角「🔓 拖曳調整位置」直接拖曳與滾輪縮放</span>
+                  </div>
                 </div>
               </div>
 
-              <div class="col-12 border border-secondary-subtle rounded p-2">
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                  <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" id="shEnabled3" onchange="saveSkillHudConfig(true)">
-                    <label class="form-check-label small fw-bold text-light" for="shEnabled3">槽位 3</label>
+              <!-- Slot 3 -->
+              <div id="shCard3" class="border border-secondary-subtle rounded p-2 bg-dark bg-opacity-25">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input" type="checkbox" id="shEnabled3"
+                        onchange="onSkillHudFieldChange()">
+                      <label class="form-check-label small fw-bold text-light" for="shEnabled3">槽位 3</label>
+                    </div>
+                    <span id="shHeaderThumb3"
+                      class="d-inline-flex align-items-center justify-content-center rounded bg-black bg-opacity-50 border border-secondary-subtle"
+                      style="width:26px;height:26px;display:none!important;"></span>
+                    <span id="shSummaryBadge3" class="badge bg-secondary-subtle text-secondary">未啟用</span>
                   </div>
-                  <select id="shKey3" class="form-select form-select-sm skill-key-select" style="width: 110px;" data-allow-off="1" onchange="saveSkillHudConfig(true)"></select>
-                  <select id="shMode3" class="form-select form-select-sm" style="width: 145px;" onchange="saveSkillHudConfig(true)">
-                    <option value="timer">倒數計時</option>
-                    <option value="anchor">F7 技能格偵測</option>
-                    <option value="both">雙重並用</option>
-                  </select>
-                  <input type="number" id="shSec3" class="form-control form-control-sm" style="width: 82px;" step="0.5" min="0.5" placeholder="秒數" onchange="saveSkillHudConfig(true)">
-                  <select id="shStyle3" class="form-select form-select-sm" style="width: 175px;" onchange="saveSkillHudConfig(true)">
-                    <option value="tile">方格＋倒數時間</option>
-                    <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
-                  </select>
-                  <button type="button" class="btn btn-capture btn-sm" onclick="ahk.StartAnchorCapture('skillHud', 3)">📍 F7抓技能格</button>
-                  <span id="shAnchorStatus3" class="small text-secondary">未定位</span>
                 </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                  <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="openSkillHudGallery(3)">🎨 圖庫九宮格</button>
-                  <input type="text" id="shPng3" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
-                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(3)">🖼️ 瀏覽</button>
-                  <div class="d-flex align-items-center gap-1">
-                    <input type="color" id="shTintColor3" class="form-control form-control-color form-control-sm" style="width: 32px; height: 28px; padding: 2px;" value="#ffffff" title="自訂圖案染色" onchange="onSkillHudTintChange(3)">
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" style="font-size: 11px;" title="恢復原色" onclick="clearSkillHudTint(3)">原色</button>
-                    <input type="hidden" id="shTint3" value="">
+                <div id="shBody3" class="mt-2 pt-2 border-top border-secondary-subtle" style="display: none;">
+                  <div class="row g-2 mb-2">
+                    <div class="col-6 col-md-3">
+                      <label for="shKey3" class="form-label mb-1 small text-secondary">觸發按鍵</label>
+                      <select id="shKey3" class="form-select form-select-sm skill-key-select" data-allow-off="1"
+                        onchange="onSkillHudFieldChange()"></select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <label for="shMode3" class="form-label mb-1 small text-secondary">偵測模式</label>
+                      <select id="shMode3" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
+                        <option value="timer">倒數計時</option>
+                        <option value="anchor">F7 技能格偵測</option>
+                        <option value="both">雙重並用</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-2" id="shSecWrap3">
+                      <label for="shSec3" class="form-label mb-1 small text-secondary">倒數秒數 (s)</label>
+                      <input type="number" id="shSec3" class="form-control form-control-sm" step="0.5" min="0.5"
+                        placeholder="8" onchange="onSkillHudFieldChange()">
+                    </div>
+                    <div class="col-6 col-md-4" id="shAnchorWrap3">
+                      <label class="form-label mb-1 small text-secondary">F7 技能格定位</label>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-capture btn-sm text-nowrap"
+                          onclick="ahk.StartAnchorCapture('skillHud', 3)">📍 F7抓技能格</button>
+                        <span id="shAnchorStatus3" class="small text-secondary text-truncate">未定位</span>
+                      </div>
+                    </div>
                   </div>
-                  <span class="small text-secondary">縮放%</span>
-                  <input type="number" id="shPngScale3" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
-                  <span class="small text-secondary">X/Y</span>
-                  <input type="number" id="shHudX3" class="form-control form-control-sm" style="width: 72px;" placeholder="X" onchange="saveSkillHudConfig(true)">
-                  <input type="number" id="shHudY3" class="form-control form-control-sm" style="width: 72px;" placeholder="Y" onchange="saveSkillHudConfig(true)">
+
+                  <div class="row g-2 mb-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                      <label for="shStyle3" class="form-label mb-1 small text-secondary">顯示外觀樣式</label>
+                      <select id="shStyle3" class="form-select form-select-sm" onchange="onSkillHudFieldChange()">
+                        <option value="tile">方格＋倒數時間</option>
+                        <option value="png">自訂圖片 (PNG/TGA) 漸變</option>
+                      </select>
+                    </div>
+                    <div class="col-12 col-md-8" id="shTileHint3">
+                      <div
+                        class="small text-secondary bg-dark bg-opacity-50 rounded px-2 py-1 border border-secondary-subtle">
+                        💡 方格樣式會於倒數期間顯示剩餘秒數，可在右上角調整全局「方格尺寸(px)」。
+                      </div>
+                    </div>
+                    <div class="col-12 col-md-8" id="shPngWrap3" style="display: none;">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div id="shThumbPreview3"
+                          class="d-flex align-items-center justify-content-center rounded bg-black bg-opacity-50 border border-secondary-subtle flex-shrink-0"
+                          style="width:40px;height:40px;">
+                          <span class="text-secondary" style="font-size:10px;">無圖</span>
+                        </div>
+                        <button type="button" class="btn btn-outline-info btn-sm text-nowrap"
+                          onclick="openSkillHudGallery(3)">🎨 圖庫九宮格</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap"
+                          onclick="ahk.AhkBrowseSkillHudPng(3)">🖼️ 瀏覽</button>
+                        <div class="d-flex align-items-center gap-1" title="自訂圖案染色">
+                          <span class="small text-secondary">染色</span>
+                          <input type="color" id="shTintColor3" class="form-control form-control-color form-control-sm"
+                            style="width: 32px; height: 28px; padding: 2px;" value="#ffffff"
+                            onchange="onSkillHudTintChange(3)">
+                          <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1"
+                            style="font-size: 11px;" onclick="clearSkillHudTint(3)">原色</button>
+                          <input type="hidden" id="shTint3" value="">
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                          <span class="small text-secondary">縮放%</span>
+                          <input type="number" id="shPngScale3" class="form-control form-control-sm"
+                            style="width: 68px;" min="20" max="400" value="100" onchange="onSkillHudFieldChange()">
+                        </div>
+                      </div>
+                      <input type="text" id="shPng3" class="form-control form-control-sm mt-1 text-secondary"
+                        placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="onSkillHudFieldChange()">
+                    </div>
+                  </div>
+
+                  <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
+                    <span class="small text-secondary">螢幕位置：</span>
+                    <span class="small text-secondary">X</span>
+                    <input type="number" id="shHudX3" class="form-control form-control-sm" style="width: 74px;"
+                      placeholder="X" onchange="onSkillHudFieldChange()">
+                    <span class="small text-secondary">Y</span>
+                    <input type="number" id="shHudY3" class="form-control form-control-sm" style="width: 74px;"
+                      placeholder="Y" onchange="onSkillHudFieldChange()">
+                    <span class="small text-secondary ms-auto">可點右上角「🔓 拖曳調整位置」直接拖曳與滾輪縮放</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1774,10 +1991,10 @@
         </div>
       </div>
 
-      <!-- Panel 8: 滑鼠連點設置 -->
+      <!-- Panel 8: 滑鼠連點設定 -->
       <div id="clicker" class="panel">
         <div class="mb-3 pb-2 border-bottom border-secondary-subtle">
-          <div class="panel-title mb-1">🖱️ 滑鼠連點設置 <span
+          <div class="panel-title mb-1">🖱️ 滑鼠連點設定 <span
               class="badge bg-success-subtle text-success border border-success-subtle ms-2" style="font-size: 14px;">●
               即時自動儲存</span></div>
           <div class="panel-subtitle">設定滑鼠自動連點觸發模式與連點間隔速度（存倉／做裝左鍵需長按超過 0.1 秒啟動）。</div>
@@ -1807,7 +2024,7 @@
       <div id="craft" class="panel">
         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary-subtle">
           <div>
-            <div class="panel-title mb-1">🔮 自動洗詞設置 <span class="badge bg-danger text-white ms-2"
+            <div class="panel-title mb-1">🔮 自動洗詞設定 <span class="badge bg-danger text-white ms-2"
                 style="font-size: 13px;">PoE 1</span></div>
             <div class="panel-subtitle">透過 Ctrl+Alt+C 自動判斷詞綴、過濾黑名單並套用對應通貨；執行中按 Esc 或再按一次熱鍵即可立即停止。</div>
           </div>
@@ -1832,7 +2049,7 @@
             </div>
             <div id="craftCoordsBody">
               <div id="craftBatchHint" class="alert alert-info py-2 px-3 mb-3" style="display: none; font-size: 16px;">
-                ℹ️ <strong>目前為批次洗背包地圖模式：</strong>將自動掃描「清包設置」中未勾選保留的 5×12 背包格子（自動跳過空格、非地圖與已汙染/二次汙染地圖），第 1 列「目標格」免設定。
+                ℹ️ <strong>目前為批次洗背包地圖模式：</strong>將自動掃描「背包設定」中未勾選保留的 5×12 背包格子（自動跳過空格、非地圖與已汙染/二次汙染地圖），第 1 列「目標格」免設定。
               </div>
               <div class="table-responsive">
                 <table class="table table-dark table-sm table-bordered align-middle mb-0">
@@ -2241,7 +2458,7 @@
 
         <div class="card mb-3 shadow-sm">
           <div class="card-body py-3">
-            <h6 class="card-title text-light mb-3">2. 執行模式與參數（依「清包設置」未保留格依序處理）</h6>
+            <h6 class="card-title text-light mb-3">2. 執行模式與參數（依「背包設定」未保留格依序處理）</h6>
             <div class="craft-grid-3">
               <div class="craft-col">
                 <label for="poe2Mode" class="form-label">執行模式</label>
@@ -2363,8 +2580,8 @@
                   </div>
                   <p class="text-secondary small mb-3">Exile Appraiser 查價工具，支援台服與國際服價格查詢。</p>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm w-100 py-2"
-                  onclick="ahk.AhkRunLabel('引導查價安裝網址')">🚀 前往查價工具網址</button>
+                <button type="button" class="btn btn-primary btn-sm w-100 py-2" onclick="ahk.AhkRunLabel('引導查價安裝網址')">🚀
+                  前往查價工具網址</button>
               </div>
             </div>
           </div>

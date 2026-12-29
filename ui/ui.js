@@ -391,6 +391,7 @@ function syncDataFromAHK() {
                 shColorEl.style.opacity = shTVal ? '1' : '0.45';
             }
         }
+        updateSkillHudUIState();
         var btnDrag = document.getElementById('btnToggleSkillHudDrag');
         if (btnDrag && data.skillHudDragMode !== undefined) {
             var isDrag = (data.skillHudDragMode === '1' || data.skillHudDragMode === 1 || data.skillHudDragMode === true);
@@ -1429,8 +1430,111 @@ function pickSkillHudGalleryItem(relPath) {
     var stEl = document.getElementById('shStyle' + idx);
     if (pngEl) pngEl.value = relPath || '';
     if (stEl) stEl.value = 'png';
+    updateSkillHudUIState();
     saveSkillHudConfig(true);
     closeSkillHudGallery();
+}
+
+function onSkillHudFieldChange() {
+    updateSkillHudUIState();
+    saveSkillHudConfig(true);
+}
+
+function ensureSkillHudGalleryItemsLoaded() {
+    if (!skillHudGalleryItems && typeof ahk !== 'undefined') {
+        try {
+            var jsonStr = ahk.AhkGetSkillHudImagePresets();
+            if (jsonStr) skillHudGalleryItems = JSON.parse(jsonStr);
+        } catch (e) { skillHudGalleryItems = []; }
+    }
+    return skillHudGalleryItems || [];
+}
+
+function findSkillHudThumb(rawPath) {
+    if (!rawPath) return '';
+    var items = ensureSkillHudGalleryItemsLoaded();
+    var norm = rawPath.replace(/\//g, '\\').toLowerCase();
+    for (var i = 0; i < items.length; i++) {
+        if ((items[i].path || '').replace(/\//g, '\\').toLowerCase() === norm) {
+            return items[i].thumb || '';
+        }
+    }
+    if (/\.png$/i.test(rawPath) && rawPath.indexOf(':') !== -1) {
+        return 'file:///' + rawPath.replace(/\\/g, '/');
+    }
+    return '';
+}
+
+function updateSkillHudUIState() {
+    var anyTile = false;
+    for (var i = 1; i <= 3; i++) {
+        var enEl = document.getElementById('shEnabled' + i);
+        var bodyEl = document.getElementById('shBody' + i);
+        var badgeEl = document.getElementById('shSummaryBadge' + i);
+        var hdrThumbEl = document.getElementById('shHeaderThumb' + i);
+        var cardEl = document.getElementById('shCard' + i);
+        var keyEl = document.getElementById('shKey' + i);
+        var modeEl = document.getElementById('shMode' + i);
+        var secEl = document.getElementById('shSec' + i);
+        var secWrap = document.getElementById('shSecWrap' + i);
+        var anchorWrap = document.getElementById('shAnchorWrap' + i);
+        var styleEl = document.getElementById('shStyle' + i);
+        var tileHint = document.getElementById('shTileHint' + i);
+        var pngWrap = document.getElementById('shPngWrap' + i);
+        var pngEl = document.getElementById('shPng' + i);
+        var tintEl = document.getElementById('shTint' + i);
+        var thumbEl = document.getElementById('shThumbPreview' + i);
+
+        var enabled = !!(enEl && enEl.checked);
+        var mode = modeEl ? (modeEl.value || 'timer') : 'timer';
+        var style = styleEl ? (styleEl.value || 'tile') : 'tile';
+        var keyTxt = keyEl ? (keyEl.value || 'Off') : 'Off';
+        var secTxt = secEl ? (secEl.value || '8') : '8';
+        var pngPath = pngEl ? (pngEl.value || '') : '';
+        var tintVal = tintEl ? (tintEl.value || '') : '';
+
+        if (enabled && style === 'tile') anyTile = true;
+        if (bodyEl) bodyEl.style.display = enabled ? 'block' : 'none';
+        if (cardEl) cardEl.style.opacity = enabled ? '1' : '0.68';
+        if (secWrap) secWrap.style.display = (mode !== 'anchor') ? 'block' : 'none';
+        if (anchorWrap) anchorWrap.style.display = (mode !== 'timer') ? 'block' : 'none';
+        if (tileHint) tileHint.style.display = (style === 'tile') ? 'block' : 'none';
+        if (pngWrap) pngWrap.style.display = (style === 'png') ? 'block' : 'none';
+
+        var thumbUrl = (style === 'png') ? findSkillHudThumb(pngPath) : '';
+        var tintFilter = (tintVal && /^#[0-9A-Fa-f]{6}$/.test(tintVal)) ? ('drop-shadow(0 0 2px ' + tintVal + ')') : '';
+        var borderStyle = (tintVal && /^#[0-9A-Fa-f]{6}$/.test(tintVal)) ? ('2px solid ' + tintVal) : '';
+
+        if (thumbEl) {
+            thumbEl.style.border = borderStyle || '';
+            thumbEl.innerHTML = thumbUrl
+                ? '<img src="' + escapeHtmlBasic(thumbUrl) + '" style="width:32px;height:32px;object-fit:contain;filter:' + tintFilter + ';">'
+                : '<span class="text-secondary" style="font-size:10px;">無圖</span>';
+        }
+        if (hdrThumbEl) {
+            if (enabled && thumbUrl) {
+                hdrThumbEl.style.setProperty('display', 'inline-flex', 'important');
+                hdrThumbEl.style.border = borderStyle || '';
+                hdrThumbEl.innerHTML = '<img src="' + escapeHtmlBasic(thumbUrl) + '" style="width:20px;height:20px;object-fit:contain;filter:' + tintFilter + ';">';
+            } else {
+                hdrThumbEl.style.setProperty('display', 'none', 'important');
+                hdrThumbEl.innerHTML = '';
+            }
+        }
+        if (badgeEl) {
+            if (!enabled) {
+                badgeEl.className = 'badge bg-secondary-subtle text-secondary';
+                badgeEl.textContent = '未啟用';
+            } else {
+                var modeName = (mode === 'anchor') ? 'F7技能格' : ((mode === 'both') ? ('雙重 ' + secTxt + 's') : ('倒數 ' + secTxt + 's'));
+                var styleName = (style === 'png') ? '圖片漸變' : '方格倒數';
+                badgeEl.className = 'badge bg-info-subtle text-info border border-info-subtle';
+                badgeEl.textContent = keyTxt + ' ｜ ' + modeName + ' ｜ ' + styleName;
+            }
+        }
+    }
+    var sizeWrap = document.getElementById('skillHudSizeWrap');
+    if (sizeWrap) sizeWrap.style.opacity = anyTile ? '1' : '0.5';
 }
 
 function onSkillHudTintChange(slotIdx) {
@@ -1439,6 +1543,7 @@ function onSkillHudTintChange(slotIdx) {
     if (!cEl || !tEl) return;
     tEl.value = cEl.value;
     cEl.style.opacity = '1';
+    updateSkillHudUIState();
     saveSkillHudConfig(true);
 }
 
@@ -1450,6 +1555,7 @@ function clearSkillHudTint(slotIdx) {
         cEl.value = '#ffffff';
         cEl.style.opacity = '0.45';
     }
+    updateSkillHudUIState();
     saveSkillHudConfig(true);
 }
 
