@@ -164,11 +164,15 @@
               </label>
               <div class="hud-sub-row sub-option-indent" id="statusHudModeWrap">
                 <label for="statusHudMode" class="text-secondary small mb-0 fw-bold">🎨 狀態 HUD 顯示樣式</label>
-                <select id="statusHudMode" class="form-select form-select-sm" style="width: 220px;"
-                  onchange="saveHudConfig()">
-                  <option value="icon_text">圖示 + 文字（膠囊標籤）</option>
-                  <option value="icon">僅顯示圖示（精簡圓點）</option>
-                </select>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <select id="statusHudMode" class="form-select form-select-sm" style="width: 220px;"
+                    onchange="saveHudConfig()">
+                    <option value="icon_text">圖示 + 文字（膠囊標籤）</option>
+                    <option value="icon">僅顯示圖示（精簡圓點）</option>
+                  </select>
+                  <button type="button" class="btn btn-outline-warning btn-sm text-nowrap"
+                    onclick="toggleSkillHudDragMode()" title="同時解鎖狀態膠囊與技能 HUD，自由拖曳位置">📐 統一調整浮層位置</button>
+                </div>
               </div>
               <div class="setting-card-row mb-2" id="uiScaleRow">
                 <div>
@@ -1834,6 +1838,17 @@
                     </div>
                   </div>
 
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-2 pt-1 border-top border-secondary-subtle">
+                    <span class="small text-secondary">🔊 觸發音效：</span>
+                    <select id="shSfx1" class="form-select form-select-sm sfx-select" style="width: 200px;"
+                      onchange="onSkillHudFieldChange()"></select>
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2"
+                      onclick="previewSelectedSfx('shSfx1', 'shVol1')">▶ 試聽</button>
+                    <span class="small text-secondary ms-1">音量%</span>
+                    <input type="number" id="shVol1" class="form-control form-control-sm" style="width: 66px;" min="0"
+                      max="100" value="70" onchange="onSkillHudFieldChange()">
+                  </div>
+
                   <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
                     <span class="small text-secondary">螢幕位置：</span>
                     <span class="small text-secondary">X</span>
@@ -1951,6 +1966,17 @@
                       <input type="text" id="shPng2" class="form-control form-control-sm mt-1 text-secondary"
                         placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="onSkillHudFieldChange()">
                     </div>
+                  </div>
+
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-2 pt-1 border-top border-secondary-subtle">
+                    <span class="small text-secondary">🔊 觸發音效：</span>
+                    <select id="shSfx2" class="form-select form-select-sm sfx-select" style="width: 200px;"
+                      onchange="onSkillHudFieldChange()"></select>
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2"
+                      onclick="previewSelectedSfx('shSfx2', 'shVol2')">▶ 試聽</button>
+                    <span class="small text-secondary ms-1">音量%</span>
+                    <input type="number" id="shVol2" class="form-control form-control-sm" style="width: 66px;" min="0"
+                      max="100" value="70" onchange="onSkillHudFieldChange()">
                   </div>
 
                   <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
@@ -2072,6 +2098,17 @@
                     </div>
                   </div>
 
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-2 pt-1 border-top border-secondary-subtle">
+                    <span class="small text-secondary">🔊 觸發音效：</span>
+                    <select id="shSfx3" class="form-select form-select-sm sfx-select" style="width: 200px;"
+                      onchange="onSkillHudFieldChange()"></select>
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2"
+                      onclick="previewSelectedSfx('shSfx3', 'shVol3')">▶ 試聽</button>
+                    <span class="small text-secondary ms-1">音量%</span>
+                    <input type="number" id="shVol3" class="form-control form-control-sm" style="width: 66px;" min="0"
+                      max="100" value="70" onchange="onSkillHudFieldChange()">
+                  </div>
+
                   <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
                     <span class="small text-secondary">螢幕位置：</span>
                     <span class="small text-secondary">X</span>
@@ -2083,6 +2120,57 @@
                     <span class="small text-secondary ms-auto">可點右上角「🔓 拖曳調整位置」直接拖曳與滾輪縮放</span>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="lowHpAlertCard" class="card mb-3 shadow-sm">
+          <div class="card-body py-3">
+            <h6 class="card-title text-light mb-0">🩸 低血量／能量護盾警戒線警示</h6>
+            <label class="switch-card-row mb-2" for="lowHpAlertEnabled">
+              <span class="switch-card-label">
+                🚨 啟用低血／護盾像素警戒提醒
+                <span class="switch-card-sub">使用 F7 在左下角血球或 ES 條約 30%~40% 高度抓取基準點；跌破時以四邊紅框微閃與音效提醒（純警示、不自動喝水）</span>
+              </span>
+              <input class="ui-hidden-check" type="checkbox" id="lowHpAlertEnabled" data-custom-autosave="1"
+                onchange="onLowHpAlertFieldChange()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+            </label>
+
+            <div id="lowHpSubParamsWrap" class="sub-option-indent">
+              <div class="row g-2 mb-2 align-items-end">
+                <div class="col-12 col-md-5">
+                  <label class="form-label mb-1 small text-secondary">F7 警戒高度定位</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-capture btn-sm text-nowrap"
+                      onclick="ahk.StartAnchorCapture('lowHp', 1)">📍 F7抓警戒高度</button>
+                    <span id="lowHpAnchorStatus" class="small text-secondary text-truncate">未定位</span>
+                  </div>
+                </div>
+                <div class="col-6 col-md-4">
+                  <label for="lowHpAlertVisual" class="form-label mb-1 small text-secondary">視覺警示樣式</label>
+                  <select id="lowHpAlertVisual" class="form-select form-select-sm"
+                    onchange="onLowHpAlertFieldChange()">
+                    <option value="1">螢幕四邊柔和紅框閃爍</option>
+                    <option value="0">關閉視覺（僅播放音效）</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label for="lowHpAlertInterval" class="form-label mb-1 small text-secondary">音效提示間隔 (ms)</label>
+                  <input type="number" id="lowHpAlertInterval" class="form-control form-control-sm" min="300"
+                    max="10000" step="100" value="1500" onchange="onLowHpAlertFieldChange()">
+                </div>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
+                <span class="small text-secondary">🔊 警戒音效：</span>
+                <select id="lowHpAlertSfx" class="form-select form-select-sm sfx-select" style="width: 220px;"
+                  onchange="onLowHpAlertFieldChange()"></select>
+                <button type="button" class="btn btn-outline-info btn-sm py-0 px-2"
+                  onclick="previewSelectedSfx('lowHpAlertSfx', 'lowHpAlertVol')">▶ 試聽</button>
+                <span class="small text-secondary ms-1">音量%</span>
+                <input type="number" id="lowHpAlertVol" class="form-control form-control-sm" style="width: 68px;" min="0"
+                  max="100" value="75" onchange="onLowHpAlertFieldChange()">
               </div>
             </div>
           </div>
@@ -2778,6 +2866,7 @@
     </div>
   </div>
 
+  <audio id="sfxPlayer" preload="auto" style="display: none;"></audio>
   <div id="saveToast">✓ 已即時自動儲存</div>
 </body>
 

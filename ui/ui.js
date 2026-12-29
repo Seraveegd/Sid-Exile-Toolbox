@@ -345,10 +345,13 @@ function syncDataFromAHK() {
             regexName6: 'regexName6', regexPattern6: 'regexPattern6',
             skillHudSize: 'skillHudSize',
             skillHudEnabled: 'skillHudEnabled',
-            shEnabled1: 'shEnabled1', shAnchorTrigger1: 'shAnchorTrigger1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
-            shEnabled2: 'shEnabled2', shAnchorTrigger2: 'shAnchorTrigger2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
-            shEnabled3: 'shEnabled3', shAnchorTrigger3: 'shAnchorTrigger3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shHudX3: 'shHudX3', shHudY3: 'shHudY3'
+            shEnabled1: 'shEnabled1', shAnchorTrigger1: 'shAnchorTrigger1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shSfx1: 'shSfx1', shVol1: 'shVol1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
+            shEnabled2: 'shEnabled2', shAnchorTrigger2: 'shAnchorTrigger2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shSfx2: 'shSfx2', shVol2: 'shVol2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
+            shEnabled3: 'shEnabled3', shAnchorTrigger3: 'shAnchorTrigger3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shSfx3: 'shSfx3', shVol3: 'shVol3', shHudX3: 'shHudX3', shHudY3: 'shHudY3',
+            lowHpAlertEnabled: 'lowHpAlertEnabled', lowHpAlertVisual: 'lowHpAlertVisual', lowHpAlertSfx: 'lowHpAlertSfx', lowHpAlertVol: 'lowHpAlertVol', lowHpAlertInterval: 'lowHpAlertInterval'
         };
+
+        ensureSoundPresetsPopulated();
 
         Object.keys(fieldMap).forEach(function (key) {
             var el = document.getElementById(fieldMap[key]);
@@ -393,6 +396,14 @@ function syncDataFromAHK() {
             }
         }
         updateSkillHudUIState();
+        var lowStEl = document.getElementById('lowHpAnchorStatus');
+        if (lowStEl) {
+            var lx = parseInt(data.lowHpAlertX, 10) || 0;
+            var ly = parseInt(data.lowHpAlertY, 10) || 0;
+            lowStEl.textContent = (lx > 0 && ly > 0) ? ('✓ ' + lx + ', ' + ly) : '未定位';
+            lowStEl.className = (lx > 0 && ly > 0) ? 'small text-success' : 'small text-secondary';
+        }
+        updateLowHpAlertUIState();
         var btnDrag = document.getElementById('btnToggleSkillHudDrag');
         if (btnDrag && data.skillHudDragMode !== undefined) {
             var isDrag = (data.skillHudDragMode === '1' || data.skillHudDragMode === 1 || data.skillHudDragMode === true);
@@ -1766,6 +1777,13 @@ function updateGlobalReadinessBar() {
         }
     }
 
+    // 5. 低血／護盾警戒（僅在啟用時檢查）
+    var lowEn = document.getElementById('lowHpAlertEnabled');
+    var lowSt = document.getElementById('lowHpAnchorStatus');
+    if (lowEn && lowEn.checked && lowSt && lowSt.textContent.indexOf('未定位') !== -1) {
+        items.push({ label: '🩸 低血／護盾警戒未定位', section: 'combo' });
+    }
+
     if (items.length === 0) {
         bar.style.display = 'none';
         bar.innerHTML = '';
@@ -1796,9 +1814,89 @@ function saveSkillHudConfig(silent, suppressToast) {
         silent ? 1 : 0,
         g('shPngScale1') || '100', g('shPngScale2') || '100', g('shPngScale3') || '100',
         g('shTint1'), g('shTint2'), g('shTint3'),
-        g('shAnchorTrigger1') || 'cooldown', g('shAnchorTrigger2') || 'cooldown', g('shAnchorTrigger3') || 'cooldown'
+        g('shAnchorTrigger1') || 'cooldown', g('shAnchorTrigger2') || 'cooldown', g('shAnchorTrigger3') || 'cooldown',
+        g('shSfx1'), g('shSfx2'), g('shSfx3'),
+        g('shVol1') || '70', g('shVol2') || '70', g('shVol3') || '70'
     );
     if (!suppressToast) showSaveToast();
+}
+
+var soundPresetsCache = null;
+function ensureSoundPresetsPopulated() {
+    if (!soundPresetsCache && typeof ahk !== 'undefined') {
+        try {
+            var jsonStr = ahk.AhkGetSoundPresets();
+            soundPresetsCache = jsonStr ? JSON.parse(jsonStr) : [];
+        } catch (e) { soundPresetsCache = []; }
+    }
+    var list = soundPresetsCache || [];
+    var selects = document.querySelectorAll('select.sfx-select');
+    Array.prototype.forEach.call(selects, function (sel) {
+        if (sel.getAttribute('data-sfx-loaded') === '1') return;
+        var prev = sel.value;
+        sel.innerHTML = '<option value="">（無音效）</option>';
+        list.forEach(function (it) {
+            var opt = document.createElement('option');
+            opt.value = it.path;
+            opt.textContent = it.name;
+            sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
+        sel.setAttribute('data-sfx-loaded', '1');
+    });
+}
+
+function playSfxFile(fileUrl, volPct) {
+    if (!fileUrl) return;
+    var audio = document.getElementById('sfxPlayer');
+    if (!audio) return;
+    var v = parseFloat(volPct);
+    if (isNaN(v)) v = 70;
+    audio.volume = Math.max(0, Math.min(1, v / 100));
+    audio.src = fileUrl;
+    audio.currentTime = 0;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () {});
+}
+
+function previewSelectedSfx(selectId, volId) {
+    var sel = document.getElementById(selectId);
+    var volEl = document.getElementById(volId);
+    if (!sel || !sel.value) {
+        showSaveToast('ℹ️ 請先選擇一個音效檔');
+        return;
+    }
+    var v = volEl ? parseInt(volEl.value || '70', 10) : 70;
+    var p = sel.value.replace(/\\/g, '/');
+    var url = (p.indexOf(':') !== -1) ? ('file:///' + p) : ('../' + p);
+    playSfxFile(url, v);
+}
+
+function updateLowHpAlertUIState() {
+    var enEl = document.getElementById('lowHpAlertEnabled');
+    var wrap = document.getElementById('lowHpSubParamsWrap');
+    if (enEl && wrap) {
+        setSubGroupEnabled('lowHpSubParamsWrap', !!enEl.checked, true);
+    }
+}
+
+function onLowHpAlertFieldChange() {
+    updateLowHpAlertUIState();
+    updateGlobalReadinessBar();
+    if (typeof ahk === 'undefined') return;
+    var en = document.getElementById('lowHpAlertEnabled');
+    var vis = document.getElementById('lowHpAlertVisual');
+    var sfx = document.getElementById('lowHpAlertSfx');
+    var vol = document.getElementById('lowHpAlertVol');
+    var iv = document.getElementById('lowHpAlertInterval');
+    ahk.AhkSaveLowHpAlertConfig(
+        (en && en.checked) ? 1 : 0,
+        vis ? vis.value : '1',
+        sfx ? sfx.value : '',
+        vol ? (vol.value || '75') : '75',
+        iv ? (iv.value || '1500') : '1500'
+    );
+    showSaveToast();
 }
 
 function saveClearBagConfig(silent) {

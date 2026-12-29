@@ -34,9 +34,11 @@ if A_IsCompiled {
         if !FileExist(A_ScriptDir . "\Lib\64bit\WebView2Loader.dll")
             FileInstall("Lib\64bit\WebView2Loader.dll", "Lib\64bit\WebView2Loader.dll", 1)
     }
+    ExtractBundledAssets()
 }
 
 #Include Lib\WebViewToo.ahk
+#Include Lib\BundledAssets.ahk
 
 class AhkDispatch {
     static InvokeTarget(funcName, args*) {
@@ -195,6 +197,7 @@ skillHudSlots := []
 skillHudEndTick := [0, 0, 0]
 skillHudStartTick := [0, 0, 0]
 skillHudWasReady := [true, true, true]
+skillHudLastSfxTick := [0, 0, 0]
 skillHudGuis := ["", "", ""]
 skillHudTxtCtrls := ["", "", ""]
 skillHudPngCache := Map()
@@ -206,6 +209,20 @@ skillHudDragMode := false
 skillHudDraggingSlot := 0
 skillHudTestSlot := 0
 skillHudTestEndTick := 0
+狀態HUD_X := 12
+狀態HUD_Y := 12
+lowHpAlertEnabled := 0
+lowHpAlertX := 0
+lowHpAlertY := 0
+lowHpAlertC := ""
+lowHpAlertVisual := 1
+lowHpAlertSfx := ""
+lowHpAlertVol := 75
+lowHpAlertInterval := 1500
+lowHpMissCount := 0
+lowHpLastSfxTick := 0
+lowHpBorderGuis := []
+lowHpBorderVisible := false
 
 LoadActiveProfileSettings()
 讀取討價還價定位()
@@ -345,6 +362,7 @@ LoadActiveProfileSettings(*) {
     讀取專用設定()
     讀取Regex快捷設定()
     讀取技能HUD設定()
+    讀取低血警戒設定()
     ApplyProfileDefaults()
     return
 
@@ -2942,6 +2960,14 @@ HK_F7_Label(*) {
                 ShowTip("已設定技能 HUD 槽位 #" . idx . " 偵測點 (" . capX . ", " . capY . ")")
             }
         }
+        else if (捕捉類型 = "lowHp") {
+            secLowHp := GetProfileIniSection("低血警戒")
+            IniWrite(capX, "sidtooldata.ini", secLowHp, "X")
+            IniWrite(capY, "sidtooldata.ini", secLowHp, "Y")
+            IniWrite(capC, "sidtooldata.ini", secLowHp, "C")
+            讀取低血警戒設定()
+            ShowTip("🩸 已設定低血／護盾警戒點 (" . capX . ", " . capY . ")")
+        }
         try {
             WebCallJS("updateAnchorPoint", 捕捉類型, 捕捉代號, capX, capY, capC)
         } catch {
@@ -3212,6 +3238,10 @@ AhkSaveProfileSettings(mainWv, wasdEnabled, silent := 0) {
     狀態HUD顯示模式 := IniRead("sidtooldata.ini", "介面設定", "狀態HUD顯示模式", "icon_text")
     if (狀態HUD顯示模式 != "icon" && 狀態HUD顯示模式 != "icon_text")
         狀態HUD顯示模式 := "icon_text"
+    hxStr := Trim(IniRead("sidtooldata.ini", "介面設定", "狀態HUD_X", "12"))
+    hyStr := Trim(IniRead("sidtooldata.ini", "介面設定", "狀態HUD_Y", "12"))
+    狀態HUD_X := IsInteger(hxStr) ? Integer(hxStr) : 12
+    狀態HUD_Y := IsInteger(hyStr) ? Integer(hyStr) : 12
     介面縮放比例 := IniRead("sidtooldata.ini", "介面設定", "介面縮放比例", "auto")
     if (介面縮放比例 = "" || 介面縮放比例 = "ERROR")
         介面縮放比例 := "auto"
@@ -3434,7 +3464,7 @@ HandleZoneChanged(zoneName) {
 }
 
 InitStatusHud() {
-    global StatusHudGui, StatusHudHwnd, StatusHudTextCtrl, StatusHudTextHwnd
+    global StatusHudGui, StatusHudHwnd, StatusHudTextCtrl, StatusHudTextHwnd, 狀態HUD_X, 狀態HUD_Y
     dpiScale := A_ScreenDPI / 96.0
     if (dpiScale < 1)
         dpiScale := 1.0
@@ -3447,7 +3477,7 @@ InitStatusHud() {
     StatusHudGui.SetFont("s9 Bold c6EE7B7", "Microsoft JhengHei")
     StatusHudTextCtrl := StatusHudGui.Add("Text", "x0 y0 w" initW " h" initH " Center +0x200", "● PoE 1 遊戲")
     StatusHudGui.BackColor := "0F291E"
-    StatusHudGui.Show("x12 y12 w" initW " h" initH " Hide NoActivate")
+    StatusHudGui.Show("x" . 狀態HUD_X . " y" . 狀態HUD_Y . " w" initW " h" initH " Hide NoActivate")
     StatusHudHwnd := StatusHudGui.Hwnd
     StatusHudTextHwnd := StatusHudTextCtrl.Hwnd
     WinSetRegion("0-0 W" . initW . " H" . initH . " R" . r . "-" . r, "ahk_id " . StatusHudHwnd)
@@ -3503,12 +3533,12 @@ BuildHudOverviewText() {
 }
 
 UpdateStatusHud() {
-    global 啟用狀態HUD, 狀態HUD顯示模式, Toolbutton, autoCraftActive, StatusHudGui, StatusHudHwnd, StatusHudTextCtrl,
+    global 啟用狀態HUD, 狀態HUD顯示模式, 狀態HUD_X, 狀態HUD_Y, skillHudDragMode, Toolbutton, autoCraftActive, StatusHudGui, StatusHudHwnd, StatusHudTextCtrl,
         StatusHudTextHwnd
     global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask, HudOverviewGui, HudOverviewTextCtrl
     static lastState := "", lastHudPt := 0, lastFgColor := "", hudHoverShown := false, curHudW := 140, curHudH := 26
     enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
-    if (!enabled || !WinActive("ahk_group PoEGames")) {
+    if (!enabled || (!WinActive("ahk_group PoEGames") && !skillHudDragMode)) {
         ReleaseHeldDetonateKey()
         if (hudHoverShown) {
             try {
@@ -3600,7 +3630,7 @@ UpdateStatusHud() {
         StatusHudTextCtrl.Move(0, 0, curHudW, curHudH)
         StatusHudTextCtrl.Text := hudLabel
         StatusHudGui.BackColor := color
-        StatusHudGui.Show("x12 y12 w" curHudW " h" curHudH " NoActivate")
+        StatusHudGui.Show("x" . 狀態HUD_X . " y" . 狀態HUD_Y . " w" curHudW " h" curHudH " NoActivate")
         if (hudMode = "icon")
             WinSetRegion("0-0 W" . curHudW . " H" . curHudH . " E", "ahk_id " . StatusHudHwnd)
         else {
@@ -3736,6 +3766,8 @@ GetAnchorDisplayName(type, id) {
     }
     if (type = "skillHud")
         return "技能 HUD 槽位 #" . id . " 技能圖示"
+    if (type = "lowHp")
+        return "低血量／能量護盾警戒位置"
     return type . " #" . id
 }
 
@@ -4055,7 +4087,7 @@ AhkGetSettings(mainWv) {
     json .= "`"skillHudDragMode`":`"" . (skillHudDragMode ? 1 : 0) . "`","
     loop 3 {
         sl := (IsObject(skillHudSlots) && A_Index <= skillHudSlots.Length) ? skillHudSlots[A_Index] : { enabled: 0, key: "Off",
-            mode: "timer", anchorTrigger: "cooldown", sec: "8", style: "tile", png: "", pngScale: 100, tint: "", x: 0, y: 0, c: "", hudX: 24 + (A_Index - 1) * 64, hudY: 120 }
+            mode: "timer", anchorTrigger: "cooldown", sec: "8", style: "tile", png: "", pngScale: 100, tint: "", sfx: "", vol: 70, x: 0, y: 0, c: "", hudX: 24 + (A_Index - 1) * 64, hudY: 120 }
         json .= "`"shEnabled" . A_Index . "`":`"" . sl.enabled . "`","
         json .= "`"shKey" . A_Index . "`":`"" . EscapeJsonStr(sl.key) . "`","
         json .= "`"shMode" . A_Index . "`":`"" . EscapeJsonStr(sl.mode) . "`","
@@ -4065,12 +4097,22 @@ AhkGetSettings(mainWv) {
         json .= "`"shPng" . A_Index . "`":`"" . EscapeJsonStr(sl.png) . "`","
         json .= "`"shPngScale" . A_Index . "`":`"" . sl.pngScale . "`","
         json .= "`"shTint" . A_Index . "`":`"" . EscapeJsonStr(sl.tint) . "`","
+        json .= "`"shSfx" . A_Index . "`":`"" . EscapeJsonStr(sl.HasOwnProp("sfx") ? sl.sfx : "") . "`","
+        json .= "`"shVol" . A_Index . "`":`"" . (sl.HasOwnProp("vol") ? sl.vol : 70) . "`","
         json .= "`"shX" . A_Index . "`":`"" . sl.x . "`","
         json .= "`"shY" . A_Index . "`":`"" . sl.y . "`","
         json .= "`"shC" . A_Index . "`":`"" . EscapeJsonStr(sl.c) . "`","
         json .= "`"shHudX" . A_Index . "`":`"" . sl.hudX . "`","
         json .= "`"shHudY" . A_Index . "`":`"" . sl.hudY . "`","
     }
+    json .= "`"lowHpAlertEnabled`":`"" . lowHpAlertEnabled . "`","
+    json .= "`"lowHpAlertX`":`"" . lowHpAlertX . "`","
+    json .= "`"lowHpAlertY`":`"" . lowHpAlertY . "`","
+    json .= "`"lowHpAlertC`":`"" . EscapeJsonStr(lowHpAlertC) . "`","
+    json .= "`"lowHpAlertVisual`":`"" . lowHpAlertVisual . "`","
+    json .= "`"lowHpAlertSfx`":`"" . EscapeJsonStr(lowHpAlertSfx) . "`","
+    json .= "`"lowHpAlertVol`":`"" . lowHpAlertVol . "`","
+    json .= "`"lowHpAlertInterval`":`"" . lowHpAlertInterval . "`","
     json .= "`"craftScope`":`"" . EscapeJsonStr(洗詞範圍) . "`","
     json .= "`"craftMode`":`"" . EscapeJsonStr(洗詞模式) . "`","
     json .= "`"craftMatchLogic`":`"" . EscapeJsonStr(洗詞匹配邏輯) . "`","
@@ -6112,6 +6154,11 @@ OnRegexPresetClick(slotIdx, *) {
         ac := IniRead("sidtooldata.ini", sec, "C" . idx, "")
         if (ac = "ERROR")
             ac := ""
+        sfxPath := Trim(IniRead("sidtooldata.ini", sec, "音效" . idx, ""))
+        if (sfxPath = "ERROR")
+            sfxPath := ""
+        volStr := Trim(IniRead("sidtooldata.ini", sec, "音量" . idx, "70"))
+        volVal := (IsInteger(volStr) && Integer(volStr) >= 0 && Integer(volStr) <= 100) ? Integer(volStr) : 70
         hx := IniRead("sidtooldata.ini", sec, "HudX" . idx, String(24 + (idx - 1) * 66))
         hy := IniRead("sidtooldata.ini", sec, "HudY" . idx, "120")
         skillHudSlots.Push({
@@ -6124,6 +6171,8 @@ OnRegexPresetClick(slotIdx, *) {
             png: png,
             pngScale: psVal,
             tint: tintStr,
+            sfx: sfxPath,
+            vol: volVal,
             x: IsInteger(ax) ? Integer(ax) : 0,
             y: IsInteger(ay) ? Integer(ay) : 0,
             c: ac,
@@ -6164,14 +6213,14 @@ AhkToggleSkillHudMaster(mainWv, enabled) {
 }
 
 AhkSaveSkillHudConfig(mainWv, hudSize, e1, k1, m1, s1, st1, p1, hx1, hy1, e2, k2, m2, s2, st2, p2, hx2, hy2, e3, k3, m3,
-    s3, st3, p3, hx3, hy3, silent := 0, ps1 := 100, ps2 := 100, ps3 := 100, t1 := "", t2 := "", t3 := "", at1 := "cooldown", at2 := "cooldown", at3 := "cooldown") {
+    s3, st3, p3, hx3, hy3, silent := 0, ps1 := 100, ps2 := 100, ps3 := 100, t1 := "", t2 := "", t3 := "", at1 := "cooldown", at2 := "cooldown", at3 := "cooldown", sfx1 := "", sfx2 := "", sfx3 := "", vol1 := 70, vol2 := 70, vol3 := 70) {
     global
     sec := GetProfileIniSection("技能HUD")
     sz := IsInteger(Trim(hudSize)) ? Integer(Trim(hudSize)) : 54
     sz := Max(24, Min(512, sz))
     IniWrite(sz, "sidtooldata.ini", sec, "方格大小")
-    arr := [{ e: e1, k: k1, m: m1, at: at1, s: s1, st: st1, p: p1, ps: ps1, t: t1, hx: hx1, hy: hy1 }, { e: e2, k: k2, m: m2, at: at2, s: s2, st: st2, p: p2, ps: ps2, t: t2,
-        hx: hx2, hy: hy2 }, { e: e3, k: k3, m: m3, at: at3, s: s3, st: st3, p: p3, ps: ps3, t: t3, hx: hx3, hy: hy3 }
+    arr := [{ e: e1, k: k1, m: m1, at: at1, s: s1, st: st1, p: p1, ps: ps1, t: t1, sfx: sfx1, vol: vol1, hx: hx1, hy: hy1 }, { e: e2, k: k2, m: m2, at: at2, s: s2, st: st2, p: p2, ps: ps2, t: t2, sfx: sfx2, vol: vol2,
+        hx: hx2, hy: hy2 }, { e: e3, k: k3, m: m3, at: at3, s: s3, st: st3, p: p3, ps: ps3, t: t3, sfx: sfx3, vol: vol3, hx: hx3, hy: hy3 }
     ]
     loop 3 {
         idx := A_Index
@@ -6193,6 +6242,9 @@ AhkSaveSkillHudConfig(mainWv, hudSize, e1, k1, m1, s1, st1, p1, hx1, hy1, e2, k2
         else if (SubStr(tV, 1, 1) != "#")
             tV := "#" . tV
         IniWrite(tV, "sidtooldata.ini", sec, "顏色" . idx)
+        IniWrite(Trim(it.sfx), "sidtooldata.ini", sec, "音效" . idx)
+        volV := IsInteger(Trim(it.vol)) ? Max(0, Min(100, Integer(Trim(it.vol)))) : 70
+        IniWrite(volV, "sidtooldata.ini", sec, "音量" . idx)
         IniWrite(IsInteger(Trim(it.hx)) ? Integer(Trim(it.hx)) : (24 + (idx - 1) * 66), "sidtooldata.ini", sec, "HudX" .
         idx)
         IniWrite(IsInteger(Trim(it.hy)) ? Integer(Trim(it.hy)) : 120, "sidtooldata.ini", sec, "HudY" . idx)
@@ -6288,6 +6340,217 @@ AhkGetSkillHudImagePresets(mainWv) {
     }
     out .= "]"
     return out
+}
+
+AhkGetSoundPresets(mainWv) {
+    items := []
+    sndDir := A_ScriptDir . "\sound"
+    if (DirExist(sndDir)) {
+        for _, ext in ["ogg", "mp3", "wav"] {
+            loop files sndDir . "\*." . ext {
+                dispName := RegExReplace(A_LoopFileName, "\.[^.]+$", "")
+                items.Push({ name: dispName, file: A_LoopFileName, path: "sound\" . A_LoopFileName })
+            }
+        }
+    }
+    out := "["
+    for idx, it in items {
+        if (idx > 1)
+            out .= ","
+        out .= "{`"name`":`"" . EscapeJsonStr(it.name) . "`",`"file`":`"" . EscapeJsonStr(it.file) . "`",`"path`":`"" . EscapeJsonStr(it.path) . "`"}"
+    }
+    out .= "]"
+    return out
+}
+
+PlaySfxAudio(relPath, volPct := 70) {
+    if (Trim(relPath) = "")
+        return
+    fullPath := (InStr(relPath, ":\") || SubStr(relPath, 1, 2) = "\\") ? relPath : (A_ScriptDir . "\" . relPath)
+    if (!FileExist(fullPath))
+        return
+    fileUrl := "file:///" . StrReplace(fullPath, "\", "/")
+    v := IsInteger(volPct) ? Max(0, Min(100, Integer(volPct))) : 70
+    try {
+        WebCallJS("playSfxFile", fileUrl, v)
+    }
+}
+
+讀取低血警戒設定(*) {
+    global lowHpAlertEnabled, lowHpAlertX, lowHpAlertY, lowHpAlertC, lowHpAlertVisual, lowHpAlertSfx, lowHpAlertVol, lowHpAlertInterval, lowHpMissCount
+    sec := GetProfileIniSection("低血警戒")
+    enStr := Trim(IniRead("sidtooldata.ini", sec, "啟用", "0"))
+    lowHpAlertEnabled := (enStr = "1" || enStr = "true") ? 1 : 0
+    xStr := Trim(IniRead("sidtooldata.ini", sec, "X", "0"))
+    yStr := Trim(IniRead("sidtooldata.ini", sec, "Y", "0"))
+    lowHpAlertX := IsInteger(xStr) ? Integer(xStr) : 0
+    lowHpAlertY := IsInteger(yStr) ? Integer(yStr) : 0
+    cStr := Trim(IniRead("sidtooldata.ini", sec, "C", ""))
+    lowHpAlertC := (cStr = "ERROR") ? "" : cStr
+    visStr := Trim(IniRead("sidtooldata.ini", sec, "視覺紅框", "1"))
+    lowHpAlertVisual := (visStr = "0" || visStr = "false") ? 0 : 1
+    sfxStr := Trim(IniRead("sidtooldata.ini", sec, "音效", ""))
+    lowHpAlertSfx := (sfxStr = "ERROR") ? "" : sfxStr
+    volStr := Trim(IniRead("sidtooldata.ini", sec, "音量", "75"))
+    lowHpAlertVol := (IsInteger(volStr) && Integer(volStr) >= 0 && Integer(volStr) <= 100) ? Integer(volStr) : 75
+    ivStr := Trim(IniRead("sidtooldata.ini", sec, "間隔", "1500"))
+    lowHpAlertInterval := (IsInteger(ivStr) && Integer(ivStr) >= 300 && Integer(ivStr) <= 10000) ? Integer(ivStr) : 1500
+    lowHpMissCount := 0
+    if (lowHpAlertEnabled && lowHpAlertX > 0 && lowHpAlertY > 0 && lowHpAlertC != "")
+        SetTimer(UpdateLowHpAlertTimer, 120)
+    else {
+        SetTimer(UpdateLowHpAlertTimer, 0)
+        ShowLowHpBorderAlert(false)
+    }
+}
+
+AhkSaveLowHpAlertConfig(mainWv, enabled, visual, sfx, vol, intervalMs) {
+    global
+    sec := GetProfileIniSection("低血警戒")
+    enV := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
+    visV := (visual = 1 || visual = "1" || visual = "true") ? 1 : 0
+    volV := IsInteger(Trim(vol)) ? Max(0, Min(100, Integer(Trim(vol)))) : 75
+    ivV := IsInteger(Trim(intervalMs)) ? Max(300, Min(10000, Integer(Trim(intervalMs)))) : 1500
+    IniWrite(enV, "sidtooldata.ini", sec, "啟用")
+    IniWrite(visV, "sidtooldata.ini", sec, "視覺紅框")
+    IniWrite(Trim(sfx), "sidtooldata.ini", sec, "音效")
+    IniWrite(volV, "sidtooldata.ini", sec, "音量")
+    IniWrite(ivV, "sidtooldata.ini", sec, "間隔")
+    讀取低血警戒設定()
+}
+
+ShowLowHpBorderAlert(show, alpha := 185) {
+    global lowHpBorderGuis, lowHpBorderVisible
+    static cachedSw := 0, cachedSh := 0
+    if (!show) {
+        if (lowHpBorderVisible) {
+            for _, item in lowHpBorderGuis {
+                try item.g.Hide()
+            }
+            lowHpBorderVisible := false
+        }
+        return
+    }
+    sw := A_ScreenWidth
+    sh := A_ScreenHeight
+    if (lowHpBorderGuis.Length < 4 || cachedSw != sw || cachedSh != sh) {
+        for _, item in lowHpBorderGuis {
+            try {
+                item.g.Destroy()
+                if (item.hbm)
+                    DllCall("DeleteObject", "Ptr", item.hbm)
+            }
+        }
+        lowHpBorderGuis := []
+        cachedSw := sw
+        cachedSh := sh
+        EnsureSkillHudGdip()
+        dpiScale := A_ScreenDPI / 96.0
+        if (dpiScale < 1)
+            dpiScale := 1.0
+        edgeW := Max(64, Round(88 * dpiScale))
+        specs := [
+            { x: 0, y: 0, w: sw, h: edgeW, dir: 0 },           ; Top: opaque -> transparent
+            { x: 0, y: sh - edgeW, w: sw, h: edgeW, dir: 1 },  ; Bottom: transparent -> opaque
+            { x: 0, y: 0, w: edgeW, h: sh, dir: 2 },           ; Left: opaque -> transparent
+            { x: sw - edgeW, y: 0, w: edgeW, h: sh, dir: 3 }   ; Right: transparent -> opaque
+        ]
+        for _, sp in specs {
+            g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20 +E0x08000000 +E0x80000")
+            g.Show("x" . sp.x . " y" . sp.y . " w" . sp.w . " h" . sp.h . " NoActivate")
+            bi := Buffer(40, 0)
+            NumPut("UInt", 40, bi, 0), NumPut("Int", sp.w, bi, 4), NumPut("Int", -sp.h, bi, 8)
+            NumPut("UShort", 1, bi, 12), NumPut("UShort", 32, bi, 14)
+            pBits := 0
+            hbm := DllCall("CreateDIBSection", "Ptr", 0, "Ptr", bi, "UInt", 0, "Ptr*", &pBits, "Ptr", 0, "UInt", 0, "Ptr")
+            hdcS := DllCall("GetDC", "Ptr", 0, "Ptr")
+            hdcM := DllCall("CreateCompatibleDC", "Ptr", hdcS, "Ptr")
+            hOld := DllCall("SelectObject", "Ptr", hdcM, "Ptr", hbm, "Ptr")
+            pGfx := 0
+            if (DllCall("gdiplus\GdipCreateFromHDC", "Ptr", hdcM, "Ptr*", &pGfx, "Int") = 0 && pGfx) {
+                DllCall("gdiplus\GdipGraphicsClear", "Ptr", pGfx, "UInt", 0x00000000)
+                pt1 := Buffer(8, 0), pt2 := Buffer(8, 0)
+                c1 := 0xE6DC2626, c2 := 0x00DC2626
+                if (sp.dir = 0) {
+                    NumPut("Float", 0, "Float", 0, pt1)
+                    NumPut("Float", 0, "Float", sp.h, pt2)
+                }
+                else if (sp.dir = 1) {
+                    NumPut("Float", 0, "Float", 0, pt1)
+                    NumPut("Float", 0, "Float", sp.h, pt2)
+                    c1 := 0x00DC2626, c2 := 0xE6DC2626
+                }
+                else if (sp.dir = 2) {
+                    NumPut("Float", 0, "Float", 0, pt1)
+                    NumPut("Float", sp.w, "Float", 0, pt2)
+                }
+                else {
+                    NumPut("Float", 0, "Float", 0, pt1)
+                    NumPut("Float", sp.w, "Float", 0, pt2)
+                    c1 := 0x00DC2626, c2 := 0xE6DC2626
+                }
+                pBrush := 0
+                if (DllCall("gdiplus\GdipCreateLineBrush", "Ptr", pt1, "Ptr", pt2, "UInt", c1, "UInt", c2, "Int", 3, "Ptr*", &pBrush, "Int") = 0 && pBrush) {
+                    DllCall("gdiplus\GdipFillRectangleI", "Ptr", pGfx, "Ptr", pBrush, "Int", 0, "Int", 0, "Int", sp.w, "Int", sp.h)
+                    DllCall("gdiplus\GdipDeleteBrush", "Ptr", pBrush)
+                }
+                DllCall("gdiplus\GdipDeleteGraphics", "Ptr", pGfx)
+            }
+            DllCall("SelectObject", "Ptr", hdcM, "Ptr", hOld)
+            DllCall("DeleteDC", "Ptr", hdcM)
+            DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcS)
+            lowHpBorderGuis.Push({ g: g, x: sp.x, y: sp.y, w: sp.w, h: sp.h, hbm: hbm })
+        }
+    }
+    hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
+    hdcMem := DllCall("CreateCompatibleDC", "Ptr", hdcScreen, "Ptr")
+    for _, item in lowHpBorderGuis {
+        try {
+            item.g.Show("NoActivate")
+            hOld := DllCall("SelectObject", "Ptr", hdcMem, "Ptr", item.hbm, "Ptr")
+            ptDst := Buffer(8, 0), NumPut("Int", item.x, "Int", item.y, ptDst, 0)
+            szBuf := Buffer(8, 0), NumPut("Int", item.w, "Int", item.h, szBuf, 0)
+            ptSrc := Buffer(8, 0)
+            blend := (alpha << 16) | (1 << 24)
+            DllCall("UpdateLayeredWindow", "Ptr", item.g.Hwnd, "Ptr", hdcScreen, "Ptr", ptDst, "Ptr", szBuf, "Ptr", hdcMem, "Ptr", ptSrc, "UInt", 0, "UInt*", blend, "UInt", 2)
+            DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hOld)
+        }
+    }
+    DllCall("DeleteDC", "Ptr", hdcMem)
+    DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcScreen)
+    lowHpBorderVisible := true
+}
+
+UpdateLowHpAlertTimer(*) {
+    global lowHpAlertEnabled, lowHpAlertX, lowHpAlertY, lowHpAlertC, lowHpAlertVisual, lowHpAlertSfx, lowHpAlertVol
+    global lowHpAlertInterval, lowHpMissCount, lowHpLastSfxTick, skillHudDragMode
+    static pulsePhase := 0
+    if (!lowHpAlertEnabled || lowHpAlertX <= 0 || lowHpAlertY <= 0 || lowHpAlertC = "" || skillHudDragMode || !WinActive("ahk_group PoEGames")) {
+        lowHpMissCount := 0
+        ShowLowHpBorderAlert(false)
+        return
+    }
+    CoordMode("Pixel", "Screen")
+    curC := PixelGetColor(lowHpAlertX, lowHpAlertY)
+    if (!IsColorWithinTolerance(curC, lowHpAlertC, 24)) {
+        lowHpMissCount++
+        if (lowHpMissCount >= 2) {
+            if (lowHpAlertVisual) {
+                pulsePhase := Mod(pulsePhase + 1, 8)
+                alphaTable := [95, 135, 180, 225, 240, 210, 165, 115]
+                ShowLowHpBorderAlert(true, alphaTable[pulsePhase + 1])
+            }
+            nowTick := A_TickCount
+            if (lowHpAlertSfx != "" && (nowTick - lowHpLastSfxTick >= lowHpAlertInterval)) {
+                lowHpLastSfxTick := nowTick
+                PlaySfxAudio(lowHpAlertSfx, lowHpAlertVol)
+            }
+        }
+    }
+    else {
+        lowHpMissCount := 0
+        ShowLowHpBorderAlert(false)
+    }
 }
 
 CreateTgaThumbnailPng(tgaPath, outPngPath, thumbSize, pngClsidBuf) {
@@ -6774,6 +7037,7 @@ HideSkillHudOverlays() {
 
 AhkToggleSkillHudDrag(mainWv) {
     global skillHudDragMode, skillHudDraggingSlot, skillHudSlots, skillHudGuis, skillHudTxtCtrls, lastUISection
+    global StatusHudHwnd, 啟用狀態HUD
     newMode := !skillHudDragMode
     skillHudDragMode := newMode
     skillHudDraggingSlot := 0
@@ -6785,6 +7049,8 @@ AhkToggleSkillHudDrag(mainWv) {
             Hotkey("WheelDown", "Off")
         }
         HotIf()
+        if (StatusHudHwnd)
+            try WinSetExStyle("+0x20", "ahk_id " . StatusHudHwnd)
         DisarmOverlayCancelEsc()
         HideCaptureBanner()
     }
@@ -6797,7 +7063,7 @@ AhkToggleSkillHudDrag(mainWv) {
         skillHudTxtCtrls[A_Index] := ""
     }
     if (newMode) {
-        hasAny := false
+        hasAny := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
         if (IsObject(skillHudSlots)) {
             for _, sl in skillHudSlots {
                 if (sl.enabled)
@@ -6806,12 +7072,15 @@ AhkToggleSkillHudDrag(mainWv) {
         }
         if (!hasAny) {
             skillHudDragMode := false
-            ShowTip("⚠️ 請先開啟至少一個技能 HUD 槽位，再拖曳調整位置！", 3000)
+            ShowTip("⚠️ 請先開啟「漂浮狀態列」或任一技能 HUD 槽位，再調整位置！", 3000)
             return
         }
         mainWv.Hide()
         FocusGameForOverlay()
         ArmOverlayCancelEsc()
+        UpdateStatusHud()
+        if (StatusHudHwnd)
+            try WinSetExStyle("-0x20", "ahk_id " . StatusHudHwnd)
         UpdateSkillHudTimer()
         SetTimer(PollSkillHudDragTimer, 15)
         HotIf(IsMouseOverSkillHudSlot)
@@ -6820,11 +7089,12 @@ AhkToggleSkillHudDrag(mainWv) {
             Hotkey("WheelDown", SkillHudDrag_WheelDown, "On")
         }
         HotIf()
-        ShowCaptureBanner("🔓 技能 HUD 拖曳模式：左鍵拖曳移動｜滾輪調整大小｜按 [Esc] 鎖定返回")
+        ShowCaptureBanner("📐 統一調整浮層位置：左鍵拖曳「狀態膠囊」或「技能圖示」｜滾輪縮放圖示｜按 [Esc] 鎖定返回")
     }
     else {
         HideSkillHudOverlays()
-        ShowTip("🔒 已鎖定技能 HUD 位置並恢復點擊穿透", 2500)
+        UpdateStatusHud()
+        ShowTip("🔒 已鎖定所有浮層位置並恢復點擊穿透", 2500)
         OpenUISection(lastUISection != "" ? lastUISection : "combo")
     }
     SetTimer(DeferredSyncSkillHudUI, -60)
@@ -6844,7 +7114,7 @@ GetRawCursorPos(&mx, &my) {
 }
 
 GetSkillHudSlotAtCursor() {
-    global skillHudDragMode, skillHudGuis, skillHudSlots
+    global skillHudDragMode, skillHudGuis, skillHudSlots, StatusHudHwnd, 啟用狀態HUD
     if (!skillHudDragMode || !IsObject(skillHudSlots))
         return 0
     GetRawCursorPos(&mx, &my)
@@ -6865,6 +7135,16 @@ GetSkillHudSlotAtCursor() {
             }
         }
     }
+    if ((啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true") && StatusHudHwnd) {
+        if (DllCall("GetWindowRect", "Ptr", StatusHudHwnd, "Ptr", rc)) {
+            gx := NumGet(rc, 0, "Int")
+            gy := NumGet(rc, 4, "Int")
+            gr := NumGet(rc, 8, "Int")
+            gb := NumGet(rc, 12, "Int")
+            if (mx >= gx && mx <= gr && my >= gy && my <= gb)
+                return 99
+        }
+    }
     return 0
 }
 
@@ -6881,7 +7161,7 @@ SkillHudDrag_WheelDown(*) {
 }
 
 PollSkillHudDragTimer(*) {
-    global skillHudDragMode, skillHudDraggingSlot, skillHudGuis, skillHudSlots
+    global skillHudDragMode, skillHudDraggingSlot, skillHudGuis, skillHudSlots, StatusHudHwnd, 狀態HUD_X, 狀態HUD_Y
     static startMx := 0, startMy := 0, startGx := 0, startGy := 0
     if (!skillHudDragMode) {
         SetTimer(PollSkillHudDragTimer, 0)
@@ -6893,12 +7173,13 @@ PollSkillHudDragTimer(*) {
     if (lDown) {
         if (skillHudDraggingSlot = 0) {
             idx := GetSkillHudSlotAtCursor()
-            if (idx > 0 && IsObject(skillHudGuis[idx])) {
+            targetHwnd := (idx = 99) ? StatusHudHwnd : ((idx > 0 && IsObject(skillHudGuis[idx])) ? skillHudGuis[idx].Hwnd : 0)
+            if (targetHwnd) {
                 skillHudDraggingSlot := idx
                 startMx := curMx
                 startMy := curMy
                 rc := Buffer(16, 0)
-                if (DllCall("GetWindowRect", "Ptr", skillHudGuis[idx].Hwnd, "Ptr", rc)) {
+                if (DllCall("GetWindowRect", "Ptr", targetHwnd, "Ptr", rc)) {
                     startGx := NumGet(rc, 0, "Int")
                     startGy := NumGet(rc, 4, "Int")
                 }
@@ -6906,9 +7187,14 @@ PollSkillHudDragTimer(*) {
         }
         else {
             idx := skillHudDraggingSlot
-            if (IsObject(skillHudGuis[idx])) {
-                nx := startGx + (curMx - startMx)
-                ny := startGy + (curMy - startMy)
+            nx := startGx + (curMx - startMx)
+            ny := startGy + (curMy - startMy)
+            if (idx = 99 && StatusHudHwnd) {
+                狀態HUD_X := nx
+                狀態HUD_Y := ny
+                DllCall("SetWindowPos", "Ptr", StatusHudHwnd, "Ptr", 0, "Int", nx, "Int", ny, "Int", 0, "Int", 0, "UInt", 0x0015)
+            }
+            else if (IsObject(skillHudGuis[idx])) {
                 if (IsObject(skillHudSlots) && idx <= skillHudSlots.Length) {
                     skillHudSlots[idx].hudX := nx
                     skillHudSlots[idx].hudY := ny
@@ -6930,7 +7216,16 @@ PollSkillHudDragTimer(*) {
     else if (skillHudDraggingSlot > 0) {
         idx := skillHudDraggingSlot
         skillHudDraggingSlot := 0
-        if (IsObject(skillHudGuis[idx]) && IsObject(skillHudSlots) && idx <= skillHudSlots.Length) {
+        if (idx = 99 && StatusHudHwnd) {
+            rc := Buffer(16, 0)
+            if (DllCall("GetWindowRect", "Ptr", StatusHudHwnd, "Ptr", rc)) {
+                狀態HUD_X := NumGet(rc, 0, "Int")
+                狀態HUD_Y := NumGet(rc, 4, "Int")
+                IniWrite(狀態HUD_X, "sidtooldata.ini", "介面設定", "狀態HUD_X")
+                IniWrite(狀態HUD_Y, "sidtooldata.ini", "介面設定", "狀態HUD_Y")
+            }
+        }
+        else if (IsObject(skillHudGuis[idx]) && IsObject(skillHudSlots) && idx <= skillHudSlots.Length) {
             rc := Buffer(16, 0)
             if (DllCall("GetWindowRect", "Ptr", skillHudGuis[idx].Hwnd, "Ptr", rc)) {
                 nx := NumGet(rc, 0, "Int")
@@ -7014,7 +7309,7 @@ AhkTestSkillHudSlot(mainWv, slotIdx) {
 }
 
 UpdateSkillHudTimer(*) {
-    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudWasReady, skillHudGuis, skillHudTxtCtrls,
+    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudWasReady, skillHudLastSfxTick, skillHudGuis, skillHudTxtCtrls,
         skillHudSize, skillHudDragMode, skillHudDraggingSlot, skillHudTestSlot, skillHudTestEndTick, mainWv
     static curInterval := 80
     if (skillHudDragMode && GetKeyState("Esc", "P")) {
@@ -7069,11 +7364,23 @@ UpdateSkillHudTimer(*) {
             if (hasAnchor) {
                 curC := PixelGetColor(sl.x, sl.y)
                 isReady := IsColorWithinTolerance(curC, sl.c, 20)
-                if (skillHudWasReady[idx] && !isReady && durSec > 0) {
-                    skillHudStartTick[idx] := nowTick
-                    skillHudEndTick[idx] := nowTick + Round(durSec * 1000)
+                sfxPath := sl.HasOwnProp("sfx") ? sl.sfx : ""
+                sfxVol := sl.HasOwnProp("vol") ? sl.vol : 70
+                if (skillHudWasReady[idx] && !isReady) {
+                    if (durSec > 0) {
+                        skillHudStartTick[idx] := nowTick
+                        skillHudEndTick[idx] := nowTick + Round(durSec * 1000)
+                    }
+                    if (trigMode = "cooldown" && sfxPath != "" && (nowTick - skillHudLastSfxTick[idx] >= 400)) {
+                        skillHudLastSfxTick[idx] := nowTick
+                        PlaySfxAudio(sfxPath, sfxVol)
+                    }
                 }
                 else if (isReady) {
+                    if (!skillHudWasReady[idx] && trigMode = "ready" && sfxPath != "" && (nowTick - skillHudLastSfxTick[idx] >= 400)) {
+                        skillHudLastSfxTick[idx] := nowTick
+                        PlaySfxAudio(sfxPath, sfxVol)
+                    }
                     skillHudEndTick[idx] := 0
                 }
                 skillHudWasReady[idx] := isReady
