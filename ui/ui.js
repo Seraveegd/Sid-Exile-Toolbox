@@ -344,9 +344,9 @@ function syncDataFromAHK() {
             regexName5: 'regexName5', regexPattern5: 'regexPattern5',
             regexName6: 'regexName6', regexPattern6: 'regexPattern6',
             skillHudSize: 'skillHudSize',
-            shEnabled1: 'shEnabled1', shKey1: 'shKey1', shMode1: 'shMode1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
-            shEnabled2: 'shEnabled2', shKey2: 'shKey2', shMode2: 'shMode2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
-            shEnabled3: 'shEnabled3', shKey3: 'shKey3', shMode3: 'shMode3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shHudX3: 'shHudX3', shHudY3: 'shHudY3'
+            shEnabled1: 'shEnabled1', shKey1: 'shKey1', shMode1: 'shMode1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
+            shEnabled2: 'shEnabled2', shKey2: 'shKey2', shMode2: 'shMode2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
+            shEnabled3: 'shEnabled3', shKey3: 'shKey3', shMode3: 'shMode3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shHudX3: 'shHudX3', shHudY3: 'shHudY3'
         };
 
         Object.keys(fieldMap).forEach(function (key) {
@@ -376,7 +376,6 @@ function syncDataFromAHK() {
         if (data.clearBagIgnoreSlots !== undefined) {
             loadClearBagIgnoreSlots(data.clearBagIgnoreSlots);
         }
-        loadSkillHudImagePresets();
         for (var shi = 1; shi <= 3; shi++) {
             var shStEl = document.getElementById('shAnchorStatus' + shi);
             if (shStEl) {
@@ -385,11 +384,11 @@ function syncDataFromAHK() {
                 shStEl.textContent = (sx > 0 && sy > 0) ? ('✓ ' + sx + ', ' + sy) : '未定位';
                 shStEl.className = (sx > 0 && sy > 0) ? 'small text-success' : 'small text-secondary';
             }
-            var shPreEl = document.getElementById('shPreset' + shi);
-            var shPngEl = document.getElementById('shPng' + shi);
-            if (shPreEl && shPngEl) {
-                shPreEl.value = shPngEl.value || '';
-                if (shPreEl.selectedIndex < 0) shPreEl.selectedIndex = 0;
+            var shTVal = safeValue(data['shTint' + shi]);
+            var shColorEl = document.getElementById('shTintColor' + shi);
+            if (shColorEl) {
+                shColorEl.value = /^#[0-9A-Fa-f]{6}$/.test(shTVal) ? shTVal : '#ffffff';
+                shColorEl.style.opacity = shTVal ? '1' : '0.45';
             }
         }
         var btnDrag = document.getElementById('btnToggleSkillHudDrag');
@@ -1356,37 +1355,102 @@ function saveRegexPresetsConfig(silent) {
     if (!silent) showSaveToast('✓ Regex 快捷設定已儲存');
 }
 
-var skillHudPresetsLoaded = false;
-function loadSkillHudImagePresets() {
-    if (skillHudPresetsLoaded || typeof ahk === 'undefined') return;
-    try {
-        var jsonStr = ahk.AhkGetSkillHudImagePresets();
-        if (!jsonStr) return;
-        var items = JSON.parse(jsonStr);
-        var sels = document.querySelectorAll('.skill-hud-preset-select');
-        Array.prototype.forEach.call(sels, function (sel) {
-            while (sel.options.length > 1) sel.remove(1);
-            for (var i = 0; i < items.length; i++) {
-                var opt = document.createElement('option');
-                opt.value = items[i].path;
-                opt.textContent = items[i].label;
-                sel.appendChild(opt);
-            }
-        });
-        skillHudPresetsLoaded = true;
-    } catch (e) {}
+var skillHudGalleryItems = null;
+var skillHudGalleryTargetSlot = 1;
+
+function openSkillHudGallery(slotIdx) {
+    skillHudGalleryTargetSlot = slotIdx;
+    if (!skillHudGalleryItems && typeof ahk !== 'undefined') {
+        try {
+            var jsonStr = ahk.AhkGetSkillHudImagePresets();
+            if (jsonStr) skillHudGalleryItems = JSON.parse(jsonStr);
+        } catch (e) { skillHudGalleryItems = []; }
+    }
+    var searchEl = document.getElementById('skillHudGallerySearch');
+    if (searchEl) searchEl.value = '';
+    renderSkillHudGallery(skillHudGalleryItems || []);
+    var modalEl = document.getElementById('skillHudGalleryModal');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } else if (modalEl) {
+        modalEl.style.display = 'block';
+        modalEl.classList.add('show');
+    }
 }
 
-function onSkillHudPresetSelect(slotIdx) {
-    var preEl = document.getElementById('shPreset' + slotIdx);
-    var pngEl = document.getElementById('shPng' + slotIdx);
-    var stEl = document.getElementById('shStyle' + slotIdx);
-    if (!preEl || !pngEl) return;
-    if (preEl.value) {
-        pngEl.value = preEl.value;
-        if (stEl) stEl.value = 'png';
-        saveSkillHudConfig(true);
+function closeSkillHudGallery() {
+    var modalEl = document.getElementById('skillHudGalleryModal');
+    if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    } else if (modalEl) {
+        modalEl.style.display = 'none';
+        modalEl.classList.remove('show');
     }
+}
+
+function filterSkillHudGallery() {
+    var q = (document.getElementById('skillHudGallerySearch') ? document.getElementById('skillHudGallerySearch').value : '').toLowerCase().trim();
+    var all = skillHudGalleryItems || [];
+    if (!q) {
+        renderSkillHudGallery(all);
+        return;
+    }
+    var filtered = [];
+    for (var i = 0; i < all.length; i++) {
+        if ((all[i].name || '').toLowerCase().indexOf(q) !== -1) filtered.push(all[i]);
+    }
+    renderSkillHudGallery(filtered);
+}
+
+function renderSkillHudGallery(items) {
+    var grid = document.getElementById('skillHudGalleryGrid');
+    var cntEl = document.getElementById('skillHudGalleryCount');
+    if (cntEl) cntEl.textContent = '共 ' + items.length + ' 張圖示';
+    if (!grid) return;
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var imgTag = it.thumb
+            ? '<img src="' + escapeHtmlBasic(it.thumb) + '" style="width:48px;height:48px;object-fit:contain;">'
+            : '<span class="text-secondary small">無縮圖</span>';
+        html += '<div class="col">'
+            + '<button type="button" class="btn btn-dark border-secondary-subtle w-100 p-2 d-flex flex-column align-items-center gap-1" '
+            + 'data-path="' + escapeHtmlBasic(it.path) + '" onclick="pickSkillHudGalleryItem(this.getAttribute(\'data-path\'))">'
+            + '<div class="d-flex align-items-center justify-content-center rounded bg-black bg-opacity-50" style="width:56px;height:56px;">' + imgTag + '</div>'
+            + '<div class="small text-light text-truncate w-100" style="font-size:11px;" title="' + escapeHtmlBasic(it.name) + '">' + escapeHtmlBasic(it.name) + '</div>'
+            + '</button></div>';
+    }
+    grid.innerHTML = html;
+}
+
+function pickSkillHudGalleryItem(relPath) {
+    var idx = skillHudGalleryTargetSlot || 1;
+    var pngEl = document.getElementById('shPng' + idx);
+    var stEl = document.getElementById('shStyle' + idx);
+    if (pngEl) pngEl.value = relPath || '';
+    if (stEl) stEl.value = 'png';
+    saveSkillHudConfig(true);
+    closeSkillHudGallery();
+}
+
+function onSkillHudTintChange(slotIdx) {
+    var cEl = document.getElementById('shTintColor' + slotIdx);
+    var tEl = document.getElementById('shTint' + slotIdx);
+    if (!cEl || !tEl) return;
+    tEl.value = cEl.value;
+    cEl.style.opacity = '1';
+    saveSkillHudConfig(true);
+}
+
+function clearSkillHudTint(slotIdx) {
+    var cEl = document.getElementById('shTintColor' + slotIdx);
+    var tEl = document.getElementById('shTint' + slotIdx);
+    if (tEl) tEl.value = '';
+    if (cEl) {
+        cEl.value = '#ffffff';
+        cEl.style.opacity = '0.45';
+    }
+    saveSkillHudConfig(true);
 }
 
 function toggleSkillHudDragMode() {
@@ -1405,7 +1469,8 @@ function saveSkillHudConfig(silent) {
         c('shEnabled2'), g('shKey2') || 'Off', g('shMode2') || 'timer', g('shSec2') || '8', g('shStyle2') || 'tile', g('shPng2'), g('shHudX2') || '90', g('shHudY2') || '120',
         c('shEnabled3'), g('shKey3') || 'Off', g('shMode3') || 'timer', g('shSec3') || '8', g('shStyle3') || 'tile', g('shPng3'), g('shHudX3') || '156', g('shHudY3') || '120',
         silent ? 1 : 0,
-        g('shPngScale1') || '100', g('shPngScale2') || '100', g('shPngScale3') || '100'
+        g('shPngScale1') || '100', g('shPngScale2') || '100', g('shPngScale3') || '100',
+        g('shTint1'), g('shTint2'), g('shTint3')
     );
     showSaveToast();
 }

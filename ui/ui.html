@@ -1680,11 +1680,14 @@
                   <span id="shAnchorStatus1" class="small text-secondary">未定位</span>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <select id="shPreset1" class="form-select form-select-sm skill-hud-preset-select" style="width: 220px;" onchange="onSkillHudPresetSelect(1)">
-                    <option value="">-- 選擇內建圖庫 (WeakAuras) --</option>
-                  </select>
+                  <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="openSkillHudGallery(1)">🎨 圖庫九宮格</button>
                   <input type="text" id="shPng1" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
                   <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(1)">🖼️ 瀏覽</button>
+                  <div class="d-flex align-items-center gap-1">
+                    <input type="color" id="shTintColor1" class="form-control form-control-color form-control-sm" style="width: 32px; height: 28px; padding: 2px;" value="#ffffff" title="自訂圖案染色" onchange="onSkillHudTintChange(1)">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" style="font-size: 11px;" title="恢復原色" onclick="clearSkillHudTint(1)">原色</button>
+                    <input type="hidden" id="shTint1" value="">
+                  </div>
                   <span class="small text-secondary">縮放%</span>
                   <input type="number" id="shPngScale1" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
                   <span class="small text-secondary">X/Y</span>
@@ -1714,11 +1717,14 @@
                   <span id="shAnchorStatus2" class="small text-secondary">未定位</span>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <select id="shPreset2" class="form-select form-select-sm skill-hud-preset-select" style="width: 220px;" onchange="onSkillHudPresetSelect(2)">
-                    <option value="">-- 選擇內建圖庫 (WeakAuras) --</option>
-                  </select>
+                  <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="openSkillHudGallery(2)">🎨 圖庫九宮格</button>
                   <input type="text" id="shPng2" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
                   <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(2)">🖼️ 瀏覽</button>
+                  <div class="d-flex align-items-center gap-1">
+                    <input type="color" id="shTintColor2" class="form-control form-control-color form-control-sm" style="width: 32px; height: 28px; padding: 2px;" value="#ffffff" title="自訂圖案染色" onchange="onSkillHudTintChange(2)">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" style="font-size: 11px;" title="恢復原色" onclick="clearSkillHudTint(2)">原色</button>
+                    <input type="hidden" id="shTint2" value="">
+                  </div>
                   <span class="small text-secondary">縮放%</span>
                   <input type="number" id="shPngScale2" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
                   <span class="small text-secondary">X/Y</span>
@@ -1748,11 +1754,14 @@
                   <span id="shAnchorStatus3" class="small text-secondary">未定位</span>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <select id="shPreset3" class="form-select form-select-sm skill-hud-preset-select" style="width: 220px;" onchange="onSkillHudPresetSelect(3)">
-                    <option value="">-- 選擇內建圖庫 (WeakAuras) --</option>
-                  </select>
+                  <button type="button" class="btn btn-outline-info btn-sm text-nowrap" onclick="openSkillHudGallery(3)">🎨 圖庫九宮格</button>
                   <input type="text" id="shPng3" class="form-control form-control-sm flex-grow-1" placeholder="自訂 PNG / TGA 路徑（預設原圖大小）" onchange="saveSkillHudConfig(true)">
                   <button type="button" class="btn btn-outline-secondary btn-sm" onclick="ahk.AhkBrowseSkillHudPng(3)">🖼️ 瀏覽</button>
+                  <div class="d-flex align-items-center gap-1">
+                    <input type="color" id="shTintColor3" class="form-control form-control-color form-control-sm" style="width: 32px; height: 28px; padding: 2px;" value="#ffffff" title="自訂圖案染色" onchange="onSkillHudTintChange(3)">
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" style="font-size: 11px;" title="恢復原色" onclick="clearSkillHudTint(3)">原色</button>
+                    <input type="hidden" id="shTint3" value="">
+                  </div>
                   <span class="small text-secondary">縮放%</span>
                   <input type="number" id="shPngScale3" class="form-control form-control-sm" style="width: 72px;" min="20" max="400" value="100" onchange="saveSkillHudConfig(true)">
                   <span class="small text-secondary">X/Y</span>
@@ -2437,6 +2446,26 @@
           <h4 class="fw-bold mb-3 text-light">工具將於 3 秒後結束</h4>
           <p class="mb-2 text-secondary">ლ(・ω・ლ) 摸摸，感謝使用！</p>
           <p class="mb-0 text-warning small">⚠️ 誤觸嗎？3 秒內按下 <kbd>Esc</kbd> 可立即取消離開</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 圖庫九宮格選擇彈跳視窗 -->
+  <div id="skillHudGalleryModal" class="modal fade" tabindex="-1" role="dialog" style="display: none;">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
+      <div class="modal-content text-light border-secondary">
+        <div class="modal-header py-2">
+          <h6 class="modal-title text-info fw-bold mb-0">🎨 選擇技能／Buff 圖示（WeakAuras & Image 圖庫）</h6>
+          <button type="button" class="btn-close btn-close-white" onclick="closeSkillHudGallery()"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <input type="text" id="skillHudGallerySearch" class="form-control form-control-sm flex-grow-1"
+              placeholder="🔍 搜尋檔名（例如 Circle, Ring, Square, Glow...）" oninput="filterSkillHudGallery()">
+            <span id="skillHudGalleryCount" class="small text-secondary text-nowrap"></span>
+          </div>
+          <div id="skillHudGalleryGrid" class="row row-cols-3 row-cols-sm-4 row-cols-md-6 g-2"></div>
         </div>
       </div>
     </div>
