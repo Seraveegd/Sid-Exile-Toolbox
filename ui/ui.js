@@ -348,7 +348,7 @@ function syncDataFromAHK() {
             shEnabled1: 'shEnabled1', shAnchorTrigger1: 'shAnchorTrigger1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shSfx1: 'shSfx1', shVol1: 'shVol1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
             shEnabled2: 'shEnabled2', shAnchorTrigger2: 'shAnchorTrigger2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shSfx2: 'shSfx2', shVol2: 'shVol2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
             shEnabled3: 'shEnabled3', shAnchorTrigger3: 'shAnchorTrigger3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shSfx3: 'shSfx3', shVol3: 'shVol3', shHudX3: 'shHudX3', shHudY3: 'shHudY3',
-            lowHpAlertEnabled: 'lowHpAlertEnabled', lowHpAlertVisual: 'lowHpAlertVisual', lowHpAlertSfx: 'lowHpAlertSfx', lowHpAlertVol: 'lowHpAlertVol', lowHpAlertInterval: 'lowHpAlertInterval'
+            lowHpAlertEnabled: 'lowHpAlertEnabled', lowHpAlertVisual: 'lowHpAlertVisual', lowHpSafeZoneMute: 'lowHpSafeZoneMute', lowHpAlertSfx: 'lowHpAlertSfx', lowHpAlertVol: 'lowHpAlertVol', lowHpAlertInterval: 'lowHpAlertInterval'
         };
 
         ensureSoundPresetsPopulated();
@@ -575,6 +575,24 @@ function updateSystemStatusUI(data) {
             adminBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
             adminBadge.textContent = data.isAdmin ? '🛡️ 系統管理員權限' : '🛡️ 權限正常';
             btnAdmin.style.display = 'none';
+        }
+    }
+    var logBadge = document.getElementById('statusClientLogBadge');
+    if (logBadge) {
+        var logPath = safeValue(data.clientLogPath);
+        var zoneName = safeValue(data.clientLogZone);
+        if (logPath) {
+            logBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+            logBadge.title = '監聽檔案：' + logPath;
+            if (zoneName) {
+                logBadge.textContent = '📜 日誌已監聽｜📍 ' + zoneName + (data.safeZoneIsSafe ? ' (安全區)' : ' (戰鬥區)');
+            } else {
+                logBadge.textContent = '📜 日誌已監聽（等待切換區域紀錄）';
+            }
+        } else {
+            logBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle';
+            logBadge.title = '尚未偵測到遊戲目錄下的 logs\\Client.txt，可點擊右側按鈕手動指定';
+            logBadge.textContent = '📜 Client.txt：未偵測（請開啟遊戲或手動指定）';
         }
     }
     var loopBadge = document.getElementById('loopCardStateBadge');
@@ -1886,6 +1904,7 @@ function onLowHpAlertFieldChange() {
     if (typeof ahk === 'undefined') return;
     var en = document.getElementById('lowHpAlertEnabled');
     var vis = document.getElementById('lowHpAlertVisual');
+    var mute = document.getElementById('lowHpSafeZoneMute');
     var sfx = document.getElementById('lowHpAlertSfx');
     var vol = document.getElementById('lowHpAlertVol');
     var iv = document.getElementById('lowHpAlertInterval');
@@ -1894,9 +1913,17 @@ function onLowHpAlertFieldChange() {
         vis ? vis.value : '1',
         sfx ? sfx.value : '',
         vol ? (vol.value || '75') : '75',
-        iv ? (iv.value || '1500') : '1500'
+        iv ? (iv.value || '1500') : '1500',
+        (mute && mute.checked) ? 1 : 0
     );
     showSaveToast();
+}
+
+function testLowHpAlert() {
+    if (typeof ahk === 'undefined') return;
+    try {
+        ahk.AhkTestLowHpAlert();
+    } catch (e) {}
 }
 
 function saveClearBagConfig(silent) {

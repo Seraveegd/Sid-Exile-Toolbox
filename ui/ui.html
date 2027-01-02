@@ -112,6 +112,11 @@
                   遊戲模式</span>
                 <span id="statusAdminBadge"
                   class="badge bg-success-subtle text-success border border-success-subtle">🛡️ 權限正常</span>
+                <span id="statusClientLogBadge"
+                  class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">📜 Client.txt：偵測中...</span>
+                <button type="button" id="btnBrowseClientLog" class="btn btn-outline-secondary btn-sm py-0 px-2"
+                  style="font-size: 12px;" onclick="ahk.AhkBrowseClientLog()" title="手動指定遊戲 logs\Client.txt 位置">📂
+                  指定日誌</button>
               </div>
               <button type="button" id="btnRestartAdmin" class="btn btn-danger btn-sm py-0 px-2" style="display: none;"
                 onclick="restartAsAdmin()">🛡️ 以管理員重啟</button>
@@ -1776,10 +1781,12 @@
                   <div class="row g-2 mb-2 align-items-end">
                     <div class="col-12 col-md-4">
                       <label class="form-label mb-1 small text-secondary">F7 技能格定位（主動偵測）</label>
-                      <div class="d-flex align-items-center gap-2">
+                      <div class="d-flex align-items-center gap-1">
                         <button type="button" class="btn btn-capture btn-sm text-nowrap"
                           onclick="ahk.StartAnchorCapture('skillHud', 1)">📍 F7抓技能格</button>
-                        <span id="shAnchorStatus1" class="small text-secondary text-truncate">未定位</span>
+                        <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" title="視覺化預覽此定位點"
+                          onclick="previewAnchorPoint('skillHud', 1)">👁️</button>
+                        <span id="shAnchorStatus1" class="small text-secondary text-truncate ms-1">未定位</span>
                       </div>
                     </div>
                     <div class="col-6 col-md-4">
@@ -1906,10 +1913,12 @@
                   <div class="row g-2 mb-2 align-items-end">
                     <div class="col-12 col-md-4">
                       <label class="form-label mb-1 small text-secondary">F7 技能格定位（主動偵測）</label>
-                      <div class="d-flex align-items-center gap-2">
+                      <div class="d-flex align-items-center gap-1">
                         <button type="button" class="btn btn-capture btn-sm text-nowrap"
                           onclick="ahk.StartAnchorCapture('skillHud', 2)">📍 F7抓技能格</button>
-                        <span id="shAnchorStatus2" class="small text-secondary text-truncate">未定位</span>
+                        <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" title="視覺化預覽此定位點"
+                          onclick="previewAnchorPoint('skillHud', 2)">👁️</button>
+                        <span id="shAnchorStatus2" class="small text-secondary text-truncate ms-1">未定位</span>
                       </div>
                     </div>
                     <div class="col-6 col-md-4">
@@ -2036,10 +2045,12 @@
                   <div class="row g-2 mb-2 align-items-end">
                     <div class="col-12 col-md-4">
                       <label class="form-label mb-1 small text-secondary">F7 技能格定位（主動偵測）</label>
-                      <div class="d-flex align-items-center gap-2">
+                      <div class="d-flex align-items-center gap-1">
                         <button type="button" class="btn btn-capture btn-sm text-nowrap"
                           onclick="ahk.StartAnchorCapture('skillHud', 3)">📍 F7抓技能格</button>
-                        <span id="shAnchorStatus3" class="small text-secondary text-truncate">未定位</span>
+                        <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" title="視覺化預覽此定位點"
+                          onclick="previewAnchorPoint('skillHud', 3)">👁️</button>
+                        <span id="shAnchorStatus3" class="small text-secondary text-truncate ms-1">未定位</span>
                       </div>
                     </div>
                     <div class="col-6 col-md-4">
@@ -2154,10 +2165,12 @@
               <div class="row g-2 mb-2 align-items-end">
                 <div class="col-12 col-md-5">
                   <label class="form-label mb-1 small text-secondary">F7 警戒高度定位</label>
-                  <div class="d-flex align-items-center gap-2">
+                  <div class="d-flex align-items-center gap-1">
                     <button type="button" class="btn btn-capture btn-sm text-nowrap"
                       onclick="ahk.StartAnchorCapture('lowHp', 1)">📍 F7抓警戒高度</button>
-                    <span id="lowHpAnchorStatus" class="small text-secondary text-truncate">未定位</span>
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" title="視覺化預覽此定位點"
+                      onclick="previewAnchorPoint('lowHp', 1)">👁️</button>
+                    <span id="lowHpAnchorStatus" class="small text-secondary text-truncate ms-1">未定位</span>
                   </div>
                 </div>
                 <div class="col-6 col-md-4">
@@ -2173,7 +2186,7 @@
                     max="10000" step="100" value="1500" onchange="onLowHpAlertFieldChange()">
                 </div>
               </div>
-              <div class="d-flex flex-wrap align-items-center gap-2 pt-1 border-top border-secondary-subtle">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2 pt-1 border-top border-secondary-subtle">
                 <span class="small text-secondary">🔊 警戒音效：</span>
                 <select id="lowHpAlertSfx" class="form-select form-select-sm sfx-select" style="width: 220px;"
                   onchange="onLowHpAlertFieldChange()"></select>
@@ -2182,7 +2195,15 @@
                 <span class="small text-secondary ms-1">音量%</span>
                 <input type="number" id="lowHpAlertVol" class="form-control form-control-sm" style="width: 68px;"
                   min="0" max="100" value="75" onchange="onLowHpAlertFieldChange()">
+                <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 ms-auto text-nowrap"
+                  onclick="testLowHpAlert()">▶ 測試紅暈 (2.5秒)</button>
               </div>
+              <label class="custom-check-row mb-0" for="lowHpSafeZoneMute">
+                <input class="ui-hidden-check" type="checkbox" id="lowHpSafeZoneMute" data-custom-autosave="1"
+                  onchange="onLowHpAlertFieldChange()">
+                <span class="ui-check-box"></span>
+                <span class="ui-check-text">🏕️ 進入藏身處／城鎮自動靜音不閃爍（出圖進入戰鬥區域即刻恢復警戒）</span>
+              </label>
             </div>
           </div>
         </div>

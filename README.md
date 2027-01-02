@@ -45,11 +45,13 @@ This toolbox provides a variety of auxiliary features to help players enjoy Path
 
 **Advanced Settings**:
 - **Tray Icon / `F10` Hotkey**: Open the resolution-aware WebViewToo UI (**automatic PoE 1 / PoE 2 profile separation** & tray quick switches)
-  - Overview & Quick Switches (global preferences: WASD protection, Hideout auto-pause, dark translucent Capsule/Icon HUD, silent startup, WebView2 UI scale + one-click master switches)
+  - Overview & Quick Switches (global preferences: WASD protection, Hideout auto-pause, dark translucent Capsule/Icon HUD, silent startup, WebView2 UI scale, unified HUD overlay positioning + collapsible feature cards & one-click master switches)
   - Hotkeys & Guides (customizable keyboard/mouse side-button hotkeys, F4 inspect, Tujen / Gem Swap / PoE 2 bench quick guides)
-  - Coordinate & color anchors (**F7** capture with top translucent guide banner + **👁️ visual dot & label overlay preview**)
-  - Inventory cleanup settings (ignore matrix, 9-point empty-bag color calibration & tolerance selector, PoE 1 portal scroll refill)
-  - Flask trigger settings (3 trigger modes + independent Cooldown Guard switch) & Merged Skill Combo / Cycling skills (automatic Hideout/Town pause via `Client.txt`)
+  - Coordinate & color anchors (**F7** capture with top translucent guide banner, smart missing-item batch capture with Tab skip, and **👁️ visual dot & label overlay preview**)
+  - Inventory cleanup settings (ignore matrix, 9-point empty-bag color calibration & dry-run **👁️ scan preview**, tolerance selector, PoE 1 portal scroll refill, and **🗺️ Regex Quick Bar** with `poe.re` / `poe2.re` links)
+  - Flask trigger settings (3 trigger modes + independent Cooldown Guard switch) & Skill Combo / Cycling skills (automatic Hideout/Town pause via `Client.txt`)
+  - **⏳ Skill / Buff Visual & Sound HUD** (3 active F7-detected slots, ready/cooldown trigger modes, tile & WeakAuras `.tga`/`.png` top-down fade, `.ogg`/`.mp3` sound alerts, wheel zoom & drag positioning)
+  - **🔔 Alerts & Reminders** (Low HP / ES pixel threshold alert with screen-edge red vignette pulse, sound alert, safe-zone mute & test preview)
   - Mouse auto-click & Auto detonate mines (**PoE 1** mines auto-hidden under PoE 2)
   - Auto crafting (**PoE 1**, **F6**) & Waystone/Base crafting (**PoE 2**, **F6**) with **🧪 dry-run rule scanner**
   - External links: [Exile Appraiser](https://github.com/Hsiung-Shao/exile-appraiser), Sid's original website, and this [Fork repository](https://github.com/Seraveegd/Sid-Exile-Toolbox)
@@ -106,8 +108,9 @@ Press **F7** (or click **📍 Capture** in UI → **📍 座標與顏色定位�
 
 | # / Group | Description |
 |-----------|-------------|
-| 5 & 6 | Enter dialog box (1)(2) black background (auto-detects chat/typing mode) |
-| Bag 1 & 2 | Inventory top-left & bottom-right slots (builds the 5×12 grid) |
+| Dialog (1 & 2) | Enter dialog box (1)(2) black background (auto-detects chat/typing mode) |
+| Bag (1 & 2) | Inventory top-left & bottom-right slots (builds the 5×12 grid) |
+| Skill HUD / Low HP | Active F7 skill-slot detection & Low HP / ES threshold pixel |
 | PoE 1 / PoE 2 Benches | Tujen Haggle, Gem Swap, PoE 1 Currency/Crafting, PoE 2 Salvage / Reforge / Waystone currencies |
 
 Settings are stored in `sidtooldata.ini`, with automatic separate sections for **PoE 1** and **PoE 2**.
@@ -119,9 +122,10 @@ Settings are stored in `sidtooldata.ini`, with automatic separate sections for *
 | File | Purpose |
 |------|---------|
 | `Sid-Exile-Toolbox.ahk` | Main AutoHotkey v2.0 script |
-| `Sid-Exile-Toolbox.exe` | Compiled standalone executable |
-| `Lib/WebViewToo.ahk` | Edge WebView2 GUI bridge |
-| `ui/` | Bootstrap 5.3 UI (`ui.html`, `ui.css`, `ui.js`, `vendor/`) |
+| `Sid-Exile-Toolbox.exe` | Compiled standalone executable (bundles `ui/`, `Image/`, `Sound/`) |
+| `Lib/` | Edge WebView2 bridge (`WebViewToo.ahk`, `WebView2.ahk`) & `BundledAssets.ahk` |
+| `ui/` | Bootstrap 5.3 UI (`ui.html`, `ui.css`, `ui.js`, `bootstrap.min.*`) |
+| `Image/` & `Sound/` | Built-in WeakAuras `.tga` textures (145) & `.ogg`/`.mp3` sound alerts (66) |
 | `sidtooldata.ini` | Settings file (auto-generated) |
 
 > ⚠️ `.ini` files are included in `.gitignore`; personal coordinate data will not be uploaded.
@@ -194,11 +198,13 @@ If you like this tool, please give it a ⭐ Star and share it with other players
 
 **進階設定**：  
 - **系統匣圖示 ／ `F10` 快捷鍵**：開啟基於 WebView2 + Bootstrap 5.3 的設定菜單（**依 PoE 1 / PoE 2 自動隔離頁面與功能**，支援系統匣右鍵快速切換）  
-  - ⚙️ 總覽與快速開關（全域偏好：WASD 保護、藏身處暫停、深色半透明 HUD 圖示/膠囊模式、靜默啟動、介面縮放比例 ＋ 各功能一鍵總開關看板）  
+  - ⚙️ 總覽與快速開關（全域偏好：WASD 保護、藏身處暫停、深色半透明 HUD 圖示/膠囊模式、靜默啟動、介面縮放比例、📐 統一調整浮層位置 ＋ 全卡片可收合與一鍵總開關看板）  
   - ⌨️ 快捷鍵與說明（支援鍵盤／滑鼠側鍵錄製，F4 快檢、圖貞、換寶石與回收／重鑄操作說明）  
-  - 📍 座標與顏色定位（**F7** 抓取座標並於螢幕頂部顯示半透明導引橫幅，支援點擊 **👁️ 視覺化預覽**於畫面直接繪出圓點與標籤）  
-  - 🎒 清包設置（60 格保留矩陣、9 點空包背景色校準與色差容許度調整、PoE 1 補充傳送卷軸）  
-  - 🧪 藥劑觸發（三種觸發模式 ＋ 獨立「冷卻防重按保護」開關）、⚔️ 技能連段與循環（支援藏身處自動暫停）、🖱️ 連點與地雷輔助（**PoE 1** 地雷於 PoE 2 自動隱藏）  
+  - 📍 座標與顏色定位（**F7** 抓取座標並於螢幕頂部顯示半透明導引橫幅、智慧補抓未設項目與 `Tab` 略過，支援點擊 **👁️ 視覺化預覽**於畫面直接繪出圓點與標籤）  
+  - 🎒 背包與清包（60 格保留矩陣、9 點空包背景色校準與 **👁️ 不點擊試掃預覽**、容許度調整、PoE 1 補充傳送卷軸，以及 **🗺️ Regex 快捷膠囊條**含 `poe.re` / `poe2.re` 連結）  
+  - 🧪 藥劑觸發（三種觸發模式 ＋ 獨立「冷卻防重按保護」開關）、⚔️ 技能連段、循環與地雷輔助（支援藏身處自動暫停，**PoE 1** 地雷於 PoE 2 自動隱藏）  
+  - ⏳ **技能／Buff 視覺與音效 HUD**（3 槽位 `F7` 主動偵測、可使用／冷卻雙顯示條件、方格與 WeakAuras `.tga`/`.png` 由上往下漸淡、`.ogg`/`.mp3` 提示音、滾輪縮放與拖曳定位）  
+  - 🔔 **警戒與提醒**（低血量／能量護盾 `F7` 警戒點偵測、螢幕四邊紅暈脈衝閃爍、提示音效、藏身處自動靜音與 2.5 秒測試預覽）  
   - 🔮 自動洗詞（**PoE 1**）、🔧 換界石 & 做裝（**PoE 2**），內建 **🧪 不耗通貨規則乾跑試掃** 與正則即時驗證  
   - 🔗 外部連結：查價工具（[Exile Appraiser](https://github.com/Hsiung-Shao/exile-appraiser)）、Sid 原作者官方網站、本 [Fork 專案 GitHub](https://github.com/Seraveegd/Sid-Exile-Toolbox)
 - **Win + F1 / F2 / F3 / End**：遊戲內快速切換對應模式（與介面及深色半透明膠囊 Toast 提示即時同步）
@@ -254,8 +260,9 @@ git clone https://github.com/Seraveegd/Sid-Exile-Toolbox.git
 
 | 定位項目 | 說明 |
 |----------|------|
-| 對話框黑幕 (代號 5、6) | Enter 對話框一般列與開包位移列底色，用於自動切換遊戲／文字模式 |
-| 背包首末格 (代號 1、2) | 背包左上第一格與右下最後一格中心點，用於計算 5×12 背包格座標 |
+| 對話框黑幕 (順序 1、2) | Enter 對話框一般列與開包位移列底色，用於自動切換遊戲／文字模式 |
+| 背包首末格 (順序 1、2) | 背包左上第一格與右下最後一格中心點，用於計算 5×12 背包格座標 |
+| 技能 HUD / 低血警戒 | `F7` 主動偵測技能格與低血／護盾警戒高度像素點 |
 | PoE 1 / PoE 2 專屬座標 | 討價還價、交換寶石、自動洗詞通貨、PoE 2 智慧回收台與 3 合 1 重鑄台按鈕 |
 
 設定自動儲存於 `sidtooldata.ini`，並依 **PoE 1** 與 **PoE 2** 自動分開存檔管理。
@@ -267,9 +274,10 @@ git clone https://github.com/Seraveegd/Sid-Exile-Toolbox.git
 | 檔案 | 用途 |
 |------|------|
 | `Sid-Exile-Toolbox.ahk` | 主程式腳本（AutoHotkey v2.0） |
-| `Sid-Exile-Toolbox.exe` | 已編譯的獨立執行檔 |
-| `Lib/WebViewToo.ahk` | Edge WebView2 介面橋接函式庫 |
-| `ui/` | Bootstrap 5.3 設定介面（`ui.html`、`ui.css`、`ui.js`、`vendor/`） |
+| `Sid-Exile-Toolbox.exe` | 已編譯的獨立執行檔（內嵌打包 `ui/`、`Image/`、`Sound/`） |
+| `Lib/` | Edge WebView2 介面橋接（`WebViewToo.ahk`、`WebView2.ahk`）與 `BundledAssets.ahk` |
+| `ui/` | Bootstrap 5.3 設定介面（`ui.html`、`ui.css`、`ui.js`、`bootstrap.min.*`） |
+| `Image/` 與 `Sound/` | 內建 WeakAuras `.tga` 材質庫（145 檔）與 `.ogg`/`.mp3` 音效庫（66 檔） |
 | `sidtooldata.ini` | 設定檔（自動產生） |
 
 > ⚠️ `.ini` 檔案已納入 `.gitignore`，不會上傳個人座標資訊。
