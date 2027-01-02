@@ -126,6 +126,10 @@ WebViewLoadLocal(wvInstance, fileName) {
 
 WebCallJS(funcName, args*) {
     global mainWv
+    if (funcName = "syncDataFromAHK" && args.Length = 0) {
+        if (!IsObject(mainWv) || !mainWv.Hwnd || !DllCall("IsWindowVisible", "Ptr", mainWv.Hwnd))
+            return
+    }
     jsArgs := ""
     for idx, arg in args {
         if (idx > 1)
@@ -204,6 +208,8 @@ skillHudReadyStreak := [0, 0, 0]
 skillHudLastSfxTick := [0, 0, 0]
 skillHudGuis := ["", "", ""]
 skillHudTxtCtrls := ["", "", ""]
+skillHudLastRenderKey := ["", "", ""]
+statusHudScaleDirty := true
 skillHudPngCache := Map()
 skillHudAlphaAttrs := []
 skillHudGdipToken := 0
@@ -701,7 +707,7 @@ OpenUISection(section) {
     SetTimer(自動關閉起始視窗, 0)
     try {
         WebCallJS("hideStartupModal")
-        WebCallJS("syncDataFromAHK")
+        WebCallJS("syncDataFromAHK", 1)
         WebCallJS("showSection", lastUISection)
     }
     ShowMainUIWindow(false)
@@ -3261,7 +3267,7 @@ AhkSaveProfileSettings(mainWv, wasdEnabled, silent := 0) {
 
 }
 AhkSaveUiScaleConfig(mainWv, scaleVal) {
-    global 介面縮放比例
+    global 介面縮放比例, statusHudScaleDirty
     raw := Trim(scaleVal)
     if (raw = "" || raw = "auto") {
         介面縮放比例 := "auto"
@@ -3274,6 +3280,7 @@ AhkSaveUiScaleConfig(mainWv, scaleVal) {
             num := 225
         介面縮放比例 := num
     }
+    statusHudScaleDirty := true
     IniWrite(介面縮放比例, "sidtooldata.ini", "介面設定", "介面縮放比例")
     SetTimer(DeferredApplyUiScale, -15)
 }
@@ -3390,22 +3397,16 @@ PollClientLogForProfile(prof) {
         return
     curLen := f.Length
     if (clientLogState[prof].pos < 0 || curLen < clientLogState[prof].pos) {
-        tailStart := Max(0, curLen - 65536)
+        tailStart := Max(0, curLen - 262144)
         f.Seek(tailStart, 0)
         tailChunk := f.Read()
         clientLogState[prof].pos := f.Pos
         f.Close()
-        lastZone := ""
-        loop parse, tailChunk, "`n", "`r" {
-            lineTxt := A_LoopField
-            if (RegExMatch(lineTxt, "You have entered (.+?)\.\s*$", &zm))
-                lastZone := Trim(zm[1])
-            else if (RegExMatch(lineTxt, "你已進入[：:]\s*(.+?)(?:。|\s)*$", &zm))
-                lastZone := Trim(zm[1])
-        }
+        lastZone := ParseLastZoneFromChunk(tailChunk)
         if (lastZone != "" && lastZone != safeZoneCurrentZone) {
             safeZoneCurrentZone := lastZone
             HandleZoneChanged(lastZone)
+            try WebCallJS("syncDataFromAHK")
         }
         return
     }
@@ -3418,22 +3419,28 @@ PollClientLogForProfile(prof) {
     clientLogState[prof].pos := f.Pos
     f.Close()
 
-    lastZone := ""
-    loop parse, newChunk, "`n", "`r" {
-        lineTxt := A_LoopField
-        if (RegExMatch(lineTxt, "You have entered (.+?)\.\s*$", &zm))
-            lastZone := Trim(zm[1])
-        else if (RegExMatch(lineTxt, "你已進入[：:]\s*(.+?)(?:。|\s)*$", &zm))
-            lastZone := Trim(zm[1])
-    }
+    lastZone := ParseLastZoneFromChunk(newChunk)
     if (lastZone != "" && lastZone != safeZoneCurrentZone) {
         safeZoneCurrentZone := lastZone
         HandleZoneChanged(lastZone)
+        try WebCallJS("syncDataFromAHK")
     }
 }
 
+ParseLastZoneFromChunk(chunk) {
+    lastZone := ""
+    loop parse, chunk, "`n", "`r" {
+        lineTxt := A_LoopField
+        if (RegExMatch(lineTxt, "You have entered (.+?)\.\s*$", &zm))
+            lastZone := Trim(zm[1])
+        else if (RegExMatch(lineTxt, "(?:你|您)(?:已)?進入(?:了)?[：:\s]+(.+?)(?:[。\.]|\s)*$", &zm))
+            lastZone := Trim(zm[1])
+    }
+    return lastZone
+}
+
 IsZoneHideoutOrTown(zoneName, &zoneType) {
-    if (InStr(zoneName, "Hideout") || InStr(zoneName, "藏身處")) {
+    if (InStr(zoneName, "Hideout") || InStr(zoneName, "藏身處") || InStr(zoneName, "藏身所")) {
         zoneType := "HIDEOUT"
         return true
     }
@@ -3589,9 +3596,9 @@ BuildHudOverviewText() {
 
 UpdateStatusHud() {
     global 啟用狀態HUD, 狀態HUD顯示模式, 狀態HUD_X, 狀態HUD_Y, skillHudDragMode, regexBarVisible, Toolbutton, autoCraftActive, StatusHudGui, StatusHudHwnd, StatusHudTextCtrl,
-        StatusHudTextHwnd
+        StatusHudTextHwnd, statusHudScaleDirty
     global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask, HudOverviewGui, HudOverviewTextCtrl
-    static lastState := "", lastHudPt := 0, lastFgColor := "", hudHoverShown := false, curHudW := 140, curHudH := 26
+    static lastState := "", lastHudPt := 0, lastFgColor := "", hudHoverShown := false, curHudW := 140, curHudH := 26, cachedUiPct := 100, cachedPctTick := 0
     if (regexBarVisible && !skillHudDragMode && !WinActive("ahk_group PoEGames"))
         HideRegexBarOverlay()
     enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
@@ -3616,7 +3623,12 @@ UpdateStatusHud() {
     isPausedSafe := (safeZonePausedLoop || safeZonePausedFlask)
     profShort := (activeGameProfile = "PoE2") ? "P2" : "P1"
     hudMode := (狀態HUD顯示模式 = "icon") ? "icon" : "icon_text"
-    uiPct := GetEffectiveUiScalePct()
+    if (statusHudScaleDirty || (A_TickCount - cachedPctTick >= 2000)) {
+        cachedUiPct := GetEffectiveUiScalePct()
+        cachedPctTick := A_TickCount
+        statusHudScaleDirty := false
+    }
+    uiPct := cachedUiPct
     if (A_IsSuspended) {
         stateKey := "SUSPEND|" . profShort . "|" . hudMode . "|" . uiPct
         color := (hudMode = "icon") ? "EF4444" : "2A1215"
@@ -3945,8 +3957,15 @@ StartAnchorCapture(mainWv, type, id) {
     FocusGameForOverlay()
     hkF7Disp := FormatHotkeyDisplay(快捷鍵_F7, "F7")
     if (type = "color" && (id = 5 || id = 6)) {
+        SetTimer(UpdateCaptureOverlay, 0)
         SetTimer(UpdateCaptureOverlay, 30)
         ShowCaptureBanner("📍 請將滑鼠框對準對話框黑幕（綠框=安全、紅框=貼邊），按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
+    }
+    else if (type = "skillHud") {
+        ShowCaptureBanner("📍 請在技能「可使用（亮起）」狀態下對準圖示按 [" . hkF7Disp . "] 完成定位 (Esc 取消)")
+    }
+    else if (type = "lowHp") {
+        ShowCaptureBanner("📍 請在血量／護盾「健康飽滿」時對準警戒高度按 [" . hkF7Disp . "] 完成定位 (Esc 取消)")
     }
     else {
         ShowCaptureBanner("📍 請將滑鼠游標移至【" . GetAnchorDisplayName(type, id) . "】，按 [" . hkF7Disp . "] 完成抓取 (Esc 取消)")
@@ -7160,8 +7179,9 @@ RenderPngTopDownFade(entry, remRatio, showDragGuide := false) {
 }
 
 HideSkillHudOverlays() {
-    global skillHudGuis
+    global skillHudGuis, skillHudLastRenderKey
     loop 3 {
+        skillHudLastRenderKey[A_Index] := ""
         try {
             if (IsObject(skillHudGuis[A_Index]))
                 skillHudGuis[A_Index].Hide()
@@ -7169,14 +7189,22 @@ HideSkillHudOverlays() {
     }
 }
 
-AhkToggleSkillHudDrag(mainWv) {
-    global skillHudDragMode, skillHudDraggingSlot, skillHudSlots, skillHudGuis, skillHudTxtCtrls, lastUISection
+SkillHudDrag_StayInGame(*) {
+    global mainWv, skillHudDragMode
+    if (skillHudDragMode)
+        AhkToggleSkillHudDrag(mainWv, true)
+}
+
+AhkToggleSkillHudDrag(mainWv, stayInGame := false) {
+    global skillHudDragMode, skillHudDraggingSlot, skillHudSlots, skillHudGuis, skillHudTxtCtrls, skillHudLastRenderKey, lastUISection
     global StatusHudHwnd, 啟用狀態HUD
     newMode := !skillHudDragMode
     skillHudDragMode := newMode
     skillHudDraggingSlot := 0
     if (!newMode) {
         SetTimer(PollSkillHudDragTimer, 0)
+        HotIf()
+        try Hotkey("*Enter", "Off")
         HotIf(IsMouseOverSkillHudSlot)
         try {
             Hotkey("WheelUp", "Off")
@@ -7189,6 +7217,7 @@ AhkToggleSkillHudDrag(mainWv) {
         HideCaptureBanner()
     }
     loop 3 {
+        skillHudLastRenderKey[A_Index] := ""
         try {
             if (IsObject(skillHudGuis[A_Index]))
                 skillHudGuis[A_Index].Destroy()
@@ -7212,6 +7241,8 @@ AhkToggleSkillHudDrag(mainWv) {
         mainWv.Hide()
         FocusGameForOverlay()
         ArmOverlayCancelEsc()
+        HotIf()
+        try Hotkey("*Enter", SkillHudDrag_StayInGame, "On")
         UpdateStatusHud()
         if (StatusHudHwnd)
             try WinSetExStyle("-0x20", "ahk_id " . StatusHudHwnd)
@@ -7224,14 +7255,15 @@ AhkToggleSkillHudDrag(mainWv) {
             Hotkey("WheelDown", SkillHudDrag_WheelDown, "On")
         }
         HotIf()
-        ShowCaptureBanner("📐 統一調整浮層位置：左鍵拖曳「狀態膠囊 / Regex 膠囊條 / 技能圖示」｜滾輪縮放圖示｜按 [Esc] 鎖定返回")
+        ShowCaptureBanner("📐 統一調整浮層位置：左鍵拖曳各浮層｜滾輪縮放圖示｜[Enter] 鎖定留於遊戲 / [Esc] 鎖定返回介面")
     }
     else {
         HideSkillHudOverlays()
         HideRegexBarOverlay()
         UpdateStatusHud()
         ShowTip("🔒 已鎖定所有浮層位置並恢復點擊穿透", 2500)
-        OpenUISection(lastUISection != "" ? lastUISection : "combo")
+        if (!stayInGame)
+            OpenUISection(lastUISection != "" ? lastUISection : "combo")
     }
     SetTimer(DeferredSyncSkillHudUI, -60)
 }
@@ -7472,7 +7504,7 @@ AhkTestSkillHudSlot(mainWv, slotIdx) {
 }
 
 UpdateSkillHudTimer(*) {
-    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudWasReady, skillHudNotReadyStreak, skillHudReadyStreak, skillHudLastSfxTick, skillHudGuis, skillHudTxtCtrls,
+    global skillHudEnabled, skillHudSlots, skillHudEndTick, skillHudStartTick, skillHudWasReady, skillHudNotReadyStreak, skillHudReadyStreak, skillHudLastSfxTick, skillHudGuis, skillHudTxtCtrls, skillHudLastRenderKey,
         skillHudSize, skillHudDragMode, skillHudDraggingSlot, skillHudTestSlot, skillHudTestEndTick, mainWv
     static curInterval := 80
     if (skillHudDragMode && GetKeyState("Esc", "P")) {
@@ -7506,6 +7538,7 @@ UpdateSkillHudTimer(*) {
         if (skillHudDraggingSlot = idx)
             continue
         if (idx > skillHudSlots.Length || (!skillHudSlots[idx].enabled && !(isTestActive && skillHudTestSlot = idx))) {
+            skillHudLastRenderKey[idx] := ""
             try {
                 if (IsObject(skillHudGuis[idx]))
                     skillHudGuis[idx].Hide()
@@ -7572,6 +7605,7 @@ UpdateSkillHudTimer(*) {
         ; Auto-hide when idle: only show during drag mode, test preview, or matching active-detected anchor state
         shouldShow := skillHudDragMode || isSlotTesting || (hasAnchor && ((trigMode = "ready") ? isReady : !isReady))
         if (!shouldShow) {
+            skillHudLastRenderKey[idx] := ""
             try {
                 if (IsObject(skillHudGuis[idx]))
                     skillHudGuis[idx].Hide()
@@ -7582,7 +7616,8 @@ UpdateSkillHudTimer(*) {
         if (sl.style = "png" && ResolveSkillHudImagePath(sl.png) != "") {
             entry := GetScaledPngBitmap(sl.png, sl.pngScale, skillHudDragMode, sl.tint)
             if (IsObject(entry)) {
-                if (!IsObject(skillHudGuis[idx]) || skillHudTxtCtrls[idx] != "PNG_LAYERED") {
+                needCreatePng := (!IsObject(skillHudGuis[idx]) || skillHudTxtCtrls[idx] != "PNG_LAYERED")
+                if (needCreatePng) {
                     try {
                         if (IsObject(skillHudGuis[idx]))
                             skillHudGuis[idx].Destroy()
@@ -7591,12 +7626,11 @@ UpdateSkillHudTimer(*) {
                     g.Show("x" . sl.hudX . " y" . sl.hudY . " w" . entry.w . " h" . entry.h . " NoActivate")
                     skillHudGuis[idx] := g
                     skillHudTxtCtrls[idx] := "PNG_LAYERED"
-                }
-                else if (!skillHudDragMode) {
-                    skillHudGuis[idx].Show("x" . sl.hudX . " y" . sl.hudY . " w" . entry.w . " h" . entry.h . " NoActivate")
+                    skillHudLastRenderKey[idx] := ""
                 }
                 alpha := 245
                 useHbm := entry.hbm
+                isStaticPng := false
                 if (skillHudDragMode) {
                     anyAnimating := true
                     alpha := 235
@@ -7607,9 +7641,16 @@ UpdateSkillHudTimer(*) {
                     anyAnimating := true
                     useHbm := RenderPngTopDownFade(entry, remSec / durSec)
                 }
-                else if (!isReady) {
-                    alpha := 95
+                else {
+                    isStaticPng := true
+                    if (!isReady)
+                        alpha := 95
                 }
+                pngKey := isStaticPng ? ("PNG|" . sl.png . "|" . sl.pngScale . "|" . sl.tint . "|" . alpha . "|" . sl.hudX . "|" . sl.hudY . "|" . entry.w . "|" . entry.h) : ""
+                if (isStaticPng && !needCreatePng && skillHudLastRenderKey[idx] = pngKey)
+                    continue
+                if (!needCreatePng && !skillHudDragMode)
+                    skillHudGuis[idx].Show("x" . sl.hudX . " y" . sl.hudY . " w" . entry.w . " h" . entry.h . " NoActivate")
                 hdcScreen := DllCall("GetDC", "Ptr", 0, "Ptr")
                 hdcMem := DllCall("CreateCompatibleDC", "Ptr", hdcScreen, "Ptr")
                 hOld := DllCall("SelectObject", "Ptr", hdcMem, "Ptr", useHbm, "Ptr")
@@ -7622,6 +7663,7 @@ UpdateSkillHudTimer(*) {
                 DllCall("SelectObject", "Ptr", hdcMem, "Ptr", hOld)
                 DllCall("DeleteDC", "Ptr", hdcMem)
                 DllCall("ReleaseDC", "Ptr", 0, "Ptr", hdcScreen)
+                skillHudLastRenderKey[idx] := pngKey
                 continue
             }
         }
@@ -7643,6 +7685,7 @@ UpdateSkillHudTimer(*) {
         else {
             dispTxt := dispTxt . " ✓"
         }
+        tileKey := "TILE|" . bgCol . "|" . fgCol . "|" . dispTxt . "|" . sz . "|" . sl.hudX . "|" . sl.hudY . "|" . (skillHudDragMode ? 1 : 0)
         if (!IsObject(skillHudGuis[idx]) || skillHudTxtCtrls[idx] = "PNG_LAYERED" || !IsObject(skillHudTxtCtrls[idx])) {
             try {
                 if (IsObject(skillHudGuis[idx]))
@@ -7659,8 +7702,9 @@ UpdateSkillHudTimer(*) {
             WinSetTransparent(232, "ahk_id " . g.Hwnd)
             skillHudGuis[idx] := g
             skillHudTxtCtrls[idx] := tc
+            skillHudLastRenderKey[idx] := tileKey
         }
-        else {
+        else if (skillHudLastRenderKey[idx] != tileKey) {
             skillHudGuis[idx].BackColor := bgCol
             skillHudTxtCtrls[idx].SetFont("s10.5 Bold c" . fgCol, "Microsoft JhengHei")
             skillHudTxtCtrls[idx].Move(0, 0, sz, sz)
@@ -7670,6 +7714,7 @@ UpdateSkillHudTimer(*) {
             r := Round(10 * dpiScale)
             WinSetRegion("0-0 W" . sz . " H" . sz . " R" . r . "-" . r, "ahk_id " . skillHudGuis[idx].Hwnd)
             WinSetTransparent(232, "ahk_id " . skillHudGuis[idx].Hwnd)
+            skillHudLastRenderKey[idx] := tileKey
         }
     }
     wantInterval := anyAnimating ? 33 : 100

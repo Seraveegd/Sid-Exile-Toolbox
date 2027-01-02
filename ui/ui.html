@@ -112,14 +112,16 @@
                   遊戲模式</span>
                 <span id="statusAdminBadge"
                   class="badge bg-success-subtle text-success border border-success-subtle">🛡️ 權限正常</span>
-                <span id="statusClientLogBadge"
-                  class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">📜 Client.txt：偵測中...</span>
-                <button type="button" id="btnBrowseClientLog" class="btn btn-outline-secondary btn-sm py-0 px-2"
-                  style="font-size: 12px;" onclick="ahk.AhkBrowseClientLog()" title="手動指定遊戲 logs\Client.txt 位置">📂
-                  指定日誌</button>
               </div>
               <button type="button" id="btnRestartAdmin" class="btn btn-danger btn-sm py-0 px-2" style="display: none;"
                 onclick="restartAsAdmin()">🛡️ 以管理員重啟</button>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 small mt-1">
+              <span id="statusClientLogBadge"
+                class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">📜 Client.txt：偵測中...</span>
+              <button type="button" id="btnBrowseClientLog" class="btn btn-outline-secondary btn-sm py-0 px-2"
+                style="font-size: 12px;" onclick="ahk.AhkBrowseClientLog()" title="手動指定遊戲 logs\Client.txt 位置">📂
+                指定日誌</button>
             </div>
             <div id="statusFeatureSummary" class="d-flex flex-wrap align-items-center gap-1 mt-1 small">載入功能狀態中...</div>
             <div id="onboardingHealthRow"
