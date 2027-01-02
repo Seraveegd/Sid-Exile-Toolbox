@@ -352,7 +352,8 @@ function syncDataFromAHK() {
             shEnabled1: 'shEnabled1', shAnchorTrigger1: 'shAnchorTrigger1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shSfx1: 'shSfx1', shVol1: 'shVol1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
             shEnabled2: 'shEnabled2', shAnchorTrigger2: 'shAnchorTrigger2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shSfx2: 'shSfx2', shVol2: 'shVol2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
             shEnabled3: 'shEnabled3', shAnchorTrigger3: 'shAnchorTrigger3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shSfx3: 'shSfx3', shVol3: 'shVol3', shHudX3: 'shHudX3', shHudY3: 'shHudY3',
-            lowHpAlertEnabled: 'lowHpAlertEnabled', lowHpAlertVisual: 'lowHpAlertVisual', lowHpAlertTol: 'lowHpAlertTol', lowHpSafeZoneMute: 'lowHpSafeZoneMute', lowHpAlertSfx: 'lowHpAlertSfx', lowHpAlertVol: 'lowHpAlertVol', lowHpAlertInterval: 'lowHpAlertInterval'
+            lowHpAlertEnabled: 'lowHpAlertEnabled', lowHpAlertVisual: 'lowHpAlertVisual', lowHpAlertTol: 'lowHpAlertTol', lowHpSafeZoneMute: 'lowHpSafeZoneMute', lowHpAlertSfx: 'lowHpAlertSfx', lowHpAlertVol: 'lowHpAlertVol', lowHpAlertInterval: 'lowHpAlertInterval',
+            globalSfxMute: 'globalSfxMute'
         };
 
         ensureSoundPresetsPopulated();
@@ -1799,14 +1800,12 @@ function updateGlobalReadinessBar() {
     var items = [];
     var isP2 = (window.currentActiveProfile === 'PoE2');
 
-    // 1. 掃描式清包背景色（僅在選擇掃描式清包時檢查）
+    // 1. 背包兩角定位（所有清包模式皆需要）＋ 掃描式背景色校準
     var cbModeEl = document.getElementById('clearBagMode');
-    if (cbModeEl && cbModeEl.value === '掃描式') {
-        if (!isAnchorCoordReady('b1_x') || !isAnchorCoordReady('b2_x')) {
-            items.push({ label: '🎒 背包兩角定位未設', section: 'anchor', targetId: 'anchorBagCard' });
-        } else if (!window.isBagScanCalibrated) {
-            items.push({ label: '🎒 掃描式背景色未校準', section: 'clearbag', targetId: 'clearBagScanCalibrateBox' });
-        }
+    if (!isAnchorCoordReady('b1_x') || !isAnchorCoordReady('b2_x')) {
+        items.push({ label: '🎒 背包兩角定位未設', section: 'anchor', targetId: 'anchorBagCard' });
+    } else if (cbModeEl && cbModeEl.value === '掃描式' && !window.isBagScanCalibrated) {
+        items.push({ label: '🎒 掃描式背景色未校準', section: 'clearbag', targetId: 'clearBagScanCalibrateBox' });
     }
 
     // 2. 補充傳送卷軸（僅 PoE 1 且勾選補充傳送卷軸時檢查）
@@ -1938,6 +1937,15 @@ function updateLowHpAlertUIState() {
     if (enEl && wrap) {
         setSubGroupEnabled('lowHpSubParamsWrap', !!enEl.checked, true);
     }
+}
+
+function onGlobalSfxMuteToggle() {
+    var el = document.getElementById('globalSfxMute');
+    if (!el || typeof ahk === 'undefined') return;
+    try {
+        ahk.AhkSaveGlobalSfxMute(el.checked ? 1 : 0);
+    } catch (e) {}
+    showSaveToast();
 }
 
 function onLowHpAlertFieldChange() {

@@ -2152,6 +2152,20 @@
           <div class="panel-subtitle">設定戰鬥生存警戒（血量／能量護盾跌破像素基準時提供畫面邊緣紅暈閃爍與音效提醒）。</div>
         </div>
 
+        <div class="card mb-3 shadow-sm">
+          <div class="card-body py-2">
+            <label class="switch-card-row mb-0" for="globalSfxMute">
+              <span class="switch-card-label">
+                🔇 一鍵靜音全部提示音（保留視覺提醒）
+                <span class="switch-card-sub">開啟後將暫停技能 HUD 與低血警戒的自動音效播放（不影響介面內「▶ 試聽」按鈕）</span>
+              </span>
+              <input class="ui-hidden-check" type="checkbox" id="globalSfxMute" data-custom-autosave="1"
+                onchange="onGlobalSfxMuteToggle()">
+              <span class="ui-switch-pill"><span class="ui-switch-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+
         <div id="lowHpAlertCard" class="card mb-3 shadow-sm">
           <div class="card-body py-3">
             <h6 class="card-title text-light mb-0">🩸 低血量／能量護盾警戒線警示</h6>

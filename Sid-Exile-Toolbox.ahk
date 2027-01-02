@@ -210,6 +210,7 @@ skillHudGuis := ["", "", ""]
 skillHudTxtCtrls := ["", "", ""]
 skillHudLastRenderKey := ["", "", ""]
 statusHudScaleDirty := true
+globalSfxMute := 0
 skillHudPngCache := Map()
 skillHudAlphaAttrs := []
 skillHudGdipToken := 0
@@ -308,6 +309,8 @@ safeZonePausedLoop := false
 safeZonePausedFlask := false
 safeZoneIsSafe := false
 safeZoneCurrentZone := ""
+isLoadingScreen := false
+loadingScreenUntilTick := 0
 Autodrinkbutton := 0
 偵測場景顏色 := "變化中"
 Enter除錯提醒次數 := 0
@@ -1139,9 +1142,31 @@ RemoveAlertToolTip(*) {
 
 ;[藥劑防呆區]------------------------------------------------------------------------------------------
 
+IsLoadingScreenActive() {
+    global isLoadingScreen, loadingScreenUntilTick
+    if (isLoadingScreen && A_TickCount >= loadingScreenUntilTick) {
+        isLoadingScreen := false
+        loadingScreenUntilTick := 0
+    }
+    return isLoadingScreen
+}
+
+PauseAllActionsForLoadingScreen() {
+    global isComboRunning, comboSeqId
+    isComboRunning := false
+    comboSeqId += 1
+    SetTimer(ComboStep2_Label, 0)
+    SetTimer(ComboStep3_Label, 0)
+    SetTimer(MineDetonate_Label, 0)
+    SetTimer(SmokeDetonate_Label, 0)
+    ReleaseHeldDetonateKey()
+    ShowLowHpBorderAlert(false)
+    HideSkillHudOverlays()
+}
+
 IsGameInputAllowed() {
     global Toolbutton, autoCraftActive
-    return (!A_IsSuspended && Toolbutton = 0 && !autoCraftActive && WinActive("ahk_group PoEGames"))
+    return (!A_IsSuspended && Toolbutton = 0 && !autoCraftActive && !IsLoadingScreenActive() && WinActive("ahk_group PoEGames"))
 }
 
 UseFlaskSlot(slotIdx) {
@@ -3269,6 +3294,8 @@ AhkSaveProfileSettings(mainWv, wasdEnabled, silent := 0) {
         介面縮放比例 := "auto"
     藏身處自動暫停循環 := IniRead("sidtooldata.ini", "介面設定", "藏身處自動暫停循環", "1")
     靜默啟動 := IniRead("sidtooldata.ini", "介面設定", "靜默啟動", "0")
+    muteAllStr := Trim(IniRead("sidtooldata.ini", "介面設定", "全域靜音", "0"))
+    globalSfxMute := (muteAllStr = "1" || muteAllStr = "true") ? 1 : 0
     return
 
 }
@@ -3303,6 +3330,12 @@ AhkSaveSilentStartupConfig(mainWv, enabled) {
     global 靜默啟動
     靜默啟動 := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
     IniWrite(靜默啟動, "sidtooldata.ini", "介面設定", "靜默啟動")
+}
+
+AhkSaveGlobalSfxMute(mainWv, muted) {
+    global globalSfxMute
+    globalSfxMute := (muted = 1 || muted = "1" || muted = "true") ? 1 : 0
+    IniWrite(globalSfxMute, "sidtooldata.ini", "介面設定", "全域靜音")
 }
 
 AhkSaveHudConfig(mainWv, enabled, hudMode := "") {
@@ -3343,9 +3376,11 @@ AhkSaveQuickModeConfig(mainWv, f1Mode, f2Mode, autoReplyText, partyConfirm, sile
 }
 
 MonitorClientLogTimer(*) {
-    global activeGameProfile
+    global activeGameProfile, clientLogState
     targetProf := IsPoE2Active() ? "PoE2" : (IsPoE1Active() ? "PoE1" : activeGameProfile)
     if (targetProf = "")
+        return
+    if (!WinExist("ahk_group PoEGames") && IsObject(clientLogState) && clientLogState.Has(targetProf) && clientLogState[targetProf].pos >= 0)
         return
     PollClientLogForProfile(targetProf)
     return
@@ -3361,6 +3396,8 @@ AhkBrowseClientLog(mainWv) {
     clientLogState[prof].path := picked
     clientLogState[prof].pos := -1
     safeZoneCurrentZone := ""
+isLoadingScreen := false
+loadingScreenUntilTick := 0
     PollClientLogForProfile(prof)
     try WebCallJS("syncDataFromAHK")
     ShowTip("📜 已指定 " . prof . " 日誌檔：" . picked, 3000)
@@ -3389,7 +3426,7 @@ FindDefaultClientLogPath(prof) {
 }
 
 PollClientLogForProfile(prof) {
-    global clientLogState, safeZoneCurrentZone
+    global clientLogState, safeZoneCurrentZone, isLoadingScreen, loadingScreenUntilTick
     if (!IsObject(clientLogState) || !IsObject(clientLogState[prof]))
         return
     logPath := clientLogState[prof].path
@@ -3435,17 +3472,24 @@ PollClientLogForProfile(prof) {
         return
     curLen := f.Length
     if (clientLogState[prof].pos < 0 || curLen < clientLogState[prof].pos) {
-        tailStart := Max(0, curLen - 262144)
-        f.Seek(tailStart, 0)
-        tailChunk := f.Read()
-        clientLogState[prof].pos := f.Pos
-        f.Close()
-        lastZone := ParseLastZoneFromChunk(tailChunk)
-        if (lastZone != "" && lastZone != safeZoneCurrentZone) {
-            safeZoneCurrentZone := lastZone
-            HandleZoneChanged(lastZone)
-            try WebCallJS("syncDataFromAHK")
+        tailZone := ""
+        for _, winSize in [524288, 4194304, 16777216] {
+            tailStart := Max(0, curLen - winSize)
+            f.Seek(tailStart, 0)
+            tailChunk := f.Read()
+            if (A_Index = 1)
+                clientLogState[prof].pos := f.Pos
+            tailZone := ParseLastZoneFromChunk(tailChunk, &tailLoading, &tailEntered)
+            if (tailZone != "" || tailStart = 0)
+                break
         }
+        f.Close()
+        if (tailZone != "" && tailZone != safeZoneCurrentZone) {
+            safeZoneCurrentZone := tailZone
+            HandleZoneChanged(tailZone)
+            UpdateStatusHud()
+        }
+        try WebCallJS("syncDataFromAHK")
         return
     }
     if (curLen = clientLogState[prof].pos) {
@@ -3457,22 +3501,55 @@ PollClientLogForProfile(prof) {
     clientLogState[prof].pos := f.Pos
     f.Close()
 
-    lastZone := ParseLastZoneFromChunk(newChunk)
+    sawLoading := false
+    sawEntered := false
+    lastZone := ParseLastZoneFromChunk(newChunk, &sawLoading, &sawEntered)
+    if (sawLoading) {
+        isLoadingScreen := true
+        loadingScreenUntilTick := A_TickCount + 4000
+        PauseAllActionsForLoadingScreen()
+        UpdateStatusHud()
+    }
+    else if (sawEntered && isLoadingScreen) {
+        isLoadingScreen := false
+        loadingScreenUntilTick := 0
+        UpdateStatusHud()
+    }
     if (lastZone != "" && lastZone != safeZoneCurrentZone) {
         safeZoneCurrentZone := lastZone
         HandleZoneChanged(lastZone)
+        UpdateStatusHud()
         try WebCallJS("syncDataFromAHK")
     }
 }
 
-ParseLastZoneFromChunk(chunk) {
+ParseLastZoneFromChunk(chunk, &sawLoading, &sawEntered) {
     lastZone := ""
+    sawLoading := false
+    sawEntered := false
     loop parse, chunk, "`n", "`r" {
         lineTxt := A_LoopField
-        if (RegExMatch(lineTxt, "You have entered (.+?)\.\s*$", &zm))
+        if (InStr(lineTxt, "[LOADING SCREEN]")) {
+            if (RegExMatch(lineTxt, "\[LOADING SCREEN\]\s*[（(](.+?)[）)]", &zm))
+                lastZone := Trim(zm[1])
+            if (InStr(lineTxt, "Duration =") || RegExMatch(lineTxt, "\bDuration\s*=")) {
+                sawLoading := false
+                sawEntered := true
+            }
+            else {
+                sawLoading := true
+            }
+        }
+        else if (RegExMatch(lineTxt, "You have entered (.+?)\.\s*$", &zm)) {
             lastZone := Trim(zm[1])
-        else if (RegExMatch(lineTxt, "(?:你|您)(?:已)?進入(?:了)?[：:\s]+(.+?)(?:[。\.]|\s)*$", &zm))
+            sawLoading := false
+            sawEntered := true
+        }
+        else if (RegExMatch(lineTxt, "(?:你|您)(?:已)?進入(?:了)?[：:\s]+(.+?)(?:[。\.]|\s)*$", &zm)) {
             lastZone := Trim(zm[1])
+            sawLoading := false
+            sawEntered := true
+        }
     }
     return lastZone
 }
@@ -3495,7 +3572,7 @@ IsZoneHideoutOrTown(zoneName, &zoneType) {
 }
 
 HandleZoneChanged(zoneName) {
-    global 藏身處自動暫停循環, StopUser, safeZonePausedLoop, safeZonePausedFlask, safeZoneIsSafe
+    global 藏身處自動暫停循環, StopUser, safeZonePausedLoop, safeZonePausedFlask, safeZoneIsSafe, lowHpSafeZoneMute
     global timedFlaskActiveFlags, safeZoneSavedFlaskFlags
     global 藥劑觸發模式, 藥劑持續時間1, 藥劑持續時間2, 藥劑持續時間3, 藥劑持續時間4, 藥劑持續時間5
     global 循環技能時間1, 循環技能時間2, 循環技能時間3
@@ -3503,6 +3580,8 @@ HandleZoneChanged(zoneName) {
     isSafe := IsZoneHideoutOrTown(zoneName, &zType)
     safeZoneIsSafe := isSafe
     if (isSafe) {
+        if (lowHpSafeZoneMute)
+            ShowLowHpBorderAlert(false)
         if (zType = "HIDEOUT" && !(藏身處自動暫停循環 = 1 || 藏身處自動暫停循環 = "1" || 藏身處自動暫停循環 = "true"))
             return
         didPause := false
@@ -3608,7 +3687,7 @@ UpdateStatusHudTimer(*) {
 BuildHudOverviewText() {
     global Toolbutton, autoCraftActive, 技能連段功能, 技1, 技2, 技3
     global StopUser, 地雷模式, 地雷引爆鍵, 清包模式, 藥劑觸發模式, isPoEElevatedWarning
-    global activeGameProfile, WASD模式, safeZonePausedLoop, safeZonePausedFlask, 啟用一鍵喝水, 藥劑冷卻防呆
+    global activeGameProfile, WASD模式, safeZonePausedLoop, safeZonePausedFlask, safeZoneIsSafe, safeZoneCurrentZone, 啟用一鍵喝水, 藥劑冷卻防呆
     profLabel := (activeGameProfile = "PoE2") ? "PoE 2" : "PoE 1"
     if (WASD模式 = 1 || WASD模式 = "1" || WASD模式 = "true")
         profLabel .= " (WASD保護)"
@@ -3623,6 +3702,8 @@ BuildHudOverviewText() {
     txt := "=== Sid 流亡工具箱狀態總覽 ==="
     txt .= "`n設定檔位：" . profLabel
     txt .= "`n目前模式：" . modeLabel
+    zoneStatusTxt := safeZoneIsSafe ? ("🏕️ 安全區/藏身處 (" . safeZoneCurrentZone . ")") : (safeZoneCurrentZone != "" ? ("⚔️ 戰鬥區 (" . safeZoneCurrentZone . ")") : "❓ 未偵測區域 (請確認 Client.txt)")
+    txt .= "`n區域判斷：" . zoneStatusTxt
     txt .= "`n技能連段：" . comboLabel
     txt .= "`n循環技能：" . loopLabel
     txt .= "`n自動地雷：" . mineLabel
@@ -3635,7 +3716,7 @@ BuildHudOverviewText() {
 UpdateStatusHud() {
     global 啟用狀態HUD, 狀態HUD顯示模式, 狀態HUD_X, 狀態HUD_Y, skillHudDragMode, regexBarVisible, Toolbutton, autoCraftActive, StatusHudGui, StatusHudHwnd, StatusHudTextCtrl,
         StatusHudTextHwnd, statusHudScaleDirty
-    global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask, HudOverviewGui, HudOverviewTextCtrl
+    global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask, safeZoneIsSafe, HudOverviewGui, HudOverviewTextCtrl
     static lastState := "", lastHudPt := 0, lastFgColor := "", hudHoverShown := false, curHudW := 140, curHudH := 26, cachedUiPct := 100, cachedPctTick := 0, curHudIv := 200
     if (regexBarVisible && !skillHudDragMode && !WinActive("ahk_group PoEGames"))
         HideRegexBarOverlay()
@@ -3664,7 +3745,8 @@ UpdateStatusHud() {
         curHudIv := 200
         SetTimer(UpdateStatusHudTimer, 200)
     }
-    if (Toolbutton = 1 || autoCraftActive)
+    isLoading := IsLoadingScreenActive()
+    if (Toolbutton = 1 || autoCraftActive || isLoading)
         ReleaseHeldDetonateKey()
     isPausedSafe := (safeZonePausedLoop || safeZonePausedFlask)
     profShort := (activeGameProfile = "PoE2") ? "P2" : "P1"
@@ -3692,6 +3774,18 @@ UpdateStatusHud() {
         color := (hudMode = "icon") ? "F59E0B" : "2B1D0E"
         fgColor := "FCD34D"
         hudLabel := (hudMode = "icon") ? "✎" : "✎ 文字｜Esc返"
+    }
+    else if (isLoading) {
+        stateKey := "LOADING|" . profShort . "|" . hudMode . "|" . uiPct
+        color := (hudMode = "icon") ? "F59E0B" : "2B1D0E"
+        fgColor := "FDE047"
+        hudLabel := (hudMode = "icon") ? "⏳" : "⏳ 載入中 (暫停)"
+    }
+    else if (safeZoneIsSafe) {
+        stateKey := "SAFE|" . profShort . "|" . (isPausedSafe ? "1" : "0") . "|" . hudMode . "|" . uiPct
+        color := (hudMode = "icon") ? "0EA5E9" : "0F1E2E"
+        fgColor := "7DD3FC"
+        hudLabel := (hudMode = "icon") ? "🏕️" : (isPausedSafe ? ("🏕️ " . profShort . " 藏身處｜暫停") : ("🏕️ " . profShort . " 藏身處"))
     }
     else if (isPausedSafe) {
         stateKey := "PAUSE|" . profShort . "|" . hudMode . "|" . uiPct
@@ -4248,6 +4342,7 @@ AhkGetSettings(mainWv) {
     json .= "`"lowHpAlertSfx`":`"" . EscapeJsonStr(lowHpAlertSfx) . "`","
     json .= "`"lowHpAlertVol`":`"" . lowHpAlertVol . "`","
     json .= "`"lowHpAlertInterval`":`"" . lowHpAlertInterval . "`","
+    json .= "`"globalSfxMute`":`"" . globalSfxMute . "`","
     json .= "`"craftScope`":`"" . EscapeJsonStr(洗詞範圍) . "`","
     json .= "`"craftMode`":`"" . EscapeJsonStr(洗詞模式) . "`","
     json .= "`"craftMatchLogic`":`"" . EscapeJsonStr(洗詞匹配邏輯) . "`","
@@ -6344,8 +6439,7 @@ OnRegexPresetClick(slotIdx, *) {
             hudY: IsInteger(hy) ? Integer(hy) : 120
         })
     }
-    if (IsObject(skillHudPngCache))
-        skillHudPngCache.Clear()
+    ClearSkillHudPngCache()
     if (skillHudEnabled && anyEnabled)
         SetTimer(UpdateSkillHudTimer, 80)
     else {
@@ -6567,7 +6661,8 @@ AhkGetSoundPresets(mainWv) {
 }
 
 PlaySfxAudio(relPath, volPct := 70) {
-    if (Trim(relPath) = "")
+    global globalSfxMute
+    if (globalSfxMute || Trim(relPath) = "")
         return
     fullPath := (InStr(relPath, ":\") || SubStr(relPath, 1, 2) = "\\") ? relPath : (A_ScriptDir . "\" . relPath)
     if (!FileExist(fullPath))
@@ -6773,7 +6868,7 @@ UpdateLowHpAlertTimer(*) {
         }
         return
     }
-    if (!lowHpAlertEnabled || lowHpAlertX <= 0 || lowHpAlertY <= 0 || lowHpAlertC = "" || skillHudDragMode || (lowHpSafeZoneMute && safeZoneIsSafe) || !WinActive("ahk_group PoEGames")) {
+    if (!lowHpAlertEnabled || lowHpAlertX <= 0 || lowHpAlertY <= 0 || lowHpAlertC = "" || skillHudDragMode || IsLoadingScreenActive() || (lowHpSafeZoneMute && safeZoneIsSafe) || !WinActive("ahk_group PoEGames")) {
         lowHpMissCount := 0
         ShowLowHpBorderAlert(false)
         if (curLowHpIv != 300) {
@@ -6984,8 +7079,10 @@ EnsureSkillHudGdip() {
     return false
 }
 
-ShutdownSkillHudGdip() {
-    global skillHudGdipToken, skillHudPngCache, skillHudAlphaAttrs
+ClearSkillHudPngCache() {
+    global skillHudPngCache
+    if (!IsObject(skillHudPngCache))
+        return
     for _, entry in skillHudPngCache {
         try {
             if (entry.hbm)
@@ -6996,8 +7093,12 @@ ShutdownSkillHudGdip() {
                 DllCall("gdiplus\GdipDisposeImage", "Ptr", entry.pScaledBmp)
         }
     }
-    if (IsObject(skillHudPngCache))
-        skillHudPngCache.Clear()
+    skillHudPngCache.Clear()
+}
+
+ShutdownSkillHudGdip() {
+    global skillHudGdipToken, skillHudAlphaAttrs
+    ClearSkillHudPngCache()
     if (IsObject(skillHudAlphaAttrs)) {
         for _, pAttr in skillHudAlphaAttrs {
             try {
@@ -7673,7 +7774,7 @@ UpdateSkillHudTimer(*) {
         SetMainWindowTestOpacity(false)
         DisarmOverlayCancelEsc()
     }
-    if ((!skillHudEnabled && !skillHudDragMode && !isTestActive) || !IsObject(skillHudSlots) || (!skillHudDragMode && !isTestActive && !WinActive("ahk_group PoEGames"))) {
+    if ((!skillHudEnabled && !skillHudDragMode && !isTestActive) || !IsObject(skillHudSlots) || (!skillHudDragMode && !isTestActive && (IsLoadingScreenActive() || !WinActive("ahk_group PoEGames")))) {
         HideSkillHudOverlays()
         if (curInterval != 300) {
             curInterval := 300
