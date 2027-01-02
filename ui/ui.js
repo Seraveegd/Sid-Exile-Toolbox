@@ -616,13 +616,24 @@ function updateSystemStatusUI(data) {
         var bagTxt = '🎒 清包: ' + (safeValue(data.clearBagMode) || '未設定');
         var wasdOn = (data.wasdMode === '1' || data.wasdMode === 1 || data.wasdMode === 'true');
         var wasdTxt = wasdOn ? '🎮 WASD保護: 開' : '🎮 WASD保護: 關';
+        var shMasterOn = (data.skillHudEnabled === undefined || data.skillHudEnabled === '1' || data.skillHudEnabled === 1 || data.skillHudEnabled === true || data.skillHudEnabled === 'true');
+        var shActiveCnt = 0;
+        for (var shc = 1; shc <= 3; shc++) {
+            var sv = data['shEnabled' + shc];
+            if (sv === '1' || sv === 1 || sv === true || sv === 'true') shActiveCnt++;
+        }
+        var shTxt = (shMasterOn && shActiveCnt > 0) ? ('⏳ 技能HUD: 開 (' + shActiveCnt + '/3)') : '⏳ 技能HUD: 關';
+        var lowHpOn = (data.lowHpAlertEnabled === '1' || data.lowHpAlertEnabled === 1 || data.lowHpAlertEnabled === true || data.lowHpAlertEnabled === 'true');
+        var lowHpTxt = lowHpOn ? '🩸 低血警戒: 開' : '🩸 低血警戒: 關';
         var chips = [
             { text: comboTxt, on: (data.comboStatus === '開啟') },
             { text: loopTxt, on: !!data.loopRunning },
             { text: mineTxt, on: (data.mineMode === '開啟'), poe1Only: true },
             { text: flaskTxt, info: true },
             { text: bagTxt, info: true },
-            { text: wasdTxt, on: wasdOn }
+            { text: wasdTxt, on: wasdOn },
+            { text: shTxt, on: (shMasterOn && shActiveCnt > 0) },
+            { text: lowHpTxt, on: lowHpOn }
         ];
         var chipHtml = [];
         for (var ci = 0; ci < chips.length; ci++) {
@@ -1523,14 +1534,26 @@ function ensureSkillHudGalleryItemsLoaded() {
     return skillHudGalleryItems || [];
 }
 
+var skillHudSingleThumbCache = {};
 function findSkillHudThumb(rawPath) {
     if (!rawPath) return '';
-    var items = ensureSkillHudGalleryItemsLoaded();
     var norm = rawPath.replace(/\//g, '\\').toLowerCase();
-    for (var i = 0; i < items.length; i++) {
-        if ((items[i].path || '').replace(/\//g, '\\').toLowerCase() === norm) {
-            return items[i].thumb || '';
+    if (skillHudGalleryItems) {
+        for (var i = 0; i < skillHudGalleryItems.length; i++) {
+            if ((skillHudGalleryItems[i].path || '').replace(/\//g, '\\').toLowerCase() === norm) {
+                return skillHudGalleryItems[i].thumb || '';
+            }
         }
+    }
+    if (skillHudSingleThumbCache[norm] !== undefined) {
+        return skillHudSingleThumbCache[norm];
+    }
+    if (typeof ahk !== 'undefined' && ahk.AhkGetSkillHudSingleThumb) {
+        try {
+            var thumb = ahk.AhkGetSkillHudSingleThumb(rawPath) || '';
+            skillHudSingleThumbCache[norm] = thumb;
+            return thumb;
+        } catch (e) {}
     }
     if (/\.png$/i.test(rawPath) && rawPath.indexOf(':') !== -1) {
         return 'file:///' + rawPath.replace(/\\/g, '/');
@@ -1925,6 +1948,36 @@ function testLowHpAlert() {
         ahk.AhkTestLowHpAlert();
     } catch (e) {}
 }
+
+var skillHudDebounceTimer = null;
+function scheduleSkillHudSave() {
+    updateSkillHudUIState();
+    if (skillHudDebounceTimer) clearTimeout(skillHudDebounceTimer);
+    skillHudDebounceTimer = setTimeout(function () {
+        skillHudDebounceTimer = null;
+        saveSkillHudConfig(true);
+    }, 150);
+}
+
+var lowHpDebounceTimer = null;
+function scheduleLowHpSave() {
+    if (lowHpDebounceTimer) clearTimeout(lowHpDebounceTimer);
+    lowHpDebounceTimer = setTimeout(function () {
+        lowHpDebounceTimer = null;
+        onLowHpAlertFieldChange();
+    }, 150);
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    ['skillHudSize', 'shSec1', 'shSec2', 'shSec3', 'shPngScale1', 'shPngScale2', 'shPngScale3', 'shHudX1', 'shHudX2', 'shHudX3', 'shHudY1', 'shHudY2', 'shHudY3', 'shVol1', 'shVol2', 'shVol3'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', scheduleSkillHudSave);
+    });
+    ['lowHpAlertVol', 'lowHpAlertInterval'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', scheduleLowHpSave);
+    });
+});
 
 function saveClearBagConfig(silent) {
     if (typeof ahk === 'undefined') return;

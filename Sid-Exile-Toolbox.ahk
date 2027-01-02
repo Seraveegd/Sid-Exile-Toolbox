@@ -34,7 +34,7 @@ if A_IsCompiled {
         if !FileExist(A_ScriptDir . "\Lib\64bit\WebView2Loader.dll")
             FileInstall("Lib\64bit\WebView2Loader.dll", "Lib\64bit\WebView2Loader.dll", 1)
     }
-    ExtractBundledAssets()
+    SetTimer(ExtractBundledAssets, -150)
 }
 
 #Include Lib\WebViewToo.ahk
@@ -3359,6 +3359,29 @@ AhkBrowseClientLog(mainWv) {
     try WebCallJS("syncDataFromAHK")
     ShowTip("📜 已指定 " . prof . " 日誌檔：" . picked, 3000)
 }
+FindDefaultClientLogPath(prof) {
+    relSub := (prof = "PoE2") ? "Path of Exile 2" : "Path of Exile"
+    bases := [
+        "Program Files (x86)\Grinding Gear Games\" . relSub,
+        "Program Files\Grinding Gear Games\" . relSub,
+        "Grinding Gear Games\" . relSub,
+        "Program Files (x86)\Steam\steamapps\common\" . relSub,
+        "SteamLibrary\steamapps\common\" . relSub,
+        "Steam\steamapps\common\" . relSub,
+        "Games\" . relSub
+    ]
+    for _, drv in ["C:", "D:", "E:", "F:"] {
+        for _, b in bases {
+            for _, fn in ["Client.txt", "KakaoClient.txt"] {
+                p := drv . "\" . b . "\logs\" . fn
+                if (FileExist(p))
+                    return p
+            }
+        }
+    }
+    return ""
+}
+
 PollClientLogForProfile(prof) {
     global clientLogState, safeZoneCurrentZone
     if (!IsObject(clientLogState) || !IsObject(clientLogState[prof]))
@@ -3378,13 +3401,16 @@ PollClientLogForProfile(prof) {
         try exePath := WinGetProcessPath(winTitle)
         if (exePath = "")
             try exePath := WinGetProcessPath("ahk_class POEWindowClass")
-        if (exePath = "")
-            return
-        SplitPath(exePath, , &exeDir)
-        cand := exeDir . "\logs\Client.txt"
-        if (!FileExist(cand))
-            cand := exeDir . "\logs\KakaoClient.txt"
-        if (!FileExist(cand))
+        cand := ""
+        if (exePath != "") {
+            SplitPath(exePath, , &exeDir)
+            cand := exeDir . "\logs\Client.txt"
+            if (!FileExist(cand))
+                cand := exeDir . "\logs\KakaoClient.txt"
+        }
+        if (cand = "" || !FileExist(cand))
+            cand := FindDefaultClientLogPath(prof)
+        if (cand = "" || !FileExist(cand))
             return
         clientLogState[prof].path := cand
         clientLogState[prof].pos := -1
@@ -3921,11 +3947,13 @@ CancelOverlayOrCapture_Label(*) {
     else if (skillHudTestSlot > 0) {
         skillHudTestSlot := 0
         skillHudTestEndTick := 0
+        SetMainWindowTestOpacity(false)
         DisarmOverlayCancelEsc()
     }
     else if (lowHpTestEndTick > 0) {
         lowHpTestEndTick := 0
         ShowLowHpBorderAlert(false)
+        SetMainWindowTestOpacity(false)
         DisarmOverlayCancelEsc()
     }
     else if (regexBarVisible) {
@@ -6408,7 +6436,44 @@ ResolveSkillHudImagePath(rawPath) {
     return ""
 }
 
+SetMainWindowTestOpacity(translucent := false) {
+    global mainWv
+    if (!IsObject(mainWv) || !mainWv.Hwnd)
+        return
+    try {
+        if (translucent)
+            WinSetTransparent(65, "ahk_id " . mainWv.Hwnd)
+        else
+            WinSetTransparent("Off", "ahk_id " . mainWv.Hwnd)
+    }
+}
+
+AhkGetSkillHudSingleThumb(mainWv, rawPath) {
+    realPath := ResolveSkillHudImagePath(rawPath)
+    if (realPath = "")
+        return ""
+    if (RegExMatch(realPath, "i)\.png$"))
+        return "file:///" . StrReplace(realPath, "\", "/")
+    if (RegExMatch(realPath, "i)\.tga$")) {
+        thumbDir := A_Temp . "\SidExileTexThumb"
+        if (!DirExist(thumbDir))
+            try DirCreate(thumbDir)
+        SplitPath(realPath, &fName)
+        thumbFile := thumbDir . "\single_" . fName . ".png"
+        if (!FileExist(thumbFile)) {
+            EnsureSkillHudGdip()
+            clsid := Buffer(16, 0)
+            DllCall("ole32\CLSIDFromString", "WStr", "{557CF406-1A04-11D3-9A73-0000F81EF32E}", "Ptr", clsid)
+            CreateTgaThumbnailPng(realPath, thumbFile, 48, clsid)
+        }
+        return FileExist(thumbFile) ? ("file:///" . StrReplace(thumbFile, "\", "/")) : ""
+    }
+    return ""
+}
+
 AhkGetSkillHudImagePresets(mainWv) {
+    if (A_IsCompiled)
+        ExtractBundledAssets()
     items := []
     thumbDir := A_Temp . "\SidExileTexThumb"
     if (!DirExist(thumbDir))
@@ -6456,6 +6521,8 @@ AhkGetSkillHudImagePresets(mainWv) {
 }
 
 AhkGetSoundPresets(mainWv) {
+    if (A_IsCompiled)
+        ExtractBundledAssets()
     items := []
     sndDir := A_ScriptDir . "\sound"
     if (DirExist(sndDir)) {
@@ -6539,6 +6606,7 @@ AhkSaveLowHpAlertConfig(mainWv, enabled, visual, sfx, vol, intervalMs, safeMute 
 AhkTestLowHpAlert(mainWv) {
     global lowHpTestEndTick, lowHpAlertSfx, lowHpAlertVol
     lowHpTestEndTick := A_TickCount + 2500
+    SetMainWindowTestOpacity(true)
     ArmOverlayCancelEsc()
     SetTimer(UpdateLowHpAlertTimer, 80)
     if (lowHpAlertSfx != "")
@@ -6655,6 +6723,7 @@ UpdateLowHpAlertTimer(*) {
     isTesting := (lowHpTestEndTick > 0 && nowTick < lowHpTestEndTick)
     if (lowHpTestEndTick > 0 && !isTesting) {
         lowHpTestEndTick := 0
+        SetMainWindowTestOpacity(false)
         DisarmOverlayCancelEsc()
         if (!lowHpAlertEnabled || lowHpAlertX <= 0 || lowHpAlertY <= 0 || lowHpAlertC = "") {
             SetTimer(UpdateLowHpAlertTimer, 0)
@@ -7499,6 +7568,7 @@ AhkTestSkillHudSlot(mainWv, slotIdx) {
     skillHudTestEndTick := A_TickCount + 3500
     skillHudStartTick[idx] := A_TickCount
     skillHudEndTick[idx] := skillHudTestEndTick
+    SetMainWindowTestOpacity(true)
     ArmOverlayCancelEsc()
     SetTimer(UpdateSkillHudTimer, 33)
 }
@@ -7515,6 +7585,7 @@ UpdateSkillHudTimer(*) {
     if (skillHudTestSlot > 0 && !isTestActive) {
         skillHudTestSlot := 0
         skillHudTestEndTick := 0
+        SetMainWindowTestOpacity(false)
         DisarmOverlayCancelEsc()
     }
     if ((!skillHudEnabled && !skillHudDragMode && !isTestActive) || !IsObject(skillHudSlots) || (!skillHudDragMode && !isTestActive && !WinActive("ahk_group PoEGames"))) {
