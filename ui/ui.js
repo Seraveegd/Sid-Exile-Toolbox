@@ -86,10 +86,14 @@ function showSection(sectionId, explicitTargetId) {
 
     if (scrollTargetId) {
         var subEl = document.getElementById(scrollTargetId);
-        if (subEl && subEl.scrollIntoView) {
-            try { subEl.scrollIntoView(true); } catch (e) {}
-        }
         if (subEl) {
+            var parentCard = subEl.closest ? subEl.closest('.card') : null;
+            if (parentCard && parentCard.classList.contains('card-collapsed')) {
+                setCardCollapsed(parentCard, false, loadCardCollapseState());
+            }
+            if (subEl.scrollIntoView) {
+                try { subEl.scrollIntoView(true); } catch (e) {}
+            }
             if (subEl.className.indexOf('summary-flash') === -1) {
                 subEl.className += ' summary-flash';
             }
@@ -348,7 +352,7 @@ function syncDataFromAHK() {
             shEnabled1: 'shEnabled1', shAnchorTrigger1: 'shAnchorTrigger1', shSec1: 'shSec1', shStyle1: 'shStyle1', shPng1: 'shPng1', shPngScale1: 'shPngScale1', shTint1: 'shTint1', shSfx1: 'shSfx1', shVol1: 'shVol1', shHudX1: 'shHudX1', shHudY1: 'shHudY1',
             shEnabled2: 'shEnabled2', shAnchorTrigger2: 'shAnchorTrigger2', shSec2: 'shSec2', shStyle2: 'shStyle2', shPng2: 'shPng2', shPngScale2: 'shPngScale2', shTint2: 'shTint2', shSfx2: 'shSfx2', shVol2: 'shVol2', shHudX2: 'shHudX2', shHudY2: 'shHudY2',
             shEnabled3: 'shEnabled3', shAnchorTrigger3: 'shAnchorTrigger3', shSec3: 'shSec3', shStyle3: 'shStyle3', shPng3: 'shPng3', shPngScale3: 'shPngScale3', shTint3: 'shTint3', shSfx3: 'shSfx3', shVol3: 'shVol3', shHudX3: 'shHudX3', shHudY3: 'shHudY3',
-            lowHpAlertEnabled: 'lowHpAlertEnabled', lowHpAlertVisual: 'lowHpAlertVisual', lowHpSafeZoneMute: 'lowHpSafeZoneMute', lowHpAlertSfx: 'lowHpAlertSfx', lowHpAlertVol: 'lowHpAlertVol', lowHpAlertInterval: 'lowHpAlertInterval'
+            lowHpAlertEnabled: 'lowHpAlertEnabled', lowHpAlertVisual: 'lowHpAlertVisual', lowHpAlertTol: 'lowHpAlertTol', lowHpSafeZoneMute: 'lowHpSafeZoneMute', lowHpAlertSfx: 'lowHpAlertSfx', lowHpAlertVol: 'lowHpAlertVol', lowHpAlertInterval: 'lowHpAlertInterval'
         };
 
         ensureSoundPresetsPopulated();
@@ -1472,6 +1476,21 @@ function closeSkillHudGallery() {
     }
 }
 
+function browseSkillHudLocalFromGallery() {
+    var slot = skillHudGalleryTargetSlot || 1;
+    closeSkillHudGallery();
+    if (typeof ahk !== 'undefined' && ahk.AhkBrowseSkillHudPng) {
+        try { ahk.AhkBrowseSkillHudPng(slot); } catch (e) {}
+    }
+}
+
+function resetAllOverlayPositions() {
+    if (!confirm('確定要將狀態膠囊、Regex 膠囊條與技能 HUD 的螢幕位置全部重置為預設值嗎？')) return;
+    if (typeof ahk !== 'undefined' && ahk.AhkResetAllOverlayPositions) {
+        try { ahk.AhkResetAllOverlayPositions(); } catch (e) {}
+    }
+}
+
 function filterSkillHudGallery() {
     var q = (document.getElementById('skillHudGallerySearch') ? document.getElementById('skillHudGallerySearch').value : '').toLowerCase().trim();
     var all = skillHudGalleryItems || [];
@@ -1784,16 +1803,16 @@ function updateGlobalReadinessBar() {
     var cbModeEl = document.getElementById('clearBagMode');
     if (cbModeEl && cbModeEl.value === '掃描式') {
         if (!isAnchorCoordReady('b1_x') || !isAnchorCoordReady('b2_x')) {
-            items.push({ label: '🎒 背包兩角定位未設', section: 'anchor' });
+            items.push({ label: '🎒 背包兩角定位未設', section: 'anchor', targetId: 'anchorBagCard' });
         } else if (!window.isBagScanCalibrated) {
-            items.push({ label: '🎒 掃描式背景色未校準', section: 'clearbag' });
+            items.push({ label: '🎒 掃描式背景色未校準', section: 'clearbag', targetId: 'clearBagScanCalibrateBox' });
         }
     }
 
     // 2. 補充傳送卷軸（僅 PoE 1 且勾選補充傳送卷軸時檢查）
     var refillEl = document.getElementById('clearBagRefillPortal');
     if (!isP2 && refillEl && refillEl.checked && !isAnchorCoordReady('portalScroll1_x')) {
-        items.push({ label: '📜 傳送卷軸座標未設', section: 'clearbag' });
+        items.push({ label: '📜 傳送卷軸座標未設', section: 'clearbag', targetId: 'clearBagPortalCard' });
     }
 
     // 3. 對話框定位（僅 F1 或 F2 非原始鍵盤模式時檢查）
@@ -1801,7 +1820,7 @@ function updateGlobalReadinessBar() {
     var f2El = document.getElementById('f2ModeSelect');
     var needDialog = (f1El && f1El.value !== '原始鍵盤模式') || (f2El && f2El.value !== '原始鍵盤模式');
     if (needDialog && (!isAnchorCoordReady('c5_x') || !isAnchorCoordReady('c6_x'))) {
-        items.push({ label: '💬 對話框定位未設', section: 'anchor' });
+        items.push({ label: '💬 對話框定位未設', section: 'anchor', targetId: 'anchorDialogCard' });
     }
 
     // 4. 技能 HUD 技能格定位（總開關開啟且槽位啟用時檢查）
@@ -1812,7 +1831,7 @@ function updateGlobalReadinessBar() {
             var st = document.getElementById('shAnchorStatus' + i);
             if (en && en.checked) {
                 if (st && st.textContent.indexOf('未定位') !== -1) {
-                    items.push({ label: '⏳ 技能 HUD 槽位 ' + i + ' 未定位', section: 'combo' });
+                    items.push({ label: '⏳ 技能 HUD 槽位 ' + i + ' 未定位', section: 'combo', targetId: 'shCard' + i });
                 }
             }
         }
@@ -1822,7 +1841,7 @@ function updateGlobalReadinessBar() {
     var lowEn = document.getElementById('lowHpAlertEnabled');
     var lowSt = document.getElementById('lowHpAnchorStatus');
     if (lowEn && lowEn.checked && lowSt && lowSt.textContent.indexOf('未定位') !== -1) {
-        items.push({ label: '🩸 低血／護盾警戒未定位', section: 'alerts' });
+        items.push({ label: '🩸 低血／護盾警戒未定位', section: 'alerts', targetId: 'lowHpAlertCard' });
     }
 
     if (items.length === 0) {
@@ -1837,7 +1856,7 @@ function updateGlobalReadinessBar() {
         pill.type = 'button';
         pill.className = 'readiness-pill';
         pill.textContent = it.label;
-        pill.onclick = function () { showSection(it.section); };
+        pill.onclick = function () { showSection(it.section, it.targetId); };
         bar.appendChild(pill);
     });
     bar.style.display = 'flex';
@@ -1927,6 +1946,7 @@ function onLowHpAlertFieldChange() {
     if (typeof ahk === 'undefined') return;
     var en = document.getElementById('lowHpAlertEnabled');
     var vis = document.getElementById('lowHpAlertVisual');
+    var tol = document.getElementById('lowHpAlertTol');
     var mute = document.getElementById('lowHpSafeZoneMute');
     var sfx = document.getElementById('lowHpAlertSfx');
     var vol = document.getElementById('lowHpAlertVol');
@@ -1937,7 +1957,8 @@ function onLowHpAlertFieldChange() {
         sfx ? sfx.value : '',
         vol ? (vol.value || '75') : '75',
         iv ? (iv.value || '1500') : '1500',
-        (mute && mute.checked) ? 1 : 0
+        (mute && mute.checked) ? 1 : 0,
+        tol ? (tol.value || '24') : '24'
     );
     showSaveToast();
 }

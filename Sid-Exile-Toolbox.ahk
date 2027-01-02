@@ -226,6 +226,7 @@ lowHpAlertX := 0
 lowHpAlertY := 0
 lowHpAlertC := ""
 lowHpAlertVisual := 1
+lowHpAlertTol := 24
 lowHpSafeZoneMute := 1
 lowHpAlertSfx := ""
 lowHpAlertVol := 75
@@ -302,7 +303,7 @@ smokePendingDetKey := "D"
 heldDetonateKey := ""
 elevationWarningDismissed := false
 isPoEElevatedWarning := false
-clientLogState := Map("PoE1", { path: "", pos: -1 }, "PoE2", { path: "", pos: -1 })
+clientLogState := Map("PoE1", { path: "", pos: -1, lastDefaultScanTick: 0 }, "PoE2", { path: "", pos: -1, lastDefaultScanTick: 0 })
 safeZonePausedLoop := false
 safeZonePausedFlask := false
 safeZoneIsSafe := false
@@ -338,6 +339,7 @@ A_TrayMenu.Add()
 A_TrayMenu.Add("PoE 1 設定", Tray_ProfilePoE1)
 A_TrayMenu.Add("PoE 2 設定", Tray_ProfilePoE2)
 A_TrayMenu.Add("暫停 / 恢復熱鍵 (F9)", Tray_TogglePause)
+A_TrayMenu.Add("📐 調整所有浮層位置", Tray_ToggleUnifiedDrag)
 A_TrayMenu.Add()
 A_TrayMenu.Add("重新載入 (F11)", Tray_Reload)
 A_TrayMenu.Add("結束工具 (F12)", Tray_Exit)
@@ -568,6 +570,10 @@ Tray_TogglePause(*) {
     HandleSuspendStateChanged()
     return
 
+}
+Tray_ToggleUnifiedDrag(*) {
+    global mainWv
+    AhkToggleSkillHudDrag(mainWv)
 }
 Tray_Reload(*) {
     global
@@ -3408,8 +3414,14 @@ PollClientLogForProfile(prof) {
             if (!FileExist(cand))
                 cand := exeDir . "\logs\KakaoClient.txt"
         }
-        if (cand = "" || !FileExist(cand))
-            cand := FindDefaultClientLogPath(prof)
+        if (cand = "" || !FileExist(cand)) {
+            nowScanTick := A_TickCount
+            lastScan := clientLogState[prof].HasOwnProp("lastDefaultScanTick") ? clientLogState[prof].lastDefaultScanTick : 0
+            if (lastScan = 0 || (nowScanTick - lastScan >= 30000)) {
+                clientLogState[prof].lastDefaultScanTick := nowScanTick
+                cand := FindDefaultClientLogPath(prof)
+            }
+        }
         if (cand = "" || !FileExist(cand))
             return
         clientLogState[prof].path := cand
@@ -3624,7 +3636,7 @@ UpdateStatusHud() {
     global 啟用狀態HUD, 狀態HUD顯示模式, 狀態HUD_X, 狀態HUD_Y, skillHudDragMode, regexBarVisible, Toolbutton, autoCraftActive, StatusHudGui, StatusHudHwnd, StatusHudTextCtrl,
         StatusHudTextHwnd, statusHudScaleDirty
     global activeGameProfile, safeZonePausedLoop, safeZonePausedFlask, HudOverviewGui, HudOverviewTextCtrl
-    static lastState := "", lastHudPt := 0, lastFgColor := "", hudHoverShown := false, curHudW := 140, curHudH := 26, cachedUiPct := 100, cachedPctTick := 0
+    static lastState := "", lastHudPt := 0, lastFgColor := "", hudHoverShown := false, curHudW := 140, curHudH := 26, cachedUiPct := 100, cachedPctTick := 0, curHudIv := 200
     if (regexBarVisible && !skillHudDragMode && !WinActive("ahk_group PoEGames"))
         HideRegexBarOverlay()
     enabled := (啟用狀態HUD = 1 || 啟用狀態HUD = "1" || 啟用狀態HUD = "true")
@@ -3642,7 +3654,15 @@ UpdateStatusHud() {
             try StatusHudGui.Hide()
             lastState := "HIDE"
         }
+        if (curHudIv != 500) {
+            curHudIv := 500
+            SetTimer(UpdateStatusHudTimer, 500)
+        }
         return
+    }
+    if (curHudIv != 200) {
+        curHudIv := 200
+        SetTimer(UpdateStatusHudTimer, 200)
     }
     if (Toolbutton = 1 || autoCraftActive)
         ReleaseHeldDetonateKey()
@@ -3725,6 +3745,7 @@ UpdateStatusHud() {
         StatusHudTextCtrl.Move(0, 0, curHudW, curHudH)
         StatusHudTextCtrl.Text := hudLabel
         StatusHudGui.BackColor := color
+        ClampOverlayPos(&狀態HUD_X, &狀態HUD_Y, curHudW, curHudH)
         StatusHudGui.Show("x" . 狀態HUD_X . " y" . 狀態HUD_Y . " w" curHudW " h" curHudH " NoActivate")
         if (hudMode = "icon")
             WinSetRegion("0-0 W" . curHudW . " H" . curHudH . " E", "ahk_id " . StatusHudHwnd)
@@ -3736,10 +3757,10 @@ UpdateStatusHud() {
         lastState := stateKey
     }
     MouseGetPos(&mx, &my)
-    if (mx >= 4 && mx <= (12 + curHudW + 10) && my >= 4 && my <= (12 + curHudH + 10)) {
+    if (mx >= (狀態HUD_X - 8) && mx <= (狀態HUD_X + curHudW + 10) && my >= (狀態HUD_Y - 8) && my <= (狀態HUD_Y + curHudH + 10)) {
         overview := BuildHudOverviewText()
-        tipY := 12 + curHudH + 8
-        RenderToastOverlay(&HudOverviewGui, &HudOverviewTextCtrl, overview, 12, tipY, "161B26", "E2E8F0", false, 9, 238
+        tipY := 狀態HUD_Y + curHudH + 8
+        RenderToastOverlay(&HudOverviewGui, &HudOverviewTextCtrl, overview, 狀態HUD_X, tipY, "161B26", "E2E8F0", false, 9, 238
         )
         hudHoverShown := true
     }
@@ -4222,6 +4243,7 @@ AhkGetSettings(mainWv) {
     json .= "`"lowHpAlertY`":`"" . lowHpAlertY . "`","
     json .= "`"lowHpAlertC`":`"" . EscapeJsonStr(lowHpAlertC) . "`","
     json .= "`"lowHpAlertVisual`":`"" . lowHpAlertVisual . "`","
+    json .= "`"lowHpAlertTol`":`"" . lowHpAlertTol . "`","
     json .= "`"lowHpSafeZoneMute`":`"" . lowHpSafeZoneMute . "`","
     json .= "`"lowHpAlertSfx`":`"" . EscapeJsonStr(lowHpAlertSfx) . "`","
     json .= "`"lowHpAlertVol`":`"" . lowHpAlertVol . "`","
@@ -6207,6 +6229,7 @@ ShowRegexBarOverlay(previewMode := false) {
     totalH := btnH + btnY * 2
     posX := (regexBarX >= 0) ? regexBarX : Max(8, (A_ScreenWidth - totalW) // 2)
     posY := (regexBarY >= 0) ? regexBarY : Round(54 * dpiScale)
+    ClampOverlayPos(&posX, &posY, totalW, totalH)
     RegexBarGui.Show("x" . posX . " y" . posY . " w" . totalW . " h" . totalH . " NoActivate")
     r := Round(12 * dpiScale)
     WinSetRegion("0-0 W" . totalW . " H" . totalH . " R" . r . "-" . r, "ahk_id " . RegexBarGui.Hwnd)
@@ -6557,7 +6580,7 @@ PlaySfxAudio(relPath, volPct := 70) {
 }
 
 讀取低血警戒設定(*) {
-    global lowHpAlertEnabled, lowHpAlertX, lowHpAlertY, lowHpAlertC, lowHpAlertVisual, lowHpSafeZoneMute, lowHpAlertSfx, lowHpAlertVol, lowHpAlertInterval, lowHpMissCount, lowHpTestEndTick
+    global lowHpAlertEnabled, lowHpAlertX, lowHpAlertY, lowHpAlertC, lowHpAlertVisual, lowHpAlertTol, lowHpSafeZoneMute, lowHpAlertSfx, lowHpAlertVol, lowHpAlertInterval, lowHpMissCount, lowHpTestEndTick
     sec := GetProfileIniSection("低血警戒")
     enStr := Trim(IniRead("sidtooldata.ini", sec, "啟用", "0"))
     lowHpAlertEnabled := (enStr = "1" || enStr = "true") ? 1 : 0
@@ -6569,6 +6592,8 @@ PlaySfxAudio(relPath, volPct := 70) {
     lowHpAlertC := (cStr = "ERROR") ? "" : cStr
     visStr := Trim(IniRead("sidtooldata.ini", sec, "視覺紅框", "1"))
     lowHpAlertVisual := (visStr = "0" || visStr = "false") ? 0 : 1
+    tolStr := Trim(IniRead("sidtooldata.ini", sec, "容許度", "24"))
+    lowHpAlertTol := (IsInteger(tolStr) && Integer(tolStr) >= 8 && Integer(tolStr) <= 60) ? Integer(tolStr) : 24
     muteStr := Trim(IniRead("sidtooldata.ini", sec, "安全區靜音", "1"))
     lowHpSafeZoneMute := (muteStr = "0" || muteStr = "false") ? 0 : 1
     sfxStr := Trim(IniRead("sidtooldata.ini", sec, "音效", ""))
@@ -6586,16 +6611,18 @@ PlaySfxAudio(relPath, volPct := 70) {
     }
 }
 
-AhkSaveLowHpAlertConfig(mainWv, enabled, visual, sfx, vol, intervalMs, safeMute := 1) {
+AhkSaveLowHpAlertConfig(mainWv, enabled, visual, sfx, vol, intervalMs, safeMute := 1, tol := 24) {
     global
     sec := GetProfileIniSection("低血警戒")
     enV := (enabled = 1 || enabled = "1" || enabled = "true") ? 1 : 0
     visV := (visual = 1 || visual = "1" || visual = "true") ? 1 : 0
     muteV := (safeMute = 1 || safeMute = "1" || safeMute = "true") ? 1 : 0
+    tolV := IsInteger(Trim(tol)) ? Max(8, Min(60, Integer(Trim(tol)))) : 24
     volV := IsInteger(Trim(vol)) ? Max(0, Min(100, Integer(Trim(vol)))) : 75
     ivV := IsInteger(Trim(intervalMs)) ? Max(300, Min(10000, Integer(Trim(intervalMs)))) : 1500
     IniWrite(enV, "sidtooldata.ini", sec, "啟用")
     IniWrite(visV, "sidtooldata.ini", sec, "視覺紅框")
+    IniWrite(tolV, "sidtooldata.ini", sec, "容許度")
     IniWrite(muteV, "sidtooldata.ini", sec, "安全區靜音")
     IniWrite(Trim(sfx), "sidtooldata.ini", sec, "音效")
     IniWrite(volV, "sidtooldata.ini", sec, "音量")
@@ -6716,9 +6743,9 @@ ShowLowHpBorderAlert(show, alpha := 185) {
 }
 
 UpdateLowHpAlertTimer(*) {
-    global lowHpAlertEnabled, lowHpAlertX, lowHpAlertY, lowHpAlertC, lowHpAlertVisual, lowHpSafeZoneMute, lowHpAlertSfx, lowHpAlertVol
+    global lowHpAlertEnabled, lowHpAlertX, lowHpAlertY, lowHpAlertC, lowHpAlertVisual, lowHpAlertTol, lowHpSafeZoneMute, lowHpAlertSfx, lowHpAlertVol
     global lowHpAlertInterval, lowHpMissCount, lowHpLastSfxTick, lowHpTestEndTick, safeZoneIsSafe, skillHudDragMode
-    static pulsePhase := 0
+    static pulsePhase := 0, curLowHpIv := 120
     nowTick := A_TickCount
     isTesting := (lowHpTestEndTick > 0 && nowTick < lowHpTestEndTick)
     if (lowHpTestEndTick > 0 && !isTesting) {
@@ -6726,13 +6753,19 @@ UpdateLowHpAlertTimer(*) {
         SetMainWindowTestOpacity(false)
         DisarmOverlayCancelEsc()
         if (!lowHpAlertEnabled || lowHpAlertX <= 0 || lowHpAlertY <= 0 || lowHpAlertC = "") {
+            curLowHpIv := 0
             SetTimer(UpdateLowHpAlertTimer, 0)
             ShowLowHpBorderAlert(false)
             return
         }
+        curLowHpIv := 120
         SetTimer(UpdateLowHpAlertTimer, 120)
     }
     if (isTesting) {
+        if (curLowHpIv != 80) {
+            curLowHpIv := 80
+            SetTimer(UpdateLowHpAlertTimer, 80)
+        }
         if (lowHpAlertVisual) {
             pulsePhase := Mod(pulsePhase + 1, 8)
             alphaTable := [95, 135, 180, 225, 240, 210, 165, 115]
@@ -6743,14 +6776,22 @@ UpdateLowHpAlertTimer(*) {
     if (!lowHpAlertEnabled || lowHpAlertX <= 0 || lowHpAlertY <= 0 || lowHpAlertC = "" || skillHudDragMode || (lowHpSafeZoneMute && safeZoneIsSafe) || !WinActive("ahk_group PoEGames")) {
         lowHpMissCount := 0
         ShowLowHpBorderAlert(false)
+        if (curLowHpIv != 300) {
+            curLowHpIv := 300
+            SetTimer(UpdateLowHpAlertTimer, 300)
+        }
         return
+    }
+    if (curLowHpIv != 120) {
+        curLowHpIv := 120
+        SetTimer(UpdateLowHpAlertTimer, 120)
     }
     CoordMode("Pixel", "Screen")
     isSafeColor := false
     for _, dy in [0, -2, 2] {
         py := Max(0, lowHpAlertY + dy)
         curC := PixelGetColor(lowHpAlertX, py)
-        if (IsColorWithinTolerance(curC, lowHpAlertC, 24)) {
+        if (IsColorWithinTolerance(curC, lowHpAlertC, lowHpAlertTol)) {
             isSafeColor := true
             break
         }
@@ -7247,6 +7288,50 @@ RenderPngTopDownFade(entry, remRatio, showDragGuide := false) {
     return entry.workHbm
 }
 
+ClampOverlayPos(&px, &py, objW := 60, objH := 30) {
+    vX := SysGet(76), vY := SysGet(77), vW := SysGet(78), vH := SysGet(79)
+    if (vW <= 0 || vH <= 0) {
+        vX := 0, vY := 0, vW := A_ScreenWidth, vH := A_ScreenHeight
+    }
+    maxX := vX + Max(0, vW - Max(24, objW))
+    maxY := vY + Max(0, vH - Max(24, objH))
+    if (px < vX)
+        px := vX
+    else if (px > maxX)
+        px := maxX
+    if (py < vY)
+        py := vY
+    else if (py > maxY)
+        py := maxY
+}
+
+AhkResetAllOverlayPositions(mainWv) {
+    global 狀態HUD_X, 狀態HUD_Y, regexBarX, regexBarY, skillHudSlots, skillHudLastRenderKey
+    狀態HUD_X := 12
+    狀態HUD_Y := 12
+    IniWrite(12, "sidtooldata.ini", "介面設定", "狀態HUD_X")
+    IniWrite(12, "sidtooldata.ini", "介面設定", "狀態HUD_Y")
+    regexBarX := -1
+    regexBarY := -1
+    secRx := GetProfileIniSection("Regex快捷")
+    IniWrite(-1, "sidtooldata.ini", secRx, "BarX")
+    IniWrite(-1, "sidtooldata.ini", secRx, "BarY")
+    secHud := GetProfileIniSection("技能HUD")
+    defX := [24, 90, 156]
+    loop 3 {
+        IniWrite(defX[A_Index], "sidtooldata.ini", secHud, "HudX" . A_Index)
+        IniWrite(120, "sidtooldata.ini", secHud, "HudY" . A_Index)
+        if (IsObject(skillHudSlots) && A_Index <= skillHudSlots.Length) {
+            skillHudSlots[A_Index].hudX := defX[A_Index]
+            skillHudSlots[A_Index].hudY := 120
+        }
+        skillHudLastRenderKey[A_Index] := ""
+    }
+    UpdateStatusHud()
+    try WebCallJS("syncDataFromAHK", 1)
+    ShowTip("↺ 已重置所有浮層位置至預設值", 2500)
+}
+
 HideSkillHudOverlays() {
     global skillHudGuis, skillHudLastRenderKey
     loop 3 {
@@ -7590,9 +7675,9 @@ UpdateSkillHudTimer(*) {
     }
     if ((!skillHudEnabled && !skillHudDragMode && !isTestActive) || !IsObject(skillHudSlots) || (!skillHudDragMode && !isTestActive && !WinActive("ahk_group PoEGames"))) {
         HideSkillHudOverlays()
-        if (curInterval != 100) {
-            curInterval := 100
-            SetTimer(UpdateSkillHudTimer, 100)
+        if (curInterval != 300) {
+            curInterval := 300
+            SetTimer(UpdateSkillHudTimer, 300)
         }
         return
     }
@@ -7617,6 +7702,9 @@ UpdateSkillHudTimer(*) {
             continue
         }
         sl := skillHudSlots[idx]
+        hx := sl.hudX, hy := sl.hudY
+        ClampOverlayPos(&hx, &hy, sz, sz)
+        sl.hudX := hx, sl.hudY := hy
         isSlotTesting := (isTestActive && skillHudTestSlot = idx)
         slotSec := IsNumber(sl.sec) ? (sl.sec + 0.0) : 0.0
         durSec := isSlotTesting ? (slotSec > 0 ? 3.5 : 0.0) : slotSec
